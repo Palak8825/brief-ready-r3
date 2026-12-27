@@ -6,6 +6,7 @@ import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { AskBrief } from "@/components/AskBrief";
 import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
+import { BriefSkeleton } from "@/components/Skeletons";
 import { nextStep } from "@/components/NextStep";
 import { RailNextStep, StageRail, useWide } from "@/components/StageRail";
 import { ExampleBanner } from "@/components/ExampleBanner";
@@ -30,7 +31,7 @@ import { buildBriefDocument } from "@/lib/brief-document";
 import { suggestTitle, UNTITLED } from "@/lib/brief-title";
 import { plainError } from "@/lib/errors";
 import { carriesRequest, clearlySmallTalk, NO_DETAILS, NOT_A_REQUEST } from "@/lib/is-request";
-import { Pill, PrecomputedNote, STAGE_TONE } from "@/components/ui";
+import { Pill, PrecomputedNote, STAGE_ICONS, STAGE_TONE } from "@/components/ui";
 import { readiness } from "@/lib/readiness";
 import { TitleOffer } from "@/components/TitleOffer";
 import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction } from "@/lib/brief-doc";
@@ -842,9 +843,7 @@ export default function BriefApp() {
 
   if (!result && demoOpening && !error)
     return (
-      <p role="status" className="p-6 text-muted">
-        Opening the demo…
-      </p>
+      <BriefSkeleton />
     );
 
   if (!result || !effective || !doc) {
@@ -918,7 +917,7 @@ export default function BriefApp() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={setView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} openSuggestions={suggestionCount(effective, edits)} checklist={view === "review" && <ChecklistBar result={effective} onChange={changeProjectType} />} tabs={!wide} agreement={wide && <Pill tone={STAGE_TONE[agreement.stage]}>{agreement.stage}</Pill>} onShare={wide && view !== "brief" ? openShare : undefined} />
+      <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={setView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} openSuggestions={suggestionCount(effective, edits)} checklist={view === "review" && <ChecklistBar result={effective} onChange={changeProjectType} />} tabs={!wide} agreement={wide && <Pill tone={STAGE_TONE[agreement.stage]} icon={STAGE_ICONS[agreement.stage]}>{agreement.stage}</Pill>} onShare={wide && view !== "brief" ? openShare : undefined} />
       <div className={wide ? "mx-auto flex w-full max-w-[1440px] items-start gap-5 px-6 pt-3 print:block print:p-0" : "contents"}>
       {wide && (
         <StageRail
@@ -947,7 +946,7 @@ export default function BriefApp() {
             <button
               type="button"
               data-client-replied
-              className="mt-4 inline-flex min-h-11 items-center gap-x-2.5 rounded-[22px] border border-ok-dot/40 bg-ok-bg px-4 text-left text-[15px] font-medium text-ok-fg hover:border-ok-dot pointer-fine:min-h-9"
+              className="fade-in mt-4 inline-flex min-h-11 items-center gap-x-2.5 rounded-xl border border-ok-dot/40 bg-ok-bg px-4 text-left text-[15px] font-medium text-ok-fg hover:border-ok-dot pointer-fine:min-h-9"
               onClick={() => setView("reply")}
             >
               <span aria-hidden className="size-2 shrink-0 rounded-full bg-ok-dot" />
@@ -960,7 +959,7 @@ export default function BriefApp() {
             </button>
           )}
         </div>
-        <div className={wide ? "flex flex-col gap-4 print:gap-0" : "flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"}>
+        <div key={view} className={`fade-in ${wide ? "flex flex-col gap-4 print:gap-0" : "flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"}`}>
           {view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
             <ExampleBanner
               onDismiss={() => {

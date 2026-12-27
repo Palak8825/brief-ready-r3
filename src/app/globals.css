@@ -13,7 +13,9 @@
   /* Page titles and landing headings only. */
   --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
 
+  /* One card radius, and one shadow for whatever floats above the page. */
   --radius-xl: 14px;
+  --shadow-lg: 0 18px 40px -18px rgb(13 13 13 / 0.28);
 
   --color-paper: #faf9f5;
   --color-ink: #0d0d0d;
@@ -67,6 +69,18 @@ body {
 :where(a, button, input, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
+}
+
+/* A tab, or a reply that has just arrived: a short fade, and none for people who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .fade-in {
+    animation: fade-in 150ms ease-out;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Review questions: Edit / Remove show on hover or focus with a mouse; always on touch. */

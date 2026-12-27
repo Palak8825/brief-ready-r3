@@ -1,5 +1,6 @@
 "use client";
 
+import { Link2 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wordmark } from "@/components/ui";
@@ -121,6 +122,7 @@ export function AppHeader({
           </Link>
           {onShare && (
             <button type="button" data-header-share className={`${btnSecondary} ml-1 border-ink`} onClick={onShare}>
+              <Link2 aria-hidden className="size-4 shrink-0" />
               Share with client
             </button>
           )}

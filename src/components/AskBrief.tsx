@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageCircleQuestionMark } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { btnQuiet, btnSecondary, monoLabel, Pill, type Tone } from "@/components/ui";
 import type { AskAnswer } from "@/lib/ask-answer";
@@ -51,7 +52,7 @@ export function AskBrief({ raised = false, book: makeBook, ...props }: AskBriefP
         onClick={() => setOpen(true)}
         className={`fixed right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-ink bg-ink px-4 text-[15px] font-semibold text-white shadow-lg hover:bg-ink-soft sm:bottom-5 print:hidden ${raised ? "bottom-20" : "bottom-4"}`}
       >
-        <span aria-hidden>?</span>
+        <MessageCircleQuestionMark aria-hidden className="size-4 shrink-0" />
         Ask your brief
       </button>
     );
@@ -101,7 +102,7 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}
-      className="fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] flex-col rounded-t-2xl border border-line-strong bg-white shadow-2xl sm:inset-x-auto sm:right-5 sm:bottom-5 sm:h-[min(640px,85dvh)] sm:w-[420px] sm:rounded-2xl print:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] flex-col rounded-t-2xl border border-line-strong bg-white shadow-lg sm:inset-x-auto sm:right-5 sm:bottom-5 sm:h-[min(640px,85dvh)] sm:w-[420px] sm:rounded-xl print:hidden"
     >
       <header className="flex items-start justify-between gap-3 border-b border-line px-5 pt-4 pb-3">
         <div>
@@ -126,7 +127,7 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
           <ol className="flex flex-col gap-6">
             {entries.map((e, i) => (
               <li key={e.id} ref={i === entries.length - 1 ? last : undefined} data-ask-entry={e.plan} className="flex flex-col gap-2.5">
-                <p className="max-w-[85%] self-end rounded-2xl bg-selected px-3.5 py-2 text-[15px] text-ink">{e.question}</p>
+                <p className="max-w-[85%] self-end rounded-xl bg-selected px-3.5 py-2 text-[15px] text-ink">{e.question}</p>
                 <Reply entry={e} book={book} actions={actions} />
               </li>
             ))}

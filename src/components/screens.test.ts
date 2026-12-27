@@ -126,7 +126,7 @@ describe("review screen", () => {
   it("plain-language labels: the counts with the legend behind an info button, Settled with a worked example", () => {
     const result = analysis();
     const text = renderReview();
-    expect(text).toMatch(/4 of 13 decisions settled i 3 Confirmed 2 Unclear 1 Later 6 Missing 2 Out of scope i/);
+    expect(text).toMatch(/4 of 13 decisions settled 3 Confirmed 2 Unclear 1 Later 6 Missing 2 Out of scope/);
     const html = renderToStaticMarkup(createElement(ReviewScreen, { result, doc: buildBriefDoc(result, EMPTY_EDITS), dispatch: () => {} }));
     expect(html).toContain('aria-label="About this count"');
     expect(html).toContain('aria-label="What the statuses mean"');

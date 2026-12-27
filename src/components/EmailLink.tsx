@@ -1,5 +1,6 @@
 "use client";
 
+import { Mail } from "lucide-react";
 import { useState } from "react";
 import { btnQuiet } from "@/components/ui";
 import { mailLink } from "@/lib/mail";
@@ -12,7 +13,7 @@ export function EmailLink({ subject, body, onSent }: { subject: string; body: st
     <span className="inline-flex flex-wrap items-center gap-x-2">
       <a
         data-send-email
-        className={btnQuiet}
+        className={`${btnQuiet} gap-1.5`}
         href={mail.href}
         title="Opens your own mail app. BriefReady sends nothing."
         onClick={() => {
@@ -20,6 +21,7 @@ export function EmailLink({ subject, body, onSent }: { subject: string; body: st
           onSent?.();
         }}
       >
+        <Mail aria-hidden className="size-4 shrink-0" />
         Send by email
       </a>
       <span aria-live="polite" className="text-sm text-body empty:hidden">

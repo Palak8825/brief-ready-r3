@@ -1,11 +1,12 @@
 "use client";
 
+import { FileText, Search } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useState, type FormEvent } from "react";
 import { browser } from "react-dom";
 import { BriefsTop, StorageNote } from "@/components/BriefsShell";
 import { downloadText } from "@/components/export";
-import { btnMuted, btnPrimary, btnQuiet, btnSecondary, Pill, type Tone } from "@/components/ui";
+import { btnMuted, btnPrimary, btnQuiet, btnSecondary, EmptyState, Pill, type Tone } from "@/components/ui";
 import {
   briefSettled,
   briefStatus,
@@ -151,16 +152,15 @@ export function BriefsDashboard({
       )}
 
       {briefs.length === 0 ? (
-        <section data-empty-state className="mt-8 flex flex-col items-start gap-5 rounded-xl border border-line bg-white p-6 sm:p-8">
-          <p className="text-[19px] text-body">No briefs yet. Paste a client message or try the example.</p>
-          <div className="flex flex-wrap gap-3">
+        <section data-empty-state className="mt-8">
+          <EmptyState icon={FileText} title="No briefs yet. Paste a client message or try the example.">
             <Link href="/?new" className={btnPrimary}>
               Paste a client message
             </Link>
-            <Link href="/?example" className={btnSecondary}>
+            <Link href="/?example" className={btnQuiet}>
               Try the example
             </Link>
-          </div>
+          </EmptyState>
         </section>
       ) : (
         <>
@@ -170,7 +170,13 @@ export function BriefsDashboard({
             </p>
           )}
           {shown.length === 0 ? (
-            <p className="mt-8 text-body">No briefs match “{query.trim()}”.</p>
+            <div className="mt-8">
+              <EmptyState icon={Search} title={`No briefs match “${query.trim()}”.`}>
+                <button type="button" className={btnSecondary} onClick={() => setQuery("")}>
+                  Clear the search
+                </button>
+              </EmptyState>
+            </div>
           ) : (
             <ul className="mt-8 grid gap-4 md:grid-cols-2">
               {shown.map((b) => (

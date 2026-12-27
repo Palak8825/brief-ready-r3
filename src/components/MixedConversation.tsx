@@ -1,5 +1,6 @@
 "use client";
 
+import { AlignLeft, Image, MessagesSquare, Mic, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChatChoice } from "@/components/ChatChoice";
 import { btnPrimary, btnQuiet, btnSecondary, card, monoLabel, pageTitle, PrecomputedNote, Wordmark } from "@/components/ui";
@@ -294,15 +295,10 @@ export function useMixedConversation({ text, autoExample = 0 }: {
 }
 
 /** A small line icon for a source (24px grid, currentColor). */
+const SOURCE_ICONS: Record<ConversationPart["kind"], LucideIcon> = { voice: Mic, screenshot: Image, whatsapp: MessagesSquare, text: AlignLeft };
 export function SourceIcon({ kind }: { kind: ConversationPart["kind"] }) {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      {kind === "voice" && <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />}
-      {kind === "screenshot" && <path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 16l4.5-4.5L16 19M14 14l2-2 4 4M9 8.5h.01" />}
-      {kind === "whatsapp" && <path d="M4 5h11v8H8.5L5.5 15.5V13H4zM9 16h6.5l3 2.5V16H20V9h-2" />}
-      {kind === "text" && <path d="M5 7h14M5 12h14M5 17h8" />}
-    </svg>
-  );
+  const Icon = SOURCE_ICONS[kind];
+  return <Icon aria-hidden className="size-4 shrink-0" />;
 }
 
 /** A link inside a line of text: a tall target that doesn't push the lines apart. */

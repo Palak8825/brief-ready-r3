@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleAlert, Clock } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ClientMessage, itemRowId } from "@/components/ClientMessage";
@@ -597,7 +598,7 @@ function SelectedPanel({ target, detail, doc, result, dispatch, chosen }: { targ
       <div className="flex items-center justify-between gap-2">
         <h2 className={`${monoLabel} text-muted`}>Selected</h2>
         <span title={statusTip(detail.status)}>
-          <Pill tone={detail.tone}>{detail.status}</Pill>
+          <Pill tone={detail.tone} icon={detail.status === "Later" ? Clock : undefined}>{detail.status}</Pill>
         </span>
       </div>
       <p id="selected-title" className="text-lg leading-snug font-semibold text-ink">
@@ -848,7 +849,7 @@ function Verdict({ verdict }: { verdict: Readiness }) {
   const { ready, blockers } = verdict;
   return (
     <div className="flex min-w-0 flex-[1_1_16rem] flex-wrap items-center gap-x-3 gap-y-1">
-      <Pill tone={ready ? "confirmed" : "out"}>{verdict.label}</Pill>
+      <Pill tone={ready ? "confirmed" : "out"} icon={ready ? undefined : CircleAlert}>{verdict.label}</Pill>
       <span className="text-[15px] text-body">
         {ready ? (
           "Everything a price depends on is settled."
@@ -1067,7 +1068,7 @@ export function ReviewScreen({
                     {/* Later only when something was put off: four counts otherwise. */}
                     {STATUS_LEGEND.filter(([, name]) => name !== "Later" || laterCount > 0).map(([tone, name]) => (
                       <li key={name} title={statusTip(name)}>
-                        <Pill tone={tone}>
+                        <Pill tone={tone} icon={name === "Later" ? Clock : undefined}>
                           {counts[name]} {name}
                         </Pill>
                       </li>

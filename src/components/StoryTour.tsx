@@ -165,7 +165,7 @@ export function StoryTour({ onClose, onExample, story = bakeryStory() }: { onClo
       ref={dialog}
       data-story-tour
       aria-labelledby="story-title"
-      className="m-auto max-h-[calc(100dvh-24px)] w-[min(640px,calc(100vw-24px))] overflow-y-auto rounded-[20px] bg-white text-left text-ink shadow-2xl backdrop:bg-ink/35"
+      className="m-auto max-h-[calc(100dvh-24px)] w-[min(640px,calc(100vw-24px))] overflow-y-auto rounded-xl bg-white text-left text-ink shadow-lg backdrop:bg-ink/35"
       onClose={onClose}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") setStep((s) => Math.min(s + 1, 5));

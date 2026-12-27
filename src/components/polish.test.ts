@@ -1,58 +1,39 @@
+import { readFileSync } from "node:fs";
+import { FileText } from "lucide-react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { HERO_PRIVACY, InputScreen } from "@/components/InputScreen";
-import { ReviewScreen } from "@/components/ReviewScreen";
-import { buildBriefDoc, EMPTY_EDITS } from "@/lib/brief-doc";
-import { EXAMPLE_REQUEST } from "@/lib/example";
-import { precomputedAnalysis } from "@/lib/example-precomputed";
-import { SCREENSHOT_PRIVACY } from "@/lib/screenshot-limits";
+import { LandingShell } from "@/components/LandingTop";
+import { BriefSkeleton, ConfirmSkeleton, ListSkeleton } from "@/components/Skeletons";
+import { EmptyState, Pill } from "@/components/ui";
 
-const landing = (props: Partial<Parameters<typeof InputScreen>[0]> = {}) =>
-  renderToStaticMarkup(
-    createElement(InputScreen, { text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null, ...props }),
-  );
-
-describe("hero privacy note", () => {
-  it("is one line linking to #privacy; the full facts stay in the Privacy section", () => {
-    const html = landing();
-    const note = html.match(/<p id="request-privacy" data-privacy-note[^>]*>[\s\S]*?<\/p>/)![0];
-    expect(HERO_PRIVACY).toBe("Free · no sign-up · read by Google Gemini, so don’t paste confidential details");
-    expect(note).toContain(HERO_PRIVACY);
-    expect(note).toMatch(/<a href="#privacy"[^>]*>Privacy<\/a>/);
-    // The screenshot sentence still describes the file input, for screen readers only.
-    expect(note).toContain(`<span id="screenshot-privacy" class="sr-only"> ${SCREENSHOT_PRIVACY}</span>`);
-    expect(html).toMatch(/aria-describedby="screenshot-privacy"/);
-    // Nothing else visible in the note: the long Google wording lives in #privacy.
-    expect(note).not.toContain("improve its products");
-    const privacy = html.slice(html.indexOf('id="privacy"'));
-    expect(privacy).toContain("improve its products");
+describe("loading, empty and status", () => {
+  it.each([["brief", BriefSkeleton], ["client page", ConfirmSkeleton], ["list", ListSkeleton]])("%s: a shape on screen, the words for screen readers only", (_, Part) => {
+    const html = renderToStaticMarkup(createElement(Part));
+    expect(html).toMatch(/role="status"/);
+    expect(html).toMatch(/<span class="sr-only">Opening/);
+    // Still for people who asked for less motion.
+    expect(html).toContain("motion-safe:animate-pulse");
   });
-});
 
-describe("closing call to action", () => {
-  it("comes after the FAQ: 'Try an example', disabled while loading like the hero's", () => {
-    const html = landing();
-    const cta = html.indexOf("data-closing-cta");
-    expect(cta).toBeGreaterThan(html.indexOf('id="faq"'));
-    expect(html.slice(cta)).toMatch(/<button type="button"[^>]*>Try an example<\/button>/);
-    const loading = landing({ loading: true });
-    expect(loading.slice(loading.indexOf("data-closing-cta"))).toMatch(/<button type="button"[^>]*disabled=""[^>]*>Try an example/);
+  it("the landing page is in the HTML from the server, with no “Loading”", () => {
+    const html = renderToStaticMarkup(createElement(LandingShell));
+    expect(html).toContain("The brief your client agreed to,");
+    expect(html).not.toMatch(/Loading/);
+    expect(html).toMatch(/id="brief-shell"[^>]*display:none/);
   });
-});
 
-describe("client questions", () => {
-  it("a question with no client sentence has no source button ('Show' is gone); one with a sentence keeps its S-number", () => {
-    const a = precomputedAnalysis(EXAMPLE_REQUEST)!;
-    const doc = buildBriefDoc(a, EMPTY_EDITS);
-    const html = renderToStaticMarkup(createElement(ReviewScreen, { result: a, doc, dispatch: () => {} }));
-    expect(html).not.toMatch(/>Show<\/button>/);
-    const section = html.slice(html.indexOf('id="client-questions"'));
-    const sourced = a.questions.filter((q) => q.sentenceId || q.itemIds.some((id) => a.items.find((i) => i.id === id)));
-    const unsourced = a.questions.filter((q) => !sourced.includes(q));
-    expect(sourced.length).toBeGreaterThan(0);
-    expect(unsourced.length).toBeGreaterThan(0);
-    for (const q of unsourced) expect(section).not.toContain(`for question “${q.text.replace(/"/g, "&quot;")}”`);
-    for (const q of sourced) expect(section).toContain(`for question “${q.text.replace(/"/g, "&quot;")}”`);
+  it("a status shows an icon as well as a colour, hidden from screen readers; a plain label has none", () => {
+    const pill = (icon?: false) => renderToStaticMarkup(createElement(Pill, { tone: "confirmed", icon } as Parameters<typeof Pill>[0], "Settled"));
+    expect(pill()).toMatch(/<svg[^>]*aria-hidden/);
+    expect(pill(false)).not.toContain("<svg");
+  });
+
+  it("an empty state has an icon, a line and its action", () => {
+    expect(renderToStaticMarkup(createElement(EmptyState, { icon: FileText, title: "Nothing here" }, "Go"))).toMatch(/<svg.*Nothing here.*Go/);
+  });
+
+  it("the fade is off for people who asked for less motion", () => {
+    expect(readFileSync("src/app/globals.css", "utf8")).toMatch(/prefers-reduced-motion: no-preference\) \{\s*\.fade-in \{\s*animation: fade-in 150ms/);
   });
 });

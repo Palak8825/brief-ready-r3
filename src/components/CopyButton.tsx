@@ -1,5 +1,6 @@
 "use client";
 
+import { Copy } from "lucide-react";
 import { useRef, useState } from "react";
 import { btnPrimary, btnSecondary } from "@/components/ui";
 
@@ -44,7 +45,8 @@ export function CopyButton({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" aria-label={ariaLabel} className={primary ? `${btnPrimary} grow` : btnSecondary} onClick={copy}>
+        <button type="button" aria-label={ariaLabel} className={`${primary ? `${btnPrimary} grow` : btnSecondary} px-3 whitespace-nowrap`} onClick={copy}>
+          <Copy aria-hidden className="size-4 shrink-0" />
           {label}
         </button>
         {!toast && (

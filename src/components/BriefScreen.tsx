@@ -1,9 +1,10 @@
 "use client";
 
+import { CircleAlert, Download, Link2 } from "lucide-react";
 import { Fragment, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";
-import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, InfoTip, monoLabel, pageTitle, Pill, STAGE_TONE, type Tone } from "@/components/ui";
+import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, InfoTip, monoLabel, pageTitle, Pill, STAGE_ICONS, STAGE_TONE, type Tone } from "@/components/ui";
 import { messageIn } from "@/lib/hinglish";
 import { type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
 import {
@@ -221,6 +222,7 @@ function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: {
             onClick={() => (confirmation.from === undefined && !link ? setAsking(true) : void share())}
             disabled={busy && !link}
           >
+            <Link2 aria-hidden className="size-4 shrink-0" />
             {busy && !link ? "Making the link…" : link ? "Make a fresh link" : "Share for confirmation"}
           </button>
         )}
@@ -228,9 +230,11 @@ function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: {
           <CopyButton label="Copy" ariaLabel="Copy brief" getText={markdown} toast={BRIEF_COPIED_TOAST} />
         </span>
         <button type="button" className={btnSecondary} aria-label="Download PDF" onClick={() => printBrief(title)}>
+          <Download aria-hidden className="size-4 shrink-0" />
           PDF
         </button>
         <button type="button" className={btnSecondary} aria-label="Download .md" onClick={() => downloadMarkdown(title, markdown())}>
+          <Download aria-hidden className="size-4 shrink-0" />
           .md
         </button>
       </div>
@@ -319,7 +323,7 @@ function AgreementRecordLines({ lines, stage, detail, times, onShare, foot = fal
     <div data-agreement-record={foot ? "print" : "screen"} className={foot ? "hidden border-t border-line pt-3 text-[13px] text-body print:block" : `flex flex-col gap-1.5 rounded-xl border border-l-4 border-line bg-white px-[18px] py-3 text-[15px] text-body print:hidden ${edited ? "border-l-unclear-dot" : "border-l-ok-dot"}`}>
       {stage && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <Pill tone={edited ? "unclear" : stage === "Agreed" ? "confirmed" : STAGE_TONE[stage]}>{stage === "Agreed" ? (detail?.includes("accepted") ? `Agreed (${detail})` : "Agreed by client") : stage}</Pill>
+          <Pill tone={edited ? "unclear" : stage === "Agreed" ? "confirmed" : STAGE_TONE[stage]} icon={edited ? undefined : STAGE_ICONS[stage]}>{stage === "Agreed" ? (detail?.includes("accepted") ? `Agreed (${detail})` : "Agreed by client") : stage}</Pill>
           {times && <span className="text-sm text-muted">{times}</span>}
         </div>
       )}
@@ -814,11 +818,11 @@ export function BriefScreen(props: BriefScreenProps) {
                 {d.openQuestions} {d.openQuestions === 1 ? "question" : "questions"} open
               </Pill>
               <span data-readiness={verdict.ready ? "ready" : "blocked"} title={verdict.ready ? undefined : `Still open: ${verdict.blockers.map((b) => b.name).join(", ")}`}>
-                <Pill tone={verdict.ready ? "confirmed" : "unclear"}>{verdict.label}</Pill>
+                <Pill tone={verdict.ready ? "confirmed" : "unclear"} icon={verdict.ready ? undefined : CircleAlert}>{verdict.label}</Pill>
               </span>
               {agreement && (
                 <span data-agreement className="print:hidden">
-                  <Pill wrap tone={STAGE_TONE[agreement.stage]}>
+                  <Pill wrap tone={STAGE_TONE[agreement.stage]} icon={STAGE_ICONS[agreement.stage]}>
                     {agreement.stage}
                     {agreement.detail && <span data-agreement-detail>&nbsp;· {agreement.detail}</span>}
                   </Pill>

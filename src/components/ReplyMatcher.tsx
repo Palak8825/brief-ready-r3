@@ -1,5 +1,6 @@
 "use client";
 
+import { Inbox } from "lucide-react";
 import { LoadingSteps } from "@/components/LoadingSteps";
 import { nextQuestion } from "@/lib/easier";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
@@ -601,7 +602,8 @@ export function ReplyMatcher({
   const pasteBox = (
     <section aria-labelledby={last ? "paste-heading" : "reply-heading"} className={`${card} flex flex-col gap-3 px-5 py-4`}>
       <div className="flex flex-col gap-1">
-        <h2 id={last ? "paste-heading" : "reply-heading"} className={last ? `${monoLabel} text-muted` : "text-lg font-semibold text-ink"}>
+        <h2 id={last ? "paste-heading" : "reply-heading"} className={last ? `${monoLabel} text-muted` : "flex items-center gap-2 text-lg font-semibold text-ink"}>
+          {!last && <Inbox aria-hidden className="size-5 shrink-0 text-muted" />}
           {last ? "Paste another reply" : "Client reply"}
         </h2>
         <div className="flex items-start gap-1">

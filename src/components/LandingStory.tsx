@@ -118,7 +118,7 @@ export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | 
           </div>
         </div>
 
-        <figure data-brief-preview className="min-w-0 rounded-[20px] border border-line bg-white p-5 shadow-[0_30px_60px_-28px_rgb(13_13_13/0.25)] sm:p-8">
+        <figure data-brief-preview className="min-w-0 rounded-xl border border-line bg-white p-5 shadow-lg sm:p-8">
           <figcaption className="flex flex-wrap justify-between gap-x-4 gap-y-1">
             <span className={`${monoLabel} text-muted`}>Client’s message · WhatsApp</span>
             <span className="text-[13px] text-muted">{STEPS[step ?? STEPS.length - 1].state}</span>

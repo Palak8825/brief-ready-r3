@@ -1,3 +1,4 @@
+import { BriefSkeleton } from "@/components/Skeletons";
 import { Wordmark } from "@/components/ui";
 import { pageTitle } from "@/components/ui-classes";
 import { DESCRIPTION, POSITIONING } from "@/lib/positioning";
@@ -44,7 +45,7 @@ export function LandingHeadline() {
 }
 
 /** The page is about to open a brief or a demo, not the landing page. The rules are openingState's (lib/briefs.ts). */
-const HIDE_IF_NOT_LANDING = `try{var q=new URLSearchParams(location.search),s=JSON.parse(localStorage.getItem("briefready:briefs:v4")||"null");if(q.has("brief")||q.has("example")||q.has("demo")||!q.has("new")&&s&&s.currentId)document.getElementById("landing-shell").style.display="none"}catch(e){}`;
+const HIDE_IF_NOT_LANDING = `try{var q=new URLSearchParams(location.search),s=JSON.parse(localStorage.getItem("briefready:briefs:v4")||"null");if(q.has("brief")||q.has("example")||q.has("demo")||!q.has("new")&&s&&s.currentId){document.getElementById("landing-shell").style.display="none";document.getElementById("brief-shell").style.display="flex"}}catch(e){}`;
 
 /**
  * What "/" shows while the app loads: the landing page's own top, in the HTML,
@@ -58,8 +59,12 @@ export function LandingShell() {
         <LandingHeader />
         <div className="mx-auto flex w-full max-w-[1000px] flex-col items-center px-5 pt-10 text-center sm:pt-14">
           <LandingHeadline />
-          <div aria-hidden className="mt-8 min-h-[405px] sm:min-h-[290px] w-full max-w-[720px] rounded-[20px] border border-line bg-white" />
+          <div aria-hidden className="mt-8 min-h-[405px] sm:min-h-[290px] w-full max-w-[720px] rounded-xl border border-line bg-white" />
         </div>
+      </div>
+      {/* A brief or a demo is opening: its own shape, not an empty page. Shown by the script below. */}
+      <div id="brief-shell" className="w-full flex-1" style={{ display: "none" }} suppressHydrationWarning>
+        <BriefSkeleton />
       </div>
       <script type="text/javascript" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: HIDE_IF_NOT_LANDING }} />
     </>

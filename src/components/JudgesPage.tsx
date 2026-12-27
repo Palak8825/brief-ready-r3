@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ProofTab } from "@/components/ProofTab";
 import { Wordmark } from "@/components/ui";
+import { btnPrimary, btnSecondary } from "@/components/ui-classes";
 import { browserStorage } from "@/lib/draft";
 import { EXAMPLE_REQUEST } from "@/lib/example";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
@@ -225,8 +226,8 @@ export function ProofStrip({ proof }: { proof: ProofPoint[] }) {
   );
 }
 
-const primary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-ink px-5 font-semibold text-paper hover:opacity-90";
-const secondary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-5 font-medium text-ink shadow-[0_0_0_1px_var(--color-line-strong)] hover:bg-field";
+const primary = `${btnPrimary} min-h-12 px-5 pointer-fine:min-h-11`;
+const secondary = `${btnSecondary} min-h-12 px-5 pointer-fine:min-h-11`;
 
 const NOTES: Record<JudgeAct["id"], string> = {
   mixed: "Example (precomputed): it opens on “Check the conversation”, then press Analyze. Change any word there and the live AI reads it instead. To test a real upload, download the sample files under the request box on the landing page.",
@@ -237,7 +238,7 @@ const NOTES: Record<JudgeAct["id"], string> = {
 function ActCard({ act, n, link, ticked, onTick }: { act: JudgeAct; n: number; link: SampleLink | null; ticked: Set<string>; onTick: (key: string) => void }) {
   const done = act.lookFor.filter((_, i) => ticked.has(`${act.id}:${i}`)).length;
   return (
-    <li data-act={act.id} className="grid overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_0_0_1px_var(--color-line)] lg:grid-cols-[1fr_1.1fr]">
+    <li data-act={act.id} className="grid overflow-hidden rounded-xl border border-line bg-white lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col gap-5 p-7">
         <div className="flex items-baseline gap-4">
           <span className="font-serif font-normal tracking-[-0.02em] text-[48px] leading-none text-ink">{n}</span>

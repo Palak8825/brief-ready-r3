@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { EmailLink } from "@/components/EmailLink";
@@ -106,6 +107,7 @@ export function NextStep(props: NextStepProps) {
         <div className="flex flex-wrap items-center gap-2">
           <CopyButton label="Copy client message" getText={message} onCopied={onMessageCopied} />
           <a className={btnSecondary} href={`https://wa.me/?text=${encodeURIComponent(message())}`} target="_blank" rel="noopener noreferrer" onClick={onMessageCopied}>
+            <MessageCircle aria-hidden className="size-4 shrink-0" />
             WhatsApp
           </a>
           <EmailLink subject={subject} body={message()} onSent={onMessageCopied} />
