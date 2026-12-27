@@ -23,13 +23,14 @@ export const SUMMARY_EDITED = "Edited by you";
 /** A decision nobody gave a value for: said in words, with the Missing chip beside it. */
 export const NO_VALUE = "To be confirmed";
 
-/** Sections 1–7, in order on screen and in every export (0 is the header). */
+/** The sections, in order on screen and in every export. Empty additions and notes are left out of exports. */
 export const DOCUMENT_SECTIONS = [
   ["summary", "Summary"],
-  ["decisions", "Key decisions"],
+  ["decisions", "Decisions"],
   ["deliverables", "Deliverables"],
   ["scope", "Scope and pending items"],
-  ["questions", "Questions for the client"],
+  ["additions", "Your additions · not from the client"],
+  ["questions", "Open questions"],
   ["notes", "Your notes"],
   ["original", "Original request"],
 ] as const;
@@ -62,6 +63,8 @@ export interface DecisionRow {
   settledValues: string[];
   /** Settled rows: the client's words behind the value (the first quote; every source is cited). */
   quote: string | null;
+  /** In the document's decisions: you set your own value; it is listed under Your additions, never here. */
+  yours?: boolean;
 }
 
 export interface DocumentLine {
@@ -84,8 +87,12 @@ export interface BriefDocument {
   settled: { num: number; den: number };
   openQuestions: number;
   summary: { text: string; generated: string; edited: boolean };
+  /** The client's version only: a value of yours is never in this list. */
   decisions: DecisionRow[];
+  /** What the client asked for; lines you added are in `additions`. */
   deliverables: DocumentLine[];
+  /** Everything that is yours, not the client's: values you set, deliverables you added. */
+  additions: { decisions: DecisionRow[]; deliverables: DocumentLine[] };
   scope: {
     outOfScope: DocumentLine[];
     later: DocumentLine[];
@@ -148,9 +155,11 @@ export function itemValue(i: Pick<BriefItem, "label" | "quote" | "parsedDate" | 
   // "by Republic Day", "15 August tak" is a limit, not the day itself: "On or before 26 Jan 2027".
   if (i.parsedDate) return [limitWord(i.parsedDate, i.launch), formatIsoDate(i.parsedDate)].filter(Boolean).join(" ");
   const name = i.decision in DECISION_LABELS ? DECISION_LABELS[i.decision as ChecklistDecision] : null;
-  if (name && norm(i.label) === norm(name)) return i.quote;
-  const bare = name && i.label.toLowerCase().startsWith(`${name.toLowerCase()}:`) ? i.label.slice(name.length + 1).trim() : i.label;
-  return bare.replace(/^["“](.*)["”]$/, "$1") || i.quote;
+  // "Pages: home, menu." → "home, menu": the row already says Pages.
+  const bare = (text: string) =>
+    (name && text.toLowerCase().startsWith(`${name.toLowerCase()}:`) ? text.slice(name.length + 1) : text).trim().replace(/^["“](.*)["”]$/, "$1").replace(/(?<!\.)\.$/, "");
+  const namesOnly = name !== null && (norm(i.label) === norm(name) || (i.decision === "content_owner" && norm(i.label) === "content provider"));
+  return (namesOnly ? "" : bare(i.label)) || bare(i.quote) || i.quote;
 }
 
 function decisionName(key: DecisionKey, items: readonly BriefItem[]): string {
@@ -385,8 +394,11 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
   const { analysis, doc, edits } = input;
   const byId = new Map(analysis.items.map((i) => [i.id, i]));
   const visible = (section: DocLine["section"]) => doc.lines.filter((l) => l.section === section && !l.hidden);
-  const decisions = decisionRows(analysis, edits);
-  const generated = generateSummary(analysis, decisions);
+  const allDecisions = decisionRows(analysis, edits);
+  const own = allDecisions.filter((r) => r.status === "Set by you");
+  const ownKeys = new Set(own.map((r) => r.key));
+  const decisions = decisionRows(analysis, EMPTY_EDITS).map((r): DecisionRow => (ownKeys.has(r.key) ? { ...r, yours: true } : r));
+  const generated = generateSummary(analysis, allDecisions);
   const mine = edits.summary?.trim();
   const deliverables = visible("deliverables")
     .filter((l) => {
@@ -406,7 +418,8 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
     openQuestions: open.length,
     summary: { text: mine || generated, generated, edited: !!mine },
     decisions,
-    deliverables,
+    deliverables: deliverables.filter((l) => l.tag !== "Added by you"),
+    additions: { decisions: own, deliverables: deliverables.filter((l) => l.tag === "Added by you") },
     scope: {
       outOfScope: scopeLines("outOfScope"),
       later: scopeLines("later"),
@@ -439,6 +452,7 @@ function withSourceLabels(sentences: readonly Sentence[], d: BriefDocument): Bri
     ...d,
     decisions: d.decisions.map(row),
     deliverables: d.deliverables.map(line),
+    additions: { decisions: d.additions.decisions.map(row), deliverables: d.additions.deliverables.map(line) },
     scope: {
       outOfScope: d.scope.outOfScope.map(line),
       later: d.scope.later.map(line),
@@ -459,6 +473,12 @@ export function headerLine(d: Pick<BriefDocument, "date" | "settled" | "openQues
   return `${formatIsoDate(d.date)} · ${d.settled.num} of ${d.settled.den} decisions settled · ${q} ${q === 1 ? "question" : "questions"} open`;
 }
 
+/** Beside a client decision you gave your own value for. */
+export const YOURS_NOTE = "your value is under Your additions";
+
+/** Nothing of yours to list: the section is left out of Copy, .md and PDF. */
+export const noAdditions = (d: Pick<BriefDocument, "additions">) => d.additions.decisions.length + d.additions.deliverables.length === 0;
+
 /** A decision row's status and evidence, after its value: the same on screen and in exports. */
 export function decisionDetail(r: DecisionRow): string {
   const parts: string[] = [r.status];
@@ -467,6 +487,7 @@ export function decisionDetail(r: DecisionRow): string {
   const said = r.clientSaid.map((q) => `“${q}”`).join(", ");
   if (r.status === "Set by you") parts.push(said ? `client said: ${said}` : "the client said nothing about this");
   if (r.status === "Settled by you" && said) parts.push(`client said: ${said}`);
+  if (r.yours) parts.push(YOURS_NOTE);
   return parts.join(" · ");
 }
 
@@ -497,6 +518,12 @@ export function untickedLine(unticked: number): string | null {
   return `+${unticked} more open question${unticked === 1 ? "" : "s"}, not included in this brief.`;
 }
 
+/** "- Pages: To be confirmed — Missing". */
+function decisionMarkdown(r: DecisionRow): string {
+  const src = sourceText(r.sources, r.replaces);
+  return `- ${r.name}: ${r.value ?? NO_VALUE} — ${decisionDetail(r)}${src ? ` (${src})` : ""}`;
+}
+
 /** Copy brief and Download .md: the document as Markdown, section by section. */
 export function documentToMarkdown(d: BriefDocument): string {
   const out = [`# ${d.title}`, "", headerLine(d)];
@@ -507,11 +534,7 @@ export function documentToMarkdown(d: BriefDocument): string {
   out.push(d.summary.edited ? `${d.summary.text} [${SUMMARY_EDITED}]` : d.summary.text);
 
   section("decisions");
-  for (const r of d.decisions) {
-    const src = sourceText(r.sources, r.replaces);
-    out.push(`- ${r.name}: ${r.value ?? NO_VALUE} — ${decisionDetail(r)}${src ? ` (${src})` : ""}`);
-  }
-  out.push(...none(d.decisions));
+  out.push(...d.decisions.map(decisionMarkdown), ...none(d.decisions));
 
   section("deliverables");
   out.push(...d.deliverables.map((l) => lineMarkdown(l, true)), ...none(d.deliverables));
@@ -521,6 +544,11 @@ export function documentToMarkdown(d: BriefDocument): string {
   SCOPE_PARTS.forEach((title, i) => out.push("", `### ${title}`, ...parts[i].map((l) => lineMarkdown(l, false)), ...none(parts[i])));
   if (d.scope.context.length) out.push("", "### Context from the client", ...d.scope.context.map((l) => lineMarkdown(l, false)));
   if (d.scope.askedYou.length) out.push("", "### Client asked you to", ...d.scope.askedYou.map((n) => `- “${n.text}” (${n.id})`));
+
+  if (!noAdditions(d)) {
+    section("additions");
+    out.push(...d.additions.decisions.map(decisionMarkdown), ...d.additions.deliverables.map((l) => lineMarkdown(l, true)));
+  }
 
   section("questions");
   out.push(

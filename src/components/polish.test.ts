@@ -17,9 +17,9 @@ describe("hero privacy note", () => {
   it("is one line linking to #privacy; the full facts stay in the Privacy section", () => {
     const html = landing();
     const note = html.match(/<p id="request-privacy" data-privacy-note[^>]*>[\s\S]*?<\/p>/)![0];
-    expect(HERO_PRIVACY).toBe("Sent to Google Gemini (free tier) for analysis. Don’t paste confidential details.");
+    expect(HERO_PRIVACY).toBe("Free · no sign-up · read by Google Gemini, so don’t paste confidential details");
     expect(note).toContain(HERO_PRIVACY);
-    expect(note).toMatch(/<a href="#privacy"[^>]*>Privacy <span aria-hidden="true">→<\/span><\/a>/);
+    expect(note).toMatch(/<a href="#privacy"[^>]*>Privacy<\/a>/);
     // The screenshot sentence still describes the file input, for screen readers only.
     expect(note).toContain(`<span id="screenshot-privacy" class="sr-only"> ${SCREENSHOT_PRIVACY}</span>`);
     expect(html).toMatch(/aria-describedby="screenshot-privacy"/);
@@ -35,7 +35,7 @@ describe("closing call to action", () => {
     const html = landing();
     const cta = html.indexOf("data-closing-cta");
     expect(cta).toBeGreaterThan(html.indexOf('id="faq"'));
-    expect(html.slice(cta)).toMatch(/<button type="button"[^>]*>Try an example <span aria-hidden="true">→<\/span><\/button>/);
+    expect(html.slice(cta)).toMatch(/<button type="button"[^>]*>Try an example<\/button>/);
     const loading = landing({ loading: true });
     expect(loading.slice(loading.indexOf("data-closing-cta"))).toMatch(/<button type="button"[^>]*disabled=""[^>]*>Try an example/);
   });

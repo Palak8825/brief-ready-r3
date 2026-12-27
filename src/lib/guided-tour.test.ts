@@ -65,7 +65,7 @@ describe("one guided tour across the tabs", () => {
     expect(steps.map((s) => s.description).slice(6, 11)).toEqual([
       "Click to fill in a sample client reply.",
       "Match it against the brief.",
-      "Each update shows the client’s words, before and after. Accept or reject.",
+      "Each update shows what the brief says now and what the client’s words would change. Accept or reject.",
       "Accept the clear answers in one click.",
       "The client changed their mind. Choose which version the brief uses: “Use the reply” or “Keep the original”.",
     ]);
@@ -129,10 +129,10 @@ describe("one guided tour across the tabs", () => {
     const brief = guidedSteps(example).filter((s) => s.tab === "brief");
     expect(brief.map((s) => [s.title, s.description])).toEqual([
       ["Summary", "A short summary built only from what’s settled. Edit it if you like."],
-      ["Key decisions", "Each decision with its status and source. Unclear and Missing ones are still open."],
+      ["Decisions", "Each decision with its value, source and status. Only the client’s: anything you add is listed apart, under Your additions."],
       ["Deliverables", "What you’ll build, with the client’s words. Tick when delivered."],
-      ["Questions for the client", "The questions still open. Edit them, then Copy client message."],
-      ["Copy brief / PDF / .md", "Copy or download the whole brief. Your edits are marked as yours."],
+      ["Open questions", "The questions still open. Edit them, then Copy client message."],
+      ["Copy, PDF or .md", "Copy or download the whole brief. Your additions stay marked as yours."],
     ]);
     // Next on the first four; the last keeps "Done. Try your own request →" and Close.
     expect(brief.slice(0, 4).every((s) => s.action.kind === "next")).toBe(true);

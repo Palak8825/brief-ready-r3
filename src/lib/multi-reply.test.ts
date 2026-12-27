@@ -203,7 +203,7 @@ it("the update's card says what it replaces: 'Updated · …', the earlier wordi
   const reply: ReplyProps = { replies: s, replyOpen: false, onReplyOpenChange: () => {}, onMatchReply: async () => {}, onReplyAction: () => {} };
   const html = renderToStaticMarkup(createElement(ReplyScreen, { result: withReplies(base, s), reply }));
   const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  expect(text).toContain("UPDATES AN EARLIER ITEM");
+  expect(text).toMatch(/Pages Updates an earlier item/i);
   expect(text).toContain("Updated · Pages: home, menu, contact, gallery");
   expect(text).toContain("Replaces the earlier wording (R3), which stays as evidence, marked updated.");
   expect(text).toMatch(/Updates .*Pages: home, menu, contact/);

@@ -50,7 +50,7 @@ function render(props: BriefScreenProps): string {
   return renderToStaticMarkup(createElement(BriefScreen, props));
 }
 
-const sectionOf = (html: string) => html.match(/<section data-decision-history[\s\S]*?<\/section>/)?.[0] ?? "";
+const sectionOf = (html: string) => html.match(/<details data-decision-history[\s\S]*?<\/details>/)?.[0] ?? "";
 const articleOf = (html: string) => html.match(/<article data-print-brief[\s\S]*<\/article>/)?.[0] ?? "";
 
 describe("Decision history on the Brief tab", () => {
@@ -58,9 +58,8 @@ describe("Decision history on the Brief tab", () => {
     const { props, state } = decidedExample();
     const html = render({ ...props, history: buildDecisionHistory(TIMES, state) });
     const section = sectionOf(html);
-    expect(section).toMatch(/<button type="button"[^>]*aria-expanded="false"[^>]*aria-controls="decision-history-list"/);
-    expect(textOf(section)).toMatch(/^\s*▸ Decision history \(6\)/);
-    expect(section).toMatch(/<div id="decision-history-list" class="hidden">/);
+    expect(section.slice(0, section.indexOf(">"))).not.toContain("open=");
+    expect(textOf(section)).toMatch(/^\s*▶ Decision history · 6 changes/);
     expect(section).not.toMatch(/<(input|textarea)\b/);
   });
 
@@ -80,7 +79,7 @@ describe("Decision history on the Brief tab", () => {
   it("no replies: the empty state under the analysis", () => {
     const { props } = decidedExample();
     const text = textOf(sectionOf(render({ ...props, history: buildDecisionHistory({ createdAt: TIMES.createdAt }, EMPTY_REPLIES) })));
-    expect(text).toMatch(/Decision history \(0\) .*Request analysed 20 Dec 2026 No client replies yet\./);
+    expect(text).toMatch(/Decision history · 0 changes .*Request analysed 20 Dec 2026 No client replies yet\./);
     expect(text).not.toContain("Questions copied");
   });
 
@@ -88,7 +87,7 @@ describe("Decision history on the Brief tab", () => {
     const { props, state } = decidedExample();
     const html = render({ ...props, history: buildDecisionHistory(TIMES, state) });
     expect(html.indexOf("data-decision-history")).toBeGreaterThan(html.indexOf("</article>"));
-    expect(sectionOf(html)).toMatch(/^<section data-decision-history="true"[^>]*class="[^"]*print:hidden/);
+    expect(sectionOf(html)).toMatch(/^<details data-decision-history="true"[^>]*class="[^"]*print:hidden/);
     expect(render(props)).not.toContain("data-decision-history");
   });
 

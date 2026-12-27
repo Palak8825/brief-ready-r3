@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { BriefsShell } from "@/components/BriefsShell";
 import MyBriefs from "@/components/MyBriefs";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export default function BriefsPage() {
   return (
     <main className="flex w-full flex-1 flex-col">
-      <Suspense fallback={<p className="p-6 text-muted">Loading…</p>}>
+      <Suspense fallback={<BriefsShell />}>
         <MyBriefs />
       </Suspense>
     </main>

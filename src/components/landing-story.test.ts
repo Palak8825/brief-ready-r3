@@ -50,7 +50,7 @@ describe("landing page", () => {
       expect(h).toMatch(new RegExp(`<nav aria-label="On this page"[\\s\\S]*href="#${id}"`));
     }
     const t = textOf(h);
-    const order = ["Paste the client’s message. Get a brief you can defend.", "How it works in 30 seconds", "890+ automated tests", "Your client’s words stay yours", "Questions people ask first"];
+    const order = ["Paste the client’s message. Get a brief you can defend.", "Every claim has a source", "From chat to brief.", "Your client’s words stay yours", "Questions people ask first"];
     const at = order.map((s) => t.indexOf(s));
     expect(at.every((x) => x >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -62,11 +62,11 @@ describe("landing page", () => {
     for (const tone of tones) expect(preview).toContain(`data-tone="${tone}"`);
   });
 
-  it("FAQ: heading left, a <details> accordion with a +/× icon, every question once", () => {
+  it("FAQ: a <details> accordion with a +/− icon, every question once", () => {
     const h = html();
     const faq = h.slice(h.indexOf('id="faq"'));
     expect(faq.match(/<details/g)).toHaveLength(FAQ.length);
-    expect(faq).toContain("group-open:rotate-45");
+    expect(faq).toContain("group-open:hidden");
     for (const [q] of FAQ) expect(textOf(faq)).toContain(q.replace(/'/g, "’"));
   });
 });
@@ -84,7 +84,8 @@ describe("How it works: the example's real numbers", () => {
       missing: analysis.checklist.filter((r) => r.state === "Missing").length,
       out: analysis.items.filter((i) => i.status === "OutOfScope").length,
     });
-    expect(s.questions).toEqual({ drafted: doc.questions.length, ticked: doc.questions.filter((q) => q.included).length });
+    const ticked = doc.questions.filter((q) => q.included);
+    expect(s.questions).toEqual({ drafted: doc.questions.length, ticked: ticked.length, texts: ticked.map((q) => q.text) });
     expect(s.proposals).toEqual({ total: replies.proposals.length, clear: clear.proposals.filter((p) => p.state === "accepted").length });
     const changed = used.proposals.find((p) => p.supersedes?.length)!;
     expect(s.change.after).toEqual({ quote: changed.quote, sentenceId: changed.sentenceId });
@@ -97,15 +98,15 @@ describe("How it works: the example's real numbers", () => {
 
     // And the page shows exactly those numbers.
     const t = textOf(html());
-    const story = t.slice(t.indexOf("How it works in 30 seconds"), t.indexOf("Example run on the built-in bakery request."));
+    const story = t.slice(t.indexOf("From chat to brief."), t.indexOf("Your client’s words stay yours"));
     expect(story).toContain(`${s.counts.confirmed} Confirmed ${s.counts.unclear} Unclear ${s.counts.missing} Missing ${s.counts.out} Out of scope`);
-    expect(story).toContain(`send ${s.questions.ticked} questions as one message (${s.questions.drafted} drafted, you pick)`);
-    expect(story).toContain(`proposes ${s.proposals.total} updates; ${s.proposals.clear} clear ones`);
-    expect(story).toContain(`${s.brief.settled} of ${s.brief.decisions} decisions settled, ${s.brief.deliverables} deliverables`);
+    expect(story).toContain(`${s.questions.ticked} questions, one message · ${s.questions.drafted} drafted, you pick`);
+    expect(story).toContain(`${s.proposals.total} updates proposed, ${s.proposals.clear} clear`);
+    expect(story).toContain(`${s.brief.settled} of ${s.brief.decisions} decisions settled.`);
     expect(story).toContain(`“${s.change.before.quote.replace(/'/g, "'")}” ${s.change.before.sentenceId}`);
     // No other number sneaks in: every number in the timeline is one of the example's.
     const allowed = new Set([...Object.values(s.counts), s.questions.ticked, s.questions.drafted, s.proposals.total, s.proposals.clear, s.brief.settled, s.brief.decisions, s.brief.deliverables].map(String));
-    const quoted = story.replace(/“[^”]*”/g, "").replace(/\b[SR]\d+\b/g, "").replace(/\b30 seconds\b/, "");
+    const quoted = story.replace(/“[^”]*”/g, "").replace(/\b[SR]\d+\b/g, "").replace(/\b0[1-4]\b/g, "");
     for (const n of quoted.match(/\d+/g) ?? []) expect(allowed, n).toContain(n);
   });
 });
@@ -124,7 +125,7 @@ describe("FAQ and Privacy: no numbers that could drift from the data", () => {
     for (const n of text.match(/\d+/g) ?? []) expect([String(CACHE_TTL_MS / 3_600_000)]).toContain(n);
     expect(text).toContain("local storage");
     expect(text).toContain("avoid pasting confidential or personal details");
-    expect(renderToStaticMarkup(createElement("p", null, PRIVACY[2].body))).toContain(`href="${GEMINI_TERMS}"`);
+    expect(renderToStaticMarkup(createElement("p", null, PRIVACY.at(-1)!.body))).toContain(`href="${GEMINI_TERMS}"`);
     expect(MAX_BRIEFS).toBeGreaterThan(0); // briefs.ts is the store the "this browser" claim rests on
   });
 });

@@ -8,7 +8,7 @@ import {
   recordTourEnd,
   recordTourOutcome,
   takeHint,
-  TOUR_BAR_GAP,
+  TOUR_TOP_GAP,
   TOUR_KEY,
   tourScrollTop,
   tourSelector,
@@ -125,11 +125,11 @@ describe("tour steps", () => {
     expect(steps.map((s) => s.anchor)).toEqual(["scores", "source", "legend", "confirmed-row", "questions", "tab-reply"]);
     expect(steps[5].title).toBe("Next: the Client reply tab");
     expect(steps.map((s) => s.description)).toEqual([
-      "Addressed = decisions the client mentioned. Settled = decisions clear enough to build. The pills count each status.",
-      "The client’s words are highlighted by status. Click any item to see its exact words light up; click highlighted words to jump to their item.",
-      "Green underline = Confirmed, said clearly. Amber wavy = Unclear, vague or hedged. Rose dashed = Out of scope, ruled out. Missing = needed but never mentioned, listed under the message.",
-      "Each row quotes the client’s exact words and names its sentence. Click S2 and those words light up in the message.",
-      "A question for each gap, beside the items. Tick the ones you want, then press Copy client message.",
+      "Decisions clear enough to build from, out of all this project needs. The pills beside it count each status.",
+      "The client’s words are highlighted by status. Click any item to see its exact words outlined; click highlighted words to open their item.",
+      "Green = Confirmed, said clearly. Amber = Unclear, vague or hedged. Red = Out of scope, ruled out. Grey = Missing, needed but never mentioned: one line in the list.",
+      "Each row quotes the client’s exact words and names its sentence, here S2. Click the row to outline those words in the message and see its details.",
+      "A question for each gap, under Send to client. Tick the ones you want, then press Copy client message.",
       "When the client answers, open this tab and paste the reply. BriefReady proposes updates; nothing changes until you accept.",
     ]);
     expect(tourSelector("legend")).toBe('[data-tour="legend"]');
@@ -137,7 +137,7 @@ describe("tour steps", () => {
 
   it("names the real sentence of the first Confirmed item, and invites the sample reply on the example", () => {
     const steps = tourSteps({ isExample: true, confirmedSentenceId: "S4" });
-    expect(steps[3].description).toContain("Click S4 and those words light up in the message.");
+    expect(steps[3].description).toContain("names its sentence, here S4.");
     expect(steps[5].description).toMatch(/nothing changes until you accept\. Try the sample reply there\.$/);
   });
 
@@ -171,48 +171,47 @@ describe("one-time hints", () => {
 });
 
 describe("tour scroll before highlighting", () => {
-  // Desktop: the sticky step bar is 116px tall, so tops land at 124px.
-  const bar = 116;
-  const below = bar + TOUR_BAR_GAP;
+  // Nothing is sticky at the top, so tops land 8px below the top of the screen.
+  const below = TOUR_TOP_GAP;
 
-  it("leaves a fully visible element clear of the bar where it is", () => {
-    expect(tourScrollTop({ top: 300, height: 200, viewportHeight: 900, scrollY: 500, barHeight: bar })).toBeNull();
+  it("leaves a fully visible element where it is", () => {
+    expect(tourScrollTop({ top: 300, height: 200, viewportHeight: 900, scrollY: 500 })).toBeNull();
   });
 
-  it("puts the top of an element taller than the viewport just below the step bar", () => {
+  it("puts the top of an element taller than the viewport just below the top of the screen", () => {
     // The questions column at 1440×900: 1600px tall, its top 300px down the viewport.
-    const y = tourScrollTop({ top: 300, height: 1600, viewportHeight: 900, scrollY: 1000, barHeight: bar });
+    const y = tourScrollTop({ top: 300, height: 1600, viewportHeight: 900, scrollY: 1000 });
     expect(y).toBe(1000 + 300 - below);
   });
 
-  it("also when the tall element starts above the viewport (driver.js would leave it under the bar)", () => {
-    const y = tourScrollTop({ top: -500, height: 1600, viewportHeight: 900, scrollY: 1000, barHeight: bar });
+  it("also when the tall element starts above the viewport (driver.js would leave it cut off)", () => {
+    const y = tourScrollTop({ top: -500, height: 1600, viewportHeight: 900, scrollY: 1000 });
     expect(y).toBe(1000 - 500 - below);
   });
 
-  it("moves an element whose top sits under the bar down to just below it", () => {
-    const y = tourScrollTop({ top: 40, height: 200, viewportHeight: 900, scrollY: 800, barHeight: bar });
-    expect(y).toBe(800 + 40 - below);
+  it("brings an element whose top is cut off down to just below the top", () => {
+    const y = tourScrollTop({ top: -40, height: 200, viewportHeight: 900, scrollY: 800 });
+    expect(y).toBe(800 - 40 - below);
   });
 
-  it("treats an element that fits the viewport but not the space below the bar as too tall", () => {
-    const y = tourScrollTop({ top: 1200, height: 850, viewportHeight: 900, scrollY: 0, barHeight: bar });
+  it("treats an element that fits the screen but not the space below the gap as too tall", () => {
+    const y = tourScrollTop({ top: 1200, height: 895, viewportHeight: 900, scrollY: 0 });
     expect(y).toBe(1200 - below);
   });
 
-  it("centres an element below the viewport, never higher than just below the bar", () => {
-    expect(tourScrollTop({ top: 1500, height: 200, viewportHeight: 900, scrollY: 0, barHeight: bar })).toBe(1500 - 350);
-    // 700px tall: centring would put its top at 100, under the bar, so it goes to 124.
-    expect(tourScrollTop({ top: 1500, height: 700, viewportHeight: 900, scrollY: 0, barHeight: bar })).toBe(1500 - below);
+  it("centres an element below the viewport, never higher than just below the top", () => {
+    expect(tourScrollTop({ top: 1500, height: 200, viewportHeight: 900, scrollY: 0 })).toBe(1500 - 350);
+    // 890px tall: centring would put its top at 5, above the gap, so it goes to 8.
+    expect(tourScrollTop({ top: 1500, height: 890, viewportHeight: 900, scrollY: 0 })).toBe(1500 - below);
   });
 
-  it("on phones (bar not sticky) the offset is just the gap", () => {
-    const y = tourScrollTop({ top: -100, height: 1200, viewportHeight: 844, scrollY: 600, barHeight: 0 });
-    expect(y).toBe(600 - 100 - TOUR_BAR_GAP);
+  it("on phones the offset is the same gap", () => {
+    const y = tourScrollTop({ top: -100, height: 1200, viewportHeight: 844, scrollY: 600 });
+    expect(y).toBe(600 - 100 - TOUR_TOP_GAP);
   });
 
   it("never scrolls above the page top, and skips a no-op scroll", () => {
-    expect(tourScrollTop({ top: 50, height: 2000, viewportHeight: 900, scrollY: 0, barHeight: bar })).toBeNull();
-    expect(tourScrollTop({ top: 20, height: 2000, viewportHeight: 900, scrollY: 30, barHeight: bar })).toBe(0);
+    expect(tourScrollTop({ top: 5, height: 2000, viewportHeight: 900, scrollY: 0 })).toBeNull();
+    expect(tourScrollTop({ top: -25, height: 2000, viewportHeight: 900, scrollY: 30 })).toBe(0);
   });
 });

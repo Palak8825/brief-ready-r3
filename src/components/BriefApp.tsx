@@ -3,7 +3,7 @@
 import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { AppHeader, type View } from "@/components/AppHeader";
+import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
 import { AskBrief } from "@/components/AskBrief";
 import { BriefScreen } from "@/components/BriefScreen";
 import { ExampleBanner } from "@/components/ExampleBanner";
@@ -12,9 +12,9 @@ import { QuickCheckNote } from "@/components/QuickCheckNote";
 import { hideTourStep, showHint, showTourStep } from "@/components/tour";
 import { ReplyScreen } from "@/components/ReplyScreen";
 import { ReviewScreen } from "@/components/ReviewScreen";
-import { proposalCardId } from "@/components/ClientMessage";
-import { StepBar } from "@/components/StepBar";
-import { activeStep, goToStep, type Step } from "@/lib/steps";
+import { showProposalCard } from "@/components/ClientMessage";
+import { PrecomputedNote } from "@/components/ui";
+import { UndoToast } from "@/components/UndoToast";
 import { createAutoTourGate, HINT_TEXT, NOTOUR_PARAM, recordTourEnd, takeHint, tourSelector, type Hint } from "@/lib/tour";
 import {
   advanceTour,
@@ -47,6 +47,11 @@ import { askBook } from "@/lib/ask";
 import { decisionRows } from "@/lib/brief-document";
 import { plainError } from "@/lib/errors";
 import { QUICK_CHECK_AFTER_MS } from "@/lib/quick-notice";
+import { choicesMade, withChosen } from "@/lib/conflicts";
+import { sourceLabel } from "@/lib/conversation";
+import { decisionName } from "@/lib/copy";
+import { useScreenTitle } from "@/lib/screen-title";
+import { takeBack, undoLabel, type UndoStep } from "@/lib/undo";
 import { buildDecisionHistory, type HistoryBrief } from "@/lib/decision-history";
 
 const later = (ms: number) => new Promise<"slow">((resolve) => setTimeout(() => resolve("slow"), ms));
@@ -126,14 +131,6 @@ export default function BriefApp() {
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>("review");
   const [replyOpen, setReplyOpen] = useState(false);
-  // Step bar: what the user has done since this analysis (not saved with the draft).
-  const [messageCopied, setMessageCopied] = useState(false);
-  const [briefOpened, setBriefOpened] = useState(false);
-
-  function showView(next: View) {
-    setView(next);
-    if (next === "brief") setBriefOpened(true);
-  }
 
   // One guided tour across the tabs: Review → Client reply → Brief. It starts by itself once per browser,
   // the first time a brief's Review tab is on screen; "How it works" runs it again from the current tab.
@@ -172,7 +169,7 @@ export default function BriefApp() {
   function runTourEffect(effect: TourEffect, auto: boolean) {
     switch (effect.type) {
       case "switchTab":
-        showView(effect.to);
+        setView(effect.to);
         return;
       case "fillSample":
       case "match": {
@@ -229,7 +226,7 @@ export default function BriefApp() {
     if (step.tab !== view) {
       // The tour moved to another tab's steps (a step there was skipped): open that tab first.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      showView(step.tab);
+      setView(step.tab);
       return;
     }
     let cancelled = false;
@@ -288,7 +285,9 @@ export default function BriefApp() {
   }, [currentId, text, result, edits, replies]);
 
   // The analysis plus accepted reply answers: what both screens and the brief show.
-  const effective = useMemo(() => (result ? withReplies(result, replies) : null), [result, replies]);
+  // Your pick between two statements in the message comes first: replies are read against it.
+  const base = useMemo(() => (result ? withChosen(result, edits) : null), [result, edits]);
+  const effective = useMemo(() => (base ? withReplies(base, replies) : null), [base, replies]);
   const doc = useMemo(() => (effective ? buildBriefDoc(effective, edits) : null), [effective, edits]);
 
   // What "Ask your brief" reads: the client's lines and what the brief says, the same as on the Brief tab. Made when it is opened.
@@ -339,8 +338,7 @@ export default function BriefApp() {
       setReplyOpen(false);
       setRestored(false);
       setView("review");
-      setMessageCopied(false);
-      setBriefOpened(false);
+      setUndo(null);
     } catch (e) {
       setError(plainError(e));
     } finally {
@@ -364,7 +362,7 @@ export default function BriefApp() {
       setResult(analysis);
       setEdits(EMPTY_EDITS);
       setReplies(EMPTY_REPLIES);
-      setMessageCopied(false);
+      setUndo(null);
     } catch (e) {
       setRetryError(plainError(e));
     } finally {
@@ -384,8 +382,24 @@ export default function BriefApp() {
     void startExample(EXAMPLE_REQUEST, { setText, setOpening: setOpeningExample, analyze });
   }
 
+  // "Accepted · Undo": the edits and replies as they were before the last decision.
+  const [undo, setUndo] = useState<(UndoStep & { n: number }) | null>(null);
+  const undoCount = useRef(0);
+  function offerUndo(label: string | null, about?: string) {
+    setUndo(label ? { label, ...(about && { about }), edits, replies, n: ++undoCount.current } : null);
+  }
+  function undoLast() {
+    if (!undo) return;
+    const back = takeBack(undo, new Date().toISOString());
+    setEdits(back.edits);
+    setReplies(back.replies);
+    setUndo(null);
+  }
+
   function dispatch(action: EditAction) {
     if (!effective) return;
+    const item = "id" in action ? effective.items.find((i) => i.id === action.id) : undefined;
+    offerUndo(undoLabel(action), item && decisionName(item.decision, item.label));
     setEdits((prev) => applyEdit(prev, buildBriefDoc(effective, prev), action));
   }
 
@@ -401,7 +415,7 @@ export default function BriefApp() {
     setResult(keepSources(await analyzeText(text, fetch, name)));
     setEdits(EMPTY_EDITS);
     setReplies(EMPTY_REPLIES);
-    setMessageCopied(false);
+    setUndo(null);
   }
 
   async function matchClientReply(reply: string) {
@@ -410,13 +424,20 @@ export default function BriefApp() {
     const questions = matchContext(effective, (id) => shown.get(id));
     if (questions.length === 0) throw new Error("There are no open questions to match this reply against.");
     const matched = await matchText(reply, questions, replies.sentences.length + 1);
+    setUndo(null);
     setReplies((prev) => addMatchResult(prev, effective, reply, matched));
   }
 
   function replyAction(action: ReplyAction) {
-    if (!result) return;
-    const changed = applyReplyAction(replies, result, action) !== replies;
-    setReplies((prev) => applyReplyAction(prev, result, action));
+    if (!base) return;
+    const next = applyReplyAction(replies, base, action);
+    const changed = next !== replies;
+    if (changed) {
+      const p = "id" in action ? replies.proposals.find((x) => x.id === action.id) : undefined;
+      const accepted = (s: ReplyState) => s.proposals.filter((x) => x.state === "accepted").length;
+      offerUndo(undoLabel(action, accepted(next) - accepted(replies)), p && decisionName(p.decision, p.label));
+    }
+    setReplies((prev) => applyReplyAction(prev, base, action));
     // The guided tour waits on these two (clicked by the visitor, or by its own button).
     if (!changed) return;
     if (action.type === "acceptClear") sendTourEvent({ type: "acceptedClear" });
@@ -433,7 +454,6 @@ export default function BriefApp() {
 
   /** Copy client message: the questions went out (the dashboard then reads "Waiting for reply"). */
   function messageWasCopied() {
-    setMessageCopied(true);
     if (currentId) persist((s) => updateBrief(s, currentId, { messageCopiedAt: new Date().toISOString() }));
   }
 
@@ -448,14 +468,16 @@ export default function BriefApp() {
     setReplyOpen(false);
     setError(null);
     setRestored(false);
-    setMessageCopied(false);
-    setBriefOpened(false);
+    setUndo(null);
   }
+
+  // Each tab names itself in the browser tab; the landing page keeps the page's own title.
+  useScreenTitle(result && doc ? viewTitle(view, headerTitle(currentId, briefTitle, doc)) : null);
 
   const restoredNotice = restored && (
     <p role="status" className="mt-6 flex flex-wrap items-center gap-3 self-start rounded-xl print:hidden border border-line bg-white px-4 py-2 text-body">
       Restored your last draft from this browser.
-      <button type="button" className="min-h-11 px-2 font-medium text-teal underline-offset-4 hover:underline" onClick={() => setRestored(false)}>
+      <button type="button" className="min-h-11 px-2 font-medium text-ink underline-offset-4 hover:underline" onClick={() => setRestored(false)}>
         Dismiss
       </button>
     </p>
@@ -491,59 +513,43 @@ export default function BriefApp() {
     );
   }
 
-  const edited = JSON.stringify(edits) !== JSON.stringify(EMPTY_EDITS);
-  const step = activeStep({
-    edited,
-    messageCopied,
-    replies: replies.texts.length,
-    pending: replies.proposals.filter((p) => p.state === "pending").length,
-    briefOpened,
-  });
   const pending = replies.proposals.filter((p) => p.state === "pending").length;
-  // Step bar: open the step's tab, then scroll to its section once that tab has rendered.
-  const onStep = (target: Step) =>
-    goToStep(target, {
-      getElement: (id) => document.getElementById(id),
-      openView: showView,
-      afterRender: (fn) => requestAnimationFrame(() => requestAnimationFrame(fn)),
-      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    });
+  // "Chose S3 over S1 · Payment · by you", for the decision history.
+  const labelOf = (id: string) => sourceLabel([...effective.sentences, ...replies.sentences], id);
+  const choices = choicesMade(effective.items, edits).map((c) => ({
+    title: `Chose ${labelOf(c.kept.sentenceId)} over ${c.over.map((o) => labelOf(o.sentenceId)).join(", ")} · ${decisionName(c.kept.decision, c.kept.label)} · by you`,
+    at: c.at,
+  }));
 
   // Reply words on the Review tab: open the Client reply tab at that proposal (unfolding "Reviewed" if it is there).
   const openProposal = (id: string) => {
-    showView("reply");
+    setView("reply");
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        const card = document.getElementById(proposalCardId(id));
-        if (!card) return;
-        const fold = card.closest("details");
-        if (fold) fold.open = true;
-        card.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        card.focus({ preventScroll: true });
+        showProposalCard(id);
       }),
     );
   };
 
   /** A source in "Ask your brief": the line, on Review, outlined for a moment. */
   const openLine = (id: string) => {
-    showView("review");
+    setView("review");
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         const line = document.querySelector<HTMLElement>(`[data-sentence="${id}"]`);
         line?.scrollIntoView({ block: "center" });
-        line?.animate([{ outline: "3px solid #28665d", outlineOffset: "3px" }, { outline: "3px solid transparent", outlineOffset: "3px" }], { duration: 2600, easing: "ease-in" });
+        line?.animate([{ outline: "3px solid #0d0d0d", outlineOffset: "3px" }, { outline: "3px solid transparent", outlineOffset: "3px" }], { duration: 2600, easing: "ease-in" });
       }),
     );
   };
 
   return (
     <div className="flex flex-1 flex-col">
-      <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={showView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} />
-      <div className="mx-auto flex w-full max-w-[1360px] flex-col px-[3%] pb-24 break-words print:p-0">
+      <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={setView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} />
+      <div className="mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-24 break-words print:p-0">
         {saveNotice}
         {restoredNotice}
-        <div className="flex flex-col gap-8 pt-6 print:gap-0 print:pt-0">
-          {/* The step bar leads every tab; each step opens its own tab. */}
+        <div className="flex flex-col gap-4 pt-3 print:gap-0 print:pt-0">
           {view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
             <ExampleBanner
               onDismiss={() => {
@@ -553,17 +559,27 @@ export default function BriefApp() {
             />
           )}
           {result.meta.quick && <QuickCheckNote busy={retrying} error={retryError} onRetry={() => void retryFull()} />}
-          <StepBar active={step} onStep={onStep} pending={pending} />
+          {view === "review" && result.meta.precomputed && <PrecomputedNote />}
           {view === "review" && (
             <ReviewScreen
               result={effective}
+              title={headerTitle(currentId, briefTitle, doc)}
               doc={doc}
+              edits={edits}
               dispatch={dispatch}
               replySentences={replies.sentences}
               onMessageCopied={messageWasCopied}
               onChooseYou={chooseYou}
               proposals={replies.proposals}
               onOpenProposal={openProposal}
+              onReplyAction={replyAction}
+              pendingReplies={pending}
+              messageCopied={Boolean(times?.messageCopiedAt)}
+              onOpenReply={() => {
+                setView("reply");
+                setReplyOpen(pending === 0);
+              }}
+              onOpenBrief={() => setView("brief")}
             />
           )}
           {view === "reply" && (
@@ -575,7 +591,7 @@ export default function BriefApp() {
                 onReplyOpenChange: setReplyOpen,
                 onMatchReply: matchClientReply,
                 onReplyAction: replyAction,
-                onOpenBrief: () => showView("brief"),
+                onOpenBrief: () => setView("brief"),
                 sampleReply: isExampleRequest(text) ? SAMPLE_REPLY : undefined,
                 onSampleFilled: () => sendTourEvent({ type: "sampleFilled" }),
                 tourCommand: replyCommand,
@@ -599,7 +615,7 @@ export default function BriefApp() {
                 setReplyOpen(true);
               }}
               onMessageCopied={messageWasCopied}
-              history={times ? buildDecisionHistory(times, replies) : undefined}
+              history={times ? buildDecisionHistory(times, replies, choices) : undefined}
             />
           )}
         </div>
@@ -608,9 +624,11 @@ export default function BriefApp() {
         key={`ask-${currentId}`}
         book={readBook}
         onOpenLine={openLine}
-        onOpenReview={() => showView("review")}
+        onOpenReview={() => setView("review")}
         onAddQuestion={(question) => dispatch({ type: "addQuestion", text: question })}
+        raised={undo !== null}
       />
+      {undo && <UndoToast key={undo.n} label={undo.label} onUndo={undoLast} onDone={() => setUndo(null)} />}
     </div>
   );
 }

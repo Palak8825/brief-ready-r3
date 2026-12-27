@@ -80,6 +80,8 @@ export interface BriefEdits {
   notes?: string;
   /** Decision values you set on the Brief ("Set by you"), by decision. The analysis is unchanged. */
   decisions?: Record<string, string>;
+  /** The client's message said two things: the statement you kept, by item id, and when you chose it. */
+  chosen?: Record<string, string>;
 }
 
 export const EMPTY_EDITS: BriefEdits = {
@@ -288,7 +290,10 @@ export type EditAction =
   | { type: "editNotes"; text: string }
   /** A decision’s value on the Brief: "Set by you"; the same text as the brief’s own value, or empty, clears it. */
   | { type: "setDecision"; decision: string; text: string; original: string | null }
-  | { type: "resetDecision"; decision: string };
+  | { type: "resetDecision"; decision: string }
+  /** The client's message said two things: keep this statement. */
+  | { type: "chooseStatement"; id: string; at: string }
+  | { type: "undoChooseStatement"; id: string };
 
 const isUserId = (id: string) => id.startsWith("user:") || id.startsWith("userq:");
 
@@ -383,6 +388,16 @@ export function applyEdit(edits: BriefEdits, doc: BriefDoc, action: EditAction):
       if (Object.keys(decisions).length > 0) return { ...edits, decisions };
       const next: BriefEdits = { ...edits };
       delete next.decisions;
+      return next;
+    }
+    case "chooseStatement":
+      return { ...edits, chosen: { ...edits.chosen, [action.id]: action.at } };
+    case "undoChooseStatement": {
+      if (!edits.chosen || !(action.id in edits.chosen)) return edits;
+      const chosen = { ...edits.chosen };
+      delete chosen[action.id];
+      const next: BriefEdits = { ...edits, chosen };
+      if (Object.keys(chosen).length === 0) delete next.chosen;
       return next;
     }
   }

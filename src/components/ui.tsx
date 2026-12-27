@@ -1,29 +1,19 @@
 "use client";
 
 import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { PRECOMPUTED_LABEL, PRECOMPUTED_NOTE } from "@/lib/precomputed-label";
 
-/** Shared look: buttons, pills, labels. All targets are at least 44px tall. */
-
-export const btnPrimary =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-teal px-5 font-semibold text-white hover:bg-teal-dark disabled:cursor-not-allowed disabled:opacity-50";
-export const btnSecondary =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line-strong bg-white px-5 font-medium text-ink hover:bg-field disabled:cursor-not-allowed disabled:opacity-50";
-/** Small text button for row actions (Edit, Hide, Remove). */
-export const btnQuiet =
-  "inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-teal underline-offset-4 hover:underline";
-/** The same, in the muted colour (Hide, Remove, Delete). */
-export const btnMuted =
-  "inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-muted underline-offset-4 hover:text-ink hover:underline";
-export const monoLabel = "font-mono text-[13px] font-medium tracking-[0.08em] uppercase";
+export { btnMuted, btnPrimary, btnQuiet, btnSecondary, card, monoLabel, pageTitle } from "@/components/ui-classes";
+import { btnQuiet, btnSecondary } from "@/components/ui-classes";
 
 export function Wordmark({ size = "lg", dark = false }: { size?: "lg" | "md"; dark?: boolean }) {
   return (
     <span
-      className={`font-display font-extrabold tracking-[-0.02em] ${size === "lg" ? "text-[26px]" : "text-[22px]"} ${
+      className={`font-semibold tracking-[-0.02em] ${size === "lg" ? "text-[19px]" : "text-[17px]"} ${
         dark ? "text-paper" : "text-ink"
       }`}
     >
-      BriefReady<span className={dark ? "text-rust-light" : "text-rust"}>.</span>
+      BriefReady<span className="text-brand">.</span>
     </span>
   );
 }
@@ -31,17 +21,32 @@ export function Wordmark({ size = "lg", dark = false }: { size?: "lg" | "md"; da
 export type Tone = "confirmed" | "unclear" | "missing" | "out" | "dormant" | "added";
 
 const TONES: Record<Tone, string> = {
-  confirmed: "bg-ok-bg text-ok-fg border border-ok-bg",
-  unclear: "bg-unclear-bg text-unclear-fg border border-unclear-bg",
-  missing: "border border-dashed border-missing text-missing-fg",
-  out: "bg-out-bg text-out-fg border border-out-bg",
-  dormant: "border border-dashed border-dormant text-muted",
-  added: "bg-added-bg text-teal border border-added-bg",
+  confirmed: "bg-ok-bg text-ok-fg border-transparent",
+  unclear: "bg-unclear-bg text-unclear-fg border-transparent",
+  missing: "bg-missing-bg text-missing-fg border-transparent",
+  out: "bg-out-bg text-out-fg border-transparent",
+  dormant: "bg-missing-bg text-muted border-transparent",
+  added: "bg-added-bg text-added-fg border-dashed border-added-line",
 };
 
-export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
+const DOTS: Record<Tone, string> = {
+  confirmed: "bg-ok-dot",
+  unclear: "bg-unclear-dot",
+  missing: "bg-missing",
+  out: "bg-out-dot",
+  dormant: "bg-line-strong",
+  added: "bg-added-fg",
+};
+
+/** The small status dot that starts a row. Decorative: the row says its status in words too. */
+export function Dot({ tone }: { tone: Tone }) {
+  return <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOTS[tone]}`} />;
+}
+
+/** `wrap`: a long text may break on a phone instead of running off the screen. */
+export function Pill({ tone, wrap = false, children }: { tone: Tone; wrap?: boolean; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-3 py-0.5 text-sm font-semibold whitespace-nowrap ${TONES[tone]}`}>
+    <span className={`inline-flex items-center border px-2.5 py-px text-[13px] font-medium ${wrap ? "flex-wrap rounded-[14px]" : "rounded-full whitespace-nowrap"} ${TONES[tone]}`}>
       {children}
     </span>
   );
@@ -50,7 +55,7 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
 /** "YOUR EDIT": marks text the user changed. */
 export function EditTag() {
   return (
-    <span className="rounded border border-edit-line px-1.5 py-px font-mono text-xs font-medium tracking-wide text-teal">
+    <span className="rounded-full border border-dashed border-added-line bg-added-bg px-2 py-px text-[11px] font-semibold tracking-wide text-added-fg">
       YOUR EDIT
     </span>
   );
@@ -76,7 +81,7 @@ export function InfoTip({
         aria-label={label}
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
-        className="inline-flex size-11 items-center justify-center rounded-full text-muted hover:text-ink"
+        className="inline-flex size-11 items-center justify-center rounded-full text-muted hover:text-ink pointer-fine:size-7"
         onClick={() => setOpen((o) => !o)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
@@ -84,7 +89,7 @@ export function InfoTip({
           if (e.key === "Escape") setOpen(false);
         }}
       >
-        <span aria-hidden className="inline-flex size-5 items-center justify-center rounded-full border border-current font-mono text-xs">
+        <span aria-hidden className="inline-flex size-4 items-center justify-center rounded-full border border-current text-[10px] font-medium">
           i
         </span>
       </button>
@@ -102,6 +107,16 @@ export function InfoTip({
 }
 
 /** Text with an Edit button; Enter saves, Escape cancels. */
+/** "Example (precomputed)": on every built-in demo, so a saved result is never taken for a live one. */
+export function PrecomputedNote({ className = "" }: { className?: string }) {
+  return (
+    <p data-precomputed className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted print:hidden ${className}`}>
+      <Pill tone="missing">{PRECOMPUTED_LABEL}</Pill>
+      {PRECOMPUTED_NOTE}
+    </p>
+  );
+}
+
 export function EditableText({
   value,
   label,

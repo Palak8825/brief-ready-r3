@@ -110,39 +110,39 @@ export interface TourStep {
 export const tourSelector = (anchor: string) => `[data-tour="${anchor}"]`;
 
 /**
- * The six Review steps, top down, for its layout: scores, then the highlighted
- * client message, the one-line legend beside its heading, the first Confirmed
- * row (naming its real sentence), the questions, then the Client reply tab
- * (inviting the sample reply on the example).
+ * The six Review steps for its layout: the count, the highlighted client
+ * message, the count pills beside it, the first Confirmed row (naming its
+ * real sentence), Send to client, then the Client reply tab (inviting the
+ * sample reply on the example).
  */
 export function tourSteps({ isExample, confirmedSentenceId }: { isExample: boolean; confirmedSentenceId?: string }): TourStep[] {
   const chip = confirmedSentenceId ?? "S2";
   return [
     {
       anchor: "scores",
-      title: "Addressed and Settled",
-      description: "Addressed = decisions the client mentioned. Settled = decisions clear enough to build. The pills count each status.",
+      title: "How much is settled",
+      description: "Decisions clear enough to build from, out of all this project needs. The pills beside it count each status.",
     },
     {
       anchor: "source",
       title: "The client’s message",
-      description: "The client’s words are highlighted by status. Click any item to see its exact words light up; click highlighted words to jump to their item.",
+      description: "The client’s words are highlighted by status. Click any item to see its exact words outlined; click highlighted words to open their item.",
     },
     {
       anchor: "legend",
       title: "What the highlights mean",
       description:
-        "Green underline = Confirmed, said clearly. Amber wavy = Unclear, vague or hedged. Rose dashed = Out of scope, ruled out. Missing = needed but never mentioned, listed under the message.",
+        "Green = Confirmed, said clearly. Amber = Unclear, vague or hedged. Red = Out of scope, ruled out. Grey = Missing, needed but never mentioned: one line in the list.",
     },
     {
       anchor: "confirmed-row",
       title: "Exact words",
-      description: `Each row quotes the client’s exact words and names its sentence. Click ${chip} and those words light up in the message.`,
+      description: `Each row quotes the client’s exact words and names its sentence, here ${chip}. Click the row to outline those words in the message and see its details.`,
     },
     {
       anchor: "questions",
       title: "Client questions",
-      description: "A question for each gap, beside the items. Tick the ones you want, then press Copy client message.",
+      description: "A question for each gap, under Send to client. Tick the ones you want, then press Copy client message.",
     },
     {
       anchor: "tab-reply",
@@ -162,8 +162,8 @@ export function presentSteps(steps: readonly TourStep[], has: (selector: string)
   return steps.flatMap((s) => (has(tourSelector(s.anchor)) ? [s] : s.floating ? [{ ...s, anchor: "" }] : []));
 }
 
-/** Space between the sticky step bar and a highlighted element's top edge. */
-export const TOUR_BAR_GAP = 8;
+/** Space between the top of the screen and a highlighted element's top edge. */
+export const TOUR_TOP_GAP = 8;
 
 export interface TourScrollInput {
   /** Element's top and height, in viewport pixels (getBoundingClientRect). */
@@ -171,19 +171,17 @@ export interface TourScrollInput {
   height: number;
   viewportHeight: number;
   scrollY: number;
-  /** Height of the step bar while it is sticky at the top; 0 when it scrolls with the page (phones). */
-  barHeight: number;
 }
 
 /**
  * Where to scroll before highlighting a tour step, or null to stay put.
- * - Fully visible and clear of the step bar: no scroll.
- * - Taller than the space below the bar, or (partly) under the bar: its top
- *   lands just below the bar (bar height + 8px).
- * - Otherwise off-screen: centred, but never higher than just below the bar.
+ * - Fully visible: no scroll.
+ * - Taller than the screen, or cut off at the top: its top lands 8px below
+ *   the top of the screen.
+ * - Otherwise off-screen: centred, but never higher than that.
  */
-export function tourScrollTop({ top, height, viewportHeight, scrollY, barHeight }: TourScrollInput): number | null {
-  const offset = barHeight + TOUR_BAR_GAP;
+export function tourScrollTop({ top, height, viewportHeight, scrollY }: TourScrollInput): number | null {
+  const offset = TOUR_TOP_GAP;
   const room = viewportHeight - offset;
   const clear = top >= offset && top + height <= viewportHeight;
   if (clear) return null;

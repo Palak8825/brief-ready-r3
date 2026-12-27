@@ -145,7 +145,7 @@ describe("copy", () => {
     expect(md).toContain("- Visual style: modern — Unclear · Vague: “modern” (S1)");
     expect(md).toContain("### Out of scope\n- None");
     expect(md).toContain("- [ ] Instagram feed [Added by you]");
-    expect(md).toContain('## Questions for the client\n1. What date does "ASAP" mean for you?');
+    expect(md).toContain('## Open questions\n1. What date does "ASAP" mean for you?');
   });
 
   it("client message lists the included questions, in rank order, without tags", () => {
@@ -198,7 +198,7 @@ describe("question cap", () => {
   it("the brief lists only the questions ticked for the client message; the header counts every open one", () => {
     const md = briefMarkdown(analysis, run().doc);
     expect(md).toContain("· 7 questions open");
-    const questions = md.slice(md.indexOf("## Questions for the client"), md.indexOf("## Original request"));
+    const questions = md.slice(md.indexOf("## Open questions"), md.indexOf("## Original request"));
     expect(questions.match(/^\d+\. /gm)).toHaveLength(5);
     expect(questions).not.toContain("domain and hosting");
     expect(questions).not.toContain("consider the site finished");

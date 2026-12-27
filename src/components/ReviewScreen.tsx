@@ -1,221 +1,60 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { CopyButton } from "@/components/CopyButton";
-import { ClientMessage, itemRowId, TONE_CLASS } from "@/components/ClientMessage";
-import type { Proposal } from "@/lib/reply";
-import { SourceButton, SourceProvider, useIsTarget, useOptionalHighlight } from "@/components/SourceHighlight";
+import { Fragment, useState, type ReactNode } from "react";
+import { ClientMessage, itemRowId } from "@/components/ClientMessage";
+import { ConflictCard } from "@/components/ConflictCard";
+import { NextStep } from "@/components/NextStep";
+import { SourceButton, SourceProvider, useIsTarget, useOptionalHighlight, type Highlight } from "@/components/SourceHighlight";
 import { SourceLabels, useRelabel, useSourceLabel } from "@/components/SourceLabels";
 import { SpeakerChoice } from "@/components/SpeakerChoice";
-import { AddForm, btnMuted, EditableText, EditTag, InfoTip, monoLabel, Pill, type Tone } from "@/components/ui";
-import { clientMessage, type BriefDoc, type DocQuestion, type EditAction } from "@/lib/brief-doc";
+import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, card, Dot, EditableText, EditTag, InfoTip, monoLabel, Pill, type Tone } from "@/components/ui";
+import { clientMessage, EMPTY_EDITS, projectName, type BriefDoc, type BriefEdits, type DocQuestion, type EditAction } from "@/lib/brief-doc";
 import type { ChecklistRow } from "@/lib/checklist";
 import { decisionName, formatIsoDate, fulfilmentLabel, REVIEW_STATUS_NAMES, reasonLabel, reasonLabels } from "@/lib/copy";
-import { limitWord } from "@/lib/launch-range";
+import { openConflicts } from "@/lib/conflicts";
+import { evidenceCheck, type CheckPart } from "@/lib/evidence-check";
+import { readiness, type Readiness } from "@/lib/readiness";
+import { PRECOMPUTED_LABEL } from "@/lib/precomputed-label";
+import { findContradictions, passagesOf, type Proposal, type ReplyAction } from "@/lib/reply";
 import type { Sentence } from "@/lib/sentences";
+import { limitWord } from "@/lib/launch-range";
 import { NAMED_DAY_REASON, parkedKind, type BriefItem } from "@/lib/status";
 import type { AnalyzeResponse } from "@/lib/types";
-import { PRECOMPUTED_LABEL } from "@/lib/example-precomputed";
 
 type Dispatch = (action: EditAction) => void;
 
 const spansOf = (item: BriefItem) => (item.offsets ? [item.offsets] : []);
+const highlightOf = (item: BriefItem): Highlight => ({ key: `item:${item.id}`, spans: spansOf(item), targets: [item.id] });
+const missingHighlight = (decision: string): Highlight => ({ key: `decision:${decision}`, spans: [], targets: [`decision:${decision}`] });
 
-/** The Confirmed legend's tooltip: the one place this is said. */
+/** Said once, in the tooltip beside the counts. */
 export const CONFIRMED_MEANS =
   "Confirmed means stated in the client’s message and passed the evidence checks. It is not yet signed off by the client.";
 
-/** The four statuses in plain words: always visible under the trace title. */
+/** Each status in one plain line: the tooltip on its pill, group title and selected item, and together behind the (i) beside the pills. */
 export const STATUS_LEGEND: [Tone, string, string][] = [
-  ["confirmed", "Confirmed", "said clearly"],
-  ["unclear", "Unclear", "vague or hedged"],
-  ["missing", "Missing", "needed, never mentioned"],
-  ["out", "Out of scope", "ruled out"],
+  ["confirmed", "Confirmed", "the client said it clearly"],
+  ["unclear", "Unclear", "said, but vague"],
+  ["unclear", "Later", "agreed for a later phase"],
+  ["missing", "Missing", "not mentioned yet"],
+  ["out", "Out of scope", "the client ruled it out"],
 ];
 
-const LEGEND_STYLE: Partial<Record<Tone, string>> = {
-  confirmed: TONE_CLASS.confirmed,
-  unclear: TONE_CLASS.unclear,
-  missing: "border border-dashed border-missing",
-  out: TONE_CLASS.out,
-};
-
-function StatusLegend() {
-  return (
-    <ul aria-label="What the statuses mean" data-tour="legend" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-body">
-      {STATUS_LEGEND.map(([tone, name, meaning]) => (
-        <li key={name} className="flex items-center gap-1">
-          {/* The name in its highlight style: the key to the colours and underlines in the message. */}
-          <span className={`rounded-sm px-0.5 font-semibold text-ink ${LEGEND_STYLE[tone]}`}>{name}</span>
-          <span aria-hidden>·</span>
-          {meaning}
-          {name === "Confirmed" && (
-            <InfoTip label="About Confirmed" align="left">
-              {CONFIRMED_MEANS}
-            </InfoTip>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+/** "Confirmed: the client said it clearly"; undefined for a name that isn't a status (Note, Replaced). */
+export function statusTip(name: string): string | undefined {
+  const meaning = STATUS_LEGEND.find(([, n]) => n === name)?.[2];
+  return meaning && `${name}: ${meaning}`;
 }
 
-/** One group in the sorted list of what the client said. */
-function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-1.5">
-      <h3 className="font-display text-[15px] font-bold text-ink">
-        {title}
-        {note && <span className="font-sans text-sm font-normal text-muted"> · {note}</span>}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-/**
- * A group folded by default: "Title (n)" opens it. It opens by itself while a
- * source button or question points at one of its entries, and stays open.
- */
-function Folded({ title, count, note, ids, children }: { title: string; count: number; note?: string; ids: string[]; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const pointedAt = useIsTarget(...ids);
-  return (
-    <details open={open || pointedAt} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="flex min-h-11 w-fit cursor-pointer items-center font-display text-base font-bold text-ink">
-        {title} ({count})
-        {note && <span className="ml-1 font-sans text-sm font-normal text-muted">· {note}</span>}
-      </summary>
-      <div className="pt-1">{children}</div>
-    </details>
-  );
-}
-
-/** Outlined (2px teal) while a source button or question points at it. */
-function Card({ ids, className, tour, children }: { ids: string[]; className: string; tour?: string; children: ReactNode }) {
-  const active = useIsTarget(...ids);
-  return (
-    <li
-      data-tour={tour}
-      className={`flex min-w-0 flex-col gap-1.5 rounded-xl ${className} ${
-        active ? "outline-2 outline-offset-0 outline-teal" : ""
-      }`}
-    >
-      {children}
-    </li>
-  );
-}
-
-function Quote({ item, struck = false }: { item: BriefItem; struck?: boolean }) {
-  return (
-    <p className="flex flex-wrap items-center gap-x-1 text-[15px] text-missing-fg">
-      <span className={struck ? "line-through decoration-rust" : undefined}>“{item.quote}”</span>
-      <SourceButton
-        sourceKey={`item:${item.id}`}
-        spans={spansOf(item)}
-        targets={[item.id]}
-        label={item.offsets ? item.sentenceId : "No source"}
-        describe={item.label}
-      />
-    </p>
-  );
-}
+/** The client agreed to it, for a later phase: shown as Later, not as something left to clear up. */
+const isLater = (item: BriefItem) => parkedKind(item) === "deferred";
 
 /** "Visual style: \"modern\"" → "Visual style" when the reasons already name the vague word. */
 function unclearTitle(item: BriefItem): string {
   const m = item.label.match(/^(.+): "(.+)"$/);
   return m && item.reasons.includes(`vague: "${m[2]}"`) ? m[1] : item.label;
 }
-
-/**
- * One compact row of the sorted list: label, status pill, "quote" and its
- * source on one line; "Why?" opens the checks inline. A click on the row (not
- * on a control) shows its words in the client's message; a click on those
- * words scrolls back here (itemRowId).
- */
-function ItemRow({
-  ids,
-  rowId,
-  tour,
-  label,
-  struck = false,
-  tone,
-  status,
-  item,
-  detail,
-  why,
-}: {
-  ids: string[];
-  rowId?: string;
-  tour?: string;
-  label: string;
-  struck?: boolean;
-  tone: Tone;
-  status: string;
-  /** The item whose quote and source are shown; none for a Missing decision. */
-  item?: BriefItem;
-  /** Shown before the quote ("Vague: “ASAP”"). */
-  detail?: string;
-  why?: ReactNode;
-}) {
-  const api = useOptionalHighlight();
-  const pointed = useIsTarget(...ids);
-  const [open, setOpen] = useState(false);
-  const show = () => item && api?.toggle({ key: `item:${item.id}`, spans: spansOf(item), targets: [item.id] });
-  return (
-    <li
-      id={rowId}
-      data-tour={tour}
-      data-source-trigger={item ? true : undefined}
-      className={`flex scroll-my-24 flex-wrap items-center gap-x-2 gap-y-0 rounded-lg px-2.5 py-1 ${item ? "cursor-pointer hover:bg-field/60" : ""} ${
-        pointed ? "bg-source-active outline-2 outline-offset-0 outline-teal" : ""
-      }`}
-      onClick={(e) => {
-        if (e.target instanceof Element && e.target.closest("button, a, input, summary")) return;
-        show();
-      }}
-    >
-      <span className={`text-[15px] font-semibold ${struck ? "text-out-fg line-through decoration-out-fg" : "text-ink"}`}>{label}</span>
-      <span className="scale-90 origin-left">
-        <Pill tone={tone}>{status}</Pill>
-      </span>
-      {item?.fromReply && <ReplyTag item={item} />}
-      {detail && <span className="text-[13px] text-unclear-fg">{detail}</span>}
-      {item && (
-        <span className="flex min-w-0 flex-[1_1_12rem] items-center gap-x-0.5">
-          {item.quote && !detail?.includes(`“${item.quote}”`) && <span className="min-w-0 truncate text-[14px] text-missing-fg">“{item.quote}”</span>}
-          <SourceButton compact sourceKey={`item:${item.id}`} spans={spansOf(item)} targets={[item.id]} label={item.offsets ? item.sentenceId : "No source"} describe={item.label} />
-        </span>
-      )}
-      {why && (
-        <button
-          type="button"
-          aria-expanded={open}
-          className="ml-auto inline-flex min-h-11 items-center px-1 text-[13px] font-medium text-teal pointer-fine:min-h-7"
-          onClick={() => setOpen(!open)}
-        >
-          Why?
-        </button>
-      )}
-      {why && (
-        <p hidden={!open} className="basis-full pb-1 text-[13px] text-muted">
-          {why}
-        </p>
-      )}
-    </li>
-  );
-}
-
-/** Marks evidence that came from a client reply, not the original request. */
-function ReplyTag({ item }: { item: BriefItem }) {
-  const source = useSourceLabel();
-  return (
-    <span className="rounded border border-edit-line px-1.5 py-px font-mono text-[11px] font-medium tracking-wide text-teal">
-      FROM CLIENT REPLY · {source(item.sentenceId)}
-      {item.settledByYou && " · SETTLED BY YOU"}
-    </span>
-  );
-}
+const unclearReasons = (item: BriefItem) => reasonLabels(item.reasons.filter((r) => !r.startsWith("stated as ")));
 
 /** "1 retry", "2 retries": transient model errors absorbed by an automatic retry. */
 function retryCount(n: number): string {
@@ -233,12 +72,10 @@ function checksLine(item: BriefItem, review: AnalyzeResponse["meta"]["reviewStat
   else if (item.fromReply) parts.push("accepted by you");
   else if (review === "done") parts.push("AI check: no doubts");
   else if (review === "disabled") parts.push("AI check: off");
-  // "both options of your question (S1): Cash and UPI": the question is context, the evidence is the client's line.
-  if (item.answers) parts.push(reasonLabels(item.reasons).join(" · "), `your question: “${item.answers.question}”`);
   if (item.parsedDate) {
     // "on or before 26 Jan 2027 (Republic Day = 26 January)"
-    const day = item.reasons.find((r) => r.startsWith(`${NAMED_DAY_REASON}: `));
     const limit = limitWord(item.parsedDate, item.launch)?.toLowerCase();
+    const day = item.reasons.find((r) => r.startsWith(`${NAMED_DAY_REASON}: `));
     parts.push(`date: ${limit ? `${limit} ` : ""}${formatIsoDate(item.parsedDate)}${day ? ` (${reasonLabel(day)})` : ""}`);
   }
   if (item.fulfilment?.length) parts.push(fulfilmentLabel(item.fulfilment));
@@ -246,15 +83,160 @@ function checksLine(item: BriefItem, review: AnalyzeResponse["meta"]["reviewStat
   return parts.join(" · ");
 }
 
-function Trace({ result }: { result: AnalyzeResponse }) {
-  const relabel = useRelabel();
+function rowName(result: AnalyzeResponse, row: ChecklistRow): string {
+  const label = result.items.find((i) => i.id === row.itemIds[0])?.label;
+  return decisionName(row.decision, label);
+}
+
+// ---------------------------------------------------------------- the grouped list
+
+function GroupTitle({ title, count }: { title: string; count: number }) {
+  return (
+    <h3 title={statusTip(title)} className="border-b border-line-soft bg-field px-4 py-2 text-sm font-semibold text-ink">
+      {title} <span className="font-normal text-muted">{count}</span>
+    </h3>
+  );
+}
+
+/** "Exact words found ✓ · no hedging · AI review: kept"; amber where a check lowered the item. */
+function EvidenceLine({ parts }: { parts: readonly CheckPart[] }) {
+  return (
+    <span data-evidence className="col-start-2 col-end-[-1] text-xs leading-normal text-muted max-sm:row-start-3">
+      Evidence check:{" "}
+      {parts.map((p, i) => (
+        <span key={p.text}>
+          {i > 0 && " · "}
+          <span className={p.tone === "warn" ? "text-unclear-fg" : i === 0 ? "text-ok-fg" : undefined}>{p.text}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * One compact row: dot, label, short quote, source. The whole row is a button:
+ * it outlines its exact words in the client's message and fills the detail
+ * panel. A click on those words comes back here (itemRowId).
+ */
+function ItemRow({
+  highlight,
+  rowId,
+  tour,
+  label,
+  tone,
+  status,
+  note,
+  item,
+  review,
+}: {
+  highlight: Highlight;
+  rowId?: string;
+  tour?: string;
+  label: string;
+  tone: Tone;
+  status: string;
+  /** Read out with the status (why an item is unclear); shown in the detail panel. */
+  note?: string;
+  item?: BriefItem;
+  /** How the AI review went: with it, the row says how its words were checked. */
+  review?: AnalyzeResponse["meta"]["reviewStatus"];
+}) {
+  const api = useOptionalHighlight();
+  const source = useSourceLabel();
+  const selected = useIsTarget(...highlight.targets);
+  return (
+    <li id={rowId} data-tour={tour} className="scroll-my-24 border-b border-line-soft last:border-b-0">
+      <button
+        type="button"
+        data-source-trigger
+        aria-pressed={selected}
+        className={`grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-l-[3px] py-2 pr-4 pl-[13px] text-left text-[15px] sm:grid-cols-[auto_minmax(0,12rem)_minmax(0,1fr)_auto] pointer-fine:min-h-10 ${
+          selected ? "border-ink bg-selected" : "border-transparent hover:bg-field"
+        }`}
+        onClick={() => api?.toggle(highlight)}
+      >
+        <Dot tone={tone} />
+        <span className="font-medium text-ink">
+          {label}
+          <span className="sr-only">
+            {" "}
+            · {status}
+            {note && ` · ${note}`}
+          </span>
+        </span>
+        {item?.quote ? <span className="truncate text-muted max-sm:col-start-2 max-sm:row-start-2 max-sm:text-sm">“{item.quote}”</span> : <span className="max-sm:hidden" />}
+        {item && <span className="text-xs text-muted max-sm:col-start-3 max-sm:row-start-1">{item.offsets ? source(item.sentenceId) : "No source"}</span>}
+        {item && review && <EvidenceLine parts={evidenceCheck(item, review)} />}
+      </button>
+    </li>
+  );
+}
+
+/** A closed line of the list. It opens by itself while the selected item is one of its entries. */
+function Fold({ summary, ids = [], line, children }: { summary: ReactNode; ids?: string[]; line?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const pointedAt = useIsTarget(...ids);
+  return (
+    <details data-fold={line} open={open || pointedAt} onToggle={(e) => setOpen(e.currentTarget.open)} className="group border-t border-line-soft">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-x-4 bg-field px-4 py-2 text-sm hover:bg-selected pointer-fine:min-h-9 [&::-webkit-details-marker]:hidden">
+        {summary}
+        <span aria-hidden className="ml-auto shrink-0 text-[10px] text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none">
+          ▶
+        </span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+/** "Not needed yet (3) · only if the project grows": the quieter folds under the statuses. */
+function QuietFold({ title, count, note, ids, children }: { title: string; count: number; note?: string; ids?: string[]; children: ReactNode }) {
+  return (
+    <Fold
+      ids={ids}
+      summary={
+        <span className="text-muted">
+          <span className="font-medium text-body">
+            {title} ({count})
+          </span>
+          {note && ` · ${note}`}
+        </span>
+      }
+    >
+      <ul className="divide-y divide-line-soft border-t border-line-soft text-sm">{children}</ul>
+    </Fold>
+  );
+}
+
+function Entry({ ids, children }: { ids: string[]; children: ReactNode }) {
+  const active = useIsTarget(...ids);
+  return <li className={`flex flex-col gap-0.5 px-4 py-2.5 ${active ? "bg-selected" : ""}`}>{children}</li>;
+}
+
+function SentenceEntry({ result, id, text, note }: { result: AnalyzeResponse; id: string; text: string; note: string }) {
+  const source = useSourceLabel();
+  const sentence = result.sentences.find((s) => s.id === id);
+  return (
+    <Entry ids={[`sentence:${id}`]}>
+      <p className="flex flex-wrap items-center gap-x-1 text-ink">
+        “{text}”
+        <SourceButton sourceKey={`sentence:${id}`} spans={sentence ? [{ start: sentence.start, end: sentence.end }] : []} targets={[`sentence:${id}`]} label={source(id)} />
+      </p>
+      <p className="text-[13px] text-muted">{note}</p>
+    </Entry>
+  );
+}
+
+function SortedList({ result }: { result: AnalyzeResponse }) {
+  const source = useSourceLabel();
   const byId = new Map(result.items.map((i) => [i.id, i]));
   const of = (status: BriefItem["status"]) => result.items.filter((i) => i.status === status);
   const rows = (state: ChecklistRow["state"]) => result.checklist.filter((r) => r.state === state);
   const confirmed = of("Confirmed");
-  // The tour's "Exact words" step: the first Confirmed card with a source chip.
+  // The tour's "Exact words" step: the first Confirmed row with a source.
   const firstSourced = confirmed.findIndex((i) => i.offsets);
-  const unclear = of("Unclear");
+  const later = result.items.filter(isLater);
+  const unclear = of("Unclear").filter((i) => !isLater(i));
   const out = of("OutOfScope");
   const corrected = of("Superseded");
   const rejected = of("Rejected");
@@ -263,403 +245,628 @@ function Trace({ result }: { result: AnalyzeResponse }) {
   // "Share some sample designs": asked of you, kept apart from sentences with no requirement.
   const askedYou = result.notUsed.filter((n) => n.askedYou);
   const notUsed = result.notUsed.filter((n) => !n.askedYou);
-  const nameOf = (row: ChecklistRow) => decisionName(row.decision, byId.get(row.itemIds[0] ?? "")?.label);
 
   return (
-    <section id="client-said" aria-labelledby="trace-heading" className="flex min-w-0 scroll-mt-4 flex-col gap-4 md:scroll-mt-32">
-      <h2 id="trace-heading" className={`${monoLabel} text-muted`}>
-        02 / What the client said, sorted
+    <section id="client-said" aria-labelledby="trace-heading" className={`${card} min-w-0 scroll-mt-4 overflow-hidden`}>
+      <h2 id="trace-heading" className="sr-only">
+        What the client said, sorted
       </h2>
 
-      {result.project.length > 0 && (
-        <p className="text-[15px] text-body">
-          <span className="font-semibold text-ink">Project:</span> {result.project.map((p) => `“${p.clause}”`).join(" ")}
-        </p>
-      )}
-
       {confirmed.length > 0 && (
-        <Group title="Confirmed">
-          <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-line bg-white py-0.5">
+        <>
+          <GroupTitle title="Confirmed" count={confirmed.length} />
+          <ul>
             {confirmed.map((item, index) => (
               <ItemRow
                 key={item.id}
-                ids={[item.id]}
+                highlight={highlightOf(item)}
                 rowId={itemRowId(item.id)}
                 tour={index === firstSourced ? "confirmed-row" : undefined}
                 label={item.label}
                 tone="confirmed"
                 status="Confirmed"
                 item={item}
-                why={relabel(checksLine(item, result.meta.reviewStatus))}
+                review={result.meta.reviewStatus}
               />
             ))}
           </ul>
-        </Group>
+        </>
       )}
 
       {unclear.length > 0 && (
-        <Group title="Unclear">
-          <ul className="flex flex-col divide-y divide-unclear-line rounded-xl border border-unclear-line bg-unclear-card py-0.5">
-            {unclear.map((item) => {
-              const reasons = reasonLabels(item.reasons.filter((r) => !r.startsWith("stated as ")));
-              return (
-                <ItemRow
-                  key={item.id}
-                  ids={[item.id]}
-                  rowId={itemRowId(item.id)}
-                  label={unclearTitle(item)}
-                  tone="unclear"
-                  status={parkedKind(item) === "deferred" ? "Later" : "Unclear"}
-                  item={item}
-                  detail={relabel(reasons.join(" · "))}
-                />
-              );
-            })}
-          </ul>
-        </Group>
-      )}
-
-      {missing.length > 0 && (
-        <Group title="Missing">
-          <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-dashed border-missing bg-white/60 py-0.5">
-            {missing.map((row) => (
-              <ItemRow key={row.decision} ids={[`decision:${row.decision}`]} label={nameOf(row)} tone="missing" status="Missing" />
-            ))}
-          </ul>
-        </Group>
-      )}
-
-      {out.length > 0 && (
-        <Group title="Out of scope">
-          <ul className="flex flex-col divide-y divide-out-line rounded-xl border border-out-line bg-out-card py-0.5">
-            {out.map((item) => (
+        <>
+          <GroupTitle title="Unclear" count={unclear.length} />
+          <ul>
+            {unclear.map((item) => (
               <ItemRow
                 key={item.id}
-                ids={[item.id]}
+                highlight={highlightOf(item)}
                 rowId={itemRowId(item.id)}
-                label={item.label}
-                struck
-                tone="out"
-                status="Out of scope"
+                label={unclearTitle(item)}
+                tone="unclear"
+                status="Unclear"
+                note={unclearReasons(item).join(" · ")}
                 item={item}
-                why={relabel(reasonLabels(item.reasons).join(" · "))}
+                review={result.meta.reviewStatus}
               />
             ))}
           </ul>
-        </Group>
+        </>
+      )}
+
+      {later.length > 0 && (
+        <>
+          <GroupTitle title="Later" count={later.length} />
+          <ul>
+            {later.map((item) => (
+              <ItemRow
+                key={item.id}
+                highlight={highlightOf(item)}
+                rowId={itemRowId(item.id)}
+                label={item.label}
+                tone="unclear"
+                status="Later"
+                note={unclearReasons(item).join(" · ")}
+                item={item}
+                review={result.meta.reviewStatus}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {out.length > 0 && (
+        <>
+          <GroupTitle title="Out of scope" count={out.length} />
+          <ul>
+            {out.map((item) => (
+              <ItemRow key={item.id} highlight={highlightOf(item)} rowId={itemRowId(item.id)} label={item.label} tone="out" status="Out of scope" item={item} review={result.meta.reviewStatus} />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {missing.length > 0 && (
+        <Fold
+          line="missing"
+          ids={missing.map((r) => `decision:${r.decision}`)}
+          summary={
+            <>
+              <h3 title={statusTip("Missing")} className="shrink-0 font-semibold text-ink">
+                Missing <span className="font-normal text-muted">{missing.length}</span>
+              </h3>
+              <span className="min-w-0 flex-1 text-muted sm:text-right">{missing.map((r) => rowName(result, r)).join(" · ")}</span>
+            </>
+          }
+        >
+          <ul className="border-t border-line-soft">
+            {missing.map((row) => (
+              <ItemRow key={row.decision} highlight={missingHighlight(row.decision)} label={rowName(result, row)} tone="missing" status="Missing" />
+            ))}
+          </ul>
+        </Fold>
       )}
 
       {(result.notes?.length ?? 0) > 0 && (
-        <Group title="Notes">
-          <ul className="flex flex-col gap-3">
-            {result.notes!.map((n) => (
-              <Card key={n.id} ids={[`note:${n.id}`]} className="border border-line bg-white px-4 py-2.5">
-                <span className="font-semibold text-ink">{n.text}</span>
-                <p className="flex flex-wrap items-center gap-x-1 text-[15px] text-body">
-                  “{n.quote}”
-                  <SourceButton sourceKey={`note:${n.id}`} spans={[n.offsets]} targets={[`note:${n.id}`]} label={n.sentenceId} describe={n.text} />
-                </p>
-                <p className="text-[13px] text-muted">Context from the client, not a deliverable. Nothing is asked about it.</p>
-              </Card>
-            ))}
-          </ul>
-        </Group>
+        <QuietFold title="Notes" count={result.notes!.length} note="context, not a deliverable" ids={result.notes!.map((n) => `note:${n.id}`)}>
+          {result.notes!.map((n) => (
+            <Entry key={n.id} ids={[`note:${n.id}`]}>
+              <span className="font-medium text-ink">{n.text}</span>
+              <p className="flex flex-wrap items-center gap-x-1 text-body">
+                “{n.quote}”
+                <SourceButton sourceKey={`note:${n.id}`} spans={[n.offsets]} targets={[`note:${n.id}`]} label={source(n.sentenceId)} describe={n.text} />
+              </p>
+              <p className="text-[13px] text-muted">Context from the client, not a deliverable. Nothing is asked about it.</p>
+            </Entry>
+          ))}
+        </QuietFold>
       )}
 
       {dormant.length > 0 && (
-        <Folded title="Not needed yet" count={dormant.length} note="only if the project grows" ids={dormant.map((r) => `decision:${r.decision}`)}>
-          <ul className="flex flex-col gap-2">
-            {dormant.map((row) => (
-              <Card key={row.decision} ids={[`decision:${row.decision}`]} className="border border-dashed border-dormant px-4 py-2">
-                <span className="flex flex-wrap items-center justify-between gap-2 text-muted">
-                  <span className="font-medium">{nameOf(row)}</span>
-                  <span className="text-sm">{row.note && reasonLabel(row.note)}</span>
-                </span>
-              </Card>
-            ))}
-          </ul>
-        </Folded>
+        <QuietFold title="Not needed yet" count={dormant.length} note="only if the project grows">
+          {dormant.map((row) => (
+            <li key={row.decision} className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-muted">
+              <span className="font-medium">{rowName(result, row)}</span>
+              <span>{row.note && reasonLabel(row.note)}</span>
+            </li>
+          ))}
+        </QuietFold>
       )}
 
       {corrected.length > 0 && (
-        <Folded
+        <QuietFold
           title={corrected.some((i) => i.reasons.some((r) => r.startsWith("clarified by "))) ? "Corrected or clarified by the client" : "Corrected by the client"}
           count={corrected.length}
-          ids={corrected.flatMap((i) => [i.id, ...(i.supersededBy ? [i.supersededBy] : [])])}
+          ids={corrected.map((i) => i.id)}
         >
-          <ul className="flex flex-col gap-3">
-            {corrected.map((item) => {
-              const later = item.supersededBy ? byId.get(item.supersededBy) : undefined;
-              return (
-                <Card key={item.id} ids={[item.id, ...(later ? [later.id] : [])]} className="border border-line bg-white px-4 py-2.5">
-                  <span className="font-semibold text-ink">{item.label}</span>
-                  <Quote item={item} struck />
-                  {later && (
-                    <p className="flex flex-wrap items-center gap-x-1 text-[15px] text-body">
-                      <span aria-hidden>→</span>
-                      <span className="sr-only">Replaced by</span>“{later.quote}”
-                      <SourceButton
-                        sourceKey={`item:${later.id}`}
-                        spans={spansOf(later)}
-                        targets={[later.id, item.id]}
-                        label={later.sentenceId}
-                        describe={later.label}
-                      />
-                    </p>
-                  )}
-                </Card>
-              );
-            })}
-          </ul>
-        </Folded>
+          {corrected.map((item) => {
+            const later = item.supersededBy ? byId.get(item.supersededBy) : undefined;
+            return (
+              <Entry key={item.id} ids={[item.id]}>
+                <span className="font-medium text-ink">{item.label}</span>
+                <p className="flex flex-wrap items-center gap-x-1 text-body">
+                  <span className="line-through decoration-muted">“{item.quote}”</span>
+                  <SourceButton sourceKey={`item:${item.id}`} spans={spansOf(item)} targets={[item.id]} label={item.offsets ? source(item.sentenceId) : "No source"} describe={item.label} />
+                </p>
+                {later && (
+                  <p className="flex flex-wrap items-center gap-x-1 text-body">
+                    <span aria-hidden>→</span>
+                    <span className="sr-only">Replaced by</span>“{later.quote}”
+                    <SourceButton sourceKey={`item:${later.id}`} spans={spansOf(later)} targets={[later.id]} label={source(later.sentenceId)} describe={later.label} />
+                  </p>
+                )}
+              </Entry>
+            );
+          })}
+        </QuietFold>
       )}
 
       {askedYou.length > 0 && (
-        <Folded title="Client asked you to" count={askedYou.length} ids={askedYou.map((n) => `sentence:${n.sentenceId}`)}>
-          <ul className="flex flex-col gap-3">
-            {askedYou.map((n) => {
-              const sentence = result.sentences.find((s) => s.id === n.sentenceId);
-              return (
-                <Card key={n.sentenceId} ids={[`sentence:${n.sentenceId}`]} className="border border-line bg-white px-4 py-2.5">
-                  <p className="flex flex-wrap items-center gap-x-1 text-[15px] text-ink">
-                    “{n.text}”
-                    <SourceButton
-                      sourceKey={`sentence:${n.sentenceId}`}
-                      spans={sentence ? [{ start: sentence.start, end: sentence.end }] : []}
-                      targets={[`sentence:${n.sentenceId}`]}
-                      label={n.sentenceId}
-                    />
-                  </p>
-                  <p className="text-[13px] text-muted">For you to do, not a requirement for the site.</p>
-                </Card>
-              );
-            })}
-          </ul>
-        </Folded>
+        <QuietFold title="Client asked you to" count={askedYou.length} ids={askedYou.map((n) => `sentence:${n.sentenceId}`)}>
+          {askedYou.map((n) => (
+            <SentenceEntry key={n.sentenceId} result={result} id={n.sentenceId} text={n.text} note="For you to do, not a requirement for the site." />
+          ))}
+        </QuietFold>
       )}
 
       {notUsed.length > 0 && (
-        <Folded title="Sentences with no requirement" count={notUsed.length} ids={notUsed.map((n) => `sentence:${n.sentenceId}`)}>
-          <ul className="flex flex-col gap-3">
-            {notUsed.map((n) => {
-              const sentence = result.sentences.find((s) => s.id === n.sentenceId);
-              return (
-                <Card key={n.sentenceId} ids={[`sentence:${n.sentenceId}`]} className="border border-line bg-white px-4 py-2.5">
-                  <p className="flex flex-wrap items-center gap-x-1 text-[15px] text-ink">
-                    “{n.text}”
-                    <SourceButton
-                      sourceKey={`sentence:${n.sentenceId}`}
-                      spans={sentence ? [{ start: sentence.start, end: sentence.end }] : []}
-                      targets={[`sentence:${n.sentenceId}`]}
-                      label={n.sentenceId}
-                    />
-                  </p>
-                  <p className="text-[13px] text-muted">No requirement was taken from this sentence. Check it yourself.</p>
-                </Card>
-              );
-            })}
-          </ul>
-        </Folded>
+        <QuietFold title="Sentences with no requirement" count={notUsed.length} ids={notUsed.map((n) => `sentence:${n.sentenceId}`)}>
+          {notUsed.map((n) => (
+            <SentenceEntry key={n.sentenceId} result={result} id={n.sentenceId} text={n.text} note="No requirement was taken from this sentence. Check it yourself." />
+          ))}
+        </QuietFold>
       )}
 
       {rejected.length > 0 && (
-        <details className="group rounded-xl border border-line bg-white px-5 py-1">
-          <summary className="flex min-h-11 cursor-pointer items-center font-display font-bold text-ink">
-            Rejected ({rejected.length})
-            <span className="ml-1 font-sans text-sm font-normal text-muted">· the model’s quote isn’t in the message</span>
-          </summary>
-          <ul className="flex flex-col gap-2 pb-3">
-            {rejected.map((item) => (
-              <li key={item.id} className="text-[15px] text-body">
-                <span className="font-medium text-ink">{item.label}</span> · “{item.quote}”{" "}
-                <span className="text-muted">· {relabel(reasonLabels(item.reasons).join(" · "))}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
+        <QuietFold title="Rejected" count={rejected.length} note="the model’s quote isn’t in the message">
+          {rejected.map((item) => (
+            <li key={item.id} className="px-4 py-2 text-body">
+              <span className="font-medium text-ink">{item.label}</span> · “{item.quote}” <span className="text-muted">· {reasonLabels(item.reasons).join(" · ")}</span>
+            </li>
+          ))}
+        </QuietFold>
       )}
     </section>
   );
 }
 
-const TAG_COLOUR = { High: "text-rust", Medium: "text-unclear-fg", Low: "text-muted" } as const;
+// ---------------------------------------------------------------- the detail panel
+
+/** What the panel says about the selected entry. */
+interface Detail {
+  tone: Tone;
+  status: string;
+  title: string;
+  quote?: string;
+  sources?: string[];
+  /** "Why unclear:" and its text. */
+  why: [string, string];
+  item?: BriefItem;
+}
+
+/** The entry a highlight points at: an item, a Missing decision, or a sentence or note from the folded groups. */
+function detailOf(target: string | undefined, result: AnalyzeResponse): Detail | null {
+  if (!target) return null;
+  const item = result.items.find((i) => i.id === target);
+  if (item) {
+    const base = { quote: item.quote, sources: item.offsets ? [item.sentenceId] : undefined, item };
+    switch (item.status) {
+      case "Confirmed":
+        if (item.settledByYou && !item.fromReply) {
+          const over = result.items.filter((i) => item.supersedes?.includes(i.id) && i.reasons.some((r) => r.startsWith("you chose ")));
+          return { ...base, tone: "added", status: "Settled by you", title: item.label, why: ["Your choice", `the client said two things. You kept this${over.length ? ` over ${over.map((o) => `“${o.quote}”`).join(", ")}` : ""}.`] };
+        }
+        return { ...base, tone: "confirmed", status: "Confirmed", title: item.label, why: ["Why confirmed", checksLine(item, result.meta.reviewStatus)] };
+      case "Unclear":
+        if (isLater(item)) return { ...base, tone: "unclear", status: "Later", title: item.label, why: ["Why later", unclearReasons(item).join(" · ")] };
+        return { ...base, tone: "unclear", status: "Unclear", title: unclearTitle(item), why: ["Why unclear", unclearReasons(item).join(" · ")] };
+      case "OutOfScope":
+        return { ...base, tone: "out", status: "Out of scope", title: item.label, why: ["Why out of scope", reasonLabels(item.reasons).join(" · ")] };
+      default:
+        return { ...base, tone: "missing", status: "Replaced", title: item.label, why: ["Why replaced", reasonLabels(item.reasons).join(" · ")] };
+    }
+  }
+  const [kind, id] = [target.slice(0, target.indexOf(":")), target.slice(target.indexOf(":") + 1)];
+  if (kind === "decision") {
+    const row = result.checklist.find((r) => r.decision === id);
+    if (!row) return null;
+    // An open decision that has evidence is shown through its item.
+    const evidence = row.itemIds.find((x) => result.items.some((i) => i.id === x));
+    if (row.state !== "Missing") return detailOf(evidence, result);
+    return { tone: "missing", status: "Missing", title: rowName(result, row), why: ["Why missing", "this project needs it, and the client never mentioned it."] };
+  }
+  const note = result.notes?.find((n) => kind === "note" && n.id === id);
+  if (note) return { tone: "missing", status: "Note", title: note.text, quote: note.quote, sources: [note.sentenceId], why: ["Context", "from the client, not a deliverable."] };
+  const sentence = result.notUsed.find((n) => kind === "sentence" && n.sentenceId === id);
+  if (sentence)
+    return {
+      tone: "missing",
+      status: "Not used",
+      title: sentence.askedYou ? "Client asked you to" : "No requirement here",
+      quote: sentence.text,
+      sources: [id],
+      why: sentence.askedYou ? ["For you to do", "not a requirement for the site."] : ["Not used", "no requirement was taken from this sentence. Check it yourself."],
+    };
+  return null;
+}
+
+/** The question about this entry, as it is in "Send to client". */
+function questionFor(target: string, doc: BriefDoc, result: AnalyzeResponse): DocQuestion | undefined {
+  const decision = target.startsWith("decision:") ? target.slice(9) : null;
+  const about = result.questions.filter(
+    (q) => q.itemIds.includes(target) || (decision !== null && q.decision === decision) || (target.startsWith("sentence:") && q.sentenceId === target.slice(9)),
+  );
+  return about.map((q) => doc.questions.find((d) => d.id === q.id)).find((d) => d !== undefined);
+}
+
+function QuestionForm({ initial = "", label, button, onSave, onCancel }: { initial?: string; label: string; button: string; onSave: (text: string) => void; onCancel: () => void }) {
+  const [text, setText] = useState(initial);
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim()) onSave(text.trim());
+      }}
+    >
+      <textarea
+        aria-label={label}
+        autoFocus
+        rows={3}
+        placeholder="Type a question for the client…"
+        className="w-full resize-y rounded-[10px] border border-line-strong bg-field px-3 py-2 text-base leading-normal text-ink placeholder:text-missing sm:text-[15px]"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onCancel();
+        }}
+      />
+      <span className="flex flex-wrap gap-2">
+        <button type="submit" className={btnPrimary} disabled={!text.trim()}>
+          {button}
+        </button>
+        <button type="button" className={btnQuiet} onClick={onCancel}>
+          Cancel
+        </button>
+      </span>
+    </form>
+  );
+}
+
+const checkboxId = (questionId: string) => `include-${questionId}`;
+
+/** The selected entry: its words, where they are, why it has its status, and what to do about it. */
+function SelectedPanel({ target, detail, doc, result, dispatch, chosen }: { target: string; detail: Detail; doc: BriefDoc; result: AnalyzeResponse; dispatch: Dispatch; chosen?: BriefEdits["chosen"] }) {
+  const source = useSourceLabel();
+  const relabel = useRelabel();
+  const [form, setForm] = useState<"edit" | "add" | null>(null);
+  const [said, setSaid] = useState("");
+  const q = questionFor(target, doc, result);
+  const open = q && !q.answeredIn ? q : undefined;
+  const { item } = detail;
+
+  /** Ticks the question and takes the visitor to it in "Send to client". */
+  function ask(question: DocQuestion) {
+    if (!question.included) dispatch({ type: "toggleQuestion", id: question.id });
+    setSaid("Ticked in Send to client.");
+    const box = document.getElementById(checkboxId(question.id));
+    box?.focus({ preventScroll: true });
+    box?.scrollIntoView({ block: "nearest" });
+  }
+
+  return (
+    <section data-selected aria-labelledby="selected-title" className={`${card} flex flex-col gap-3 p-[18px]`}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className={`${monoLabel} text-muted`}>Selected</h2>
+        <span title={statusTip(detail.status)}>
+          <Pill tone={detail.tone}>{detail.status}</Pill>
+        </span>
+      </div>
+      <p id="selected-title" className="text-lg leading-snug font-semibold text-ink">
+        {detail.title}
+      </p>
+      {item?.fromReply && (
+        <p className="text-[11px] font-semibold tracking-wide text-muted">
+          FROM CLIENT REPLY · {source(item.sentenceId)}
+          {item.settledByYou && " · SETTLED BY YOU"}
+        </p>
+      )}
+      {detail.quote && (
+        <p className="rounded-[10px] bg-field px-3 py-2 text-[15px] leading-normal text-ink">
+          “{detail.quote}”<span className="text-xs text-muted">{detail.sources ? ` · ${[...new Set(detail.sources.map(source))].join(", ")} · outlined in the message` : " · No source"}</span>
+        </p>
+      )}
+      <p className="text-[15px] leading-relaxed text-body">
+        <span className="font-semibold">{detail.why[0]}:</span> {relabel(detail.why[1])}
+      </p>
+      {q && form !== "edit" && (
+        <p className="border-t border-line-soft pt-3 text-sm leading-normal text-muted">
+          {q.answeredIn ? `Answered in ${source(q.answeredIn)}: ` : "Question: "}
+          <span className="text-ink">{q.text}</span>
+        </p>
+      )}
+      {form === "edit" && open ? (
+        <QuestionForm
+          initial={open.text}
+          label="Edit the question about this"
+          button="Save"
+          onSave={(text) => {
+            dispatch({ type: "editQuestion", id: open.id, text });
+            setForm(null);
+          }}
+          onCancel={() => setForm(null)}
+        />
+      ) : form === "add" ? (
+        <QuestionForm
+          label="New question about this"
+          button="Add question"
+          onSave={(text) => {
+            dispatch({ type: "addQuestion", text });
+            setForm(null);
+            setSaid("Added to Send to client.");
+          }}
+          onCancel={() => setForm(null)}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {item && chosen && item.id in chosen ? (
+            <button type="button" className={btnSecondary} onClick={() => dispatch({ type: "undoChooseStatement", id: item.id })}>
+              Undo my choice
+            </button>
+          ) : open ? (
+            <>
+              <button type="button" className={btnSecondary} onClick={() => ask(open)}>
+                Ask the client
+              </button>
+              <button type="button" className={btnSecondary} aria-label="Edit the question" onClick={() => setForm("edit")}>
+                Edit
+              </button>
+            </>
+          ) : (
+            <button type="button" className={btnSecondary} onClick={() => setForm("add")}>
+              Ask about this
+            </button>
+          )}
+        </div>
+      )}
+      <p aria-live="polite" className="text-sm text-muted empty:hidden">
+        {said}
+      </p>
+    </section>
+  );
+}
+
+function Selected({ fallback, ...props }: { fallback?: string; doc: BriefDoc; result: AnalyzeResponse; dispatch: Dispatch; chosen?: BriefEdits["chosen"] }) {
+  const active = useOptionalHighlight()?.active;
+  const target = [...(active?.targets ?? []), fallback].find((t) => detailOf(t, props.result));
+  const detail = detailOf(target, props.result);
+  return target && detail ? <SelectedPanel key={target} target={target} detail={detail} {...props} /> : null;
+}
+
+// ---------------------------------------------------------------- Send to client
 
 function QuestionRow({ q, result, dispatch }: { q: DocQuestion; result: AnalyzeResponse; dispatch: Dispatch }) {
   const source = result.questions.find((x) => x.id === q.id);
+  const labelOf = useSourceLabel();
   const items = (source?.itemIds ?? []).map((id) => result.items.find((i) => i.id === id)).filter((i) => i !== undefined);
   const sentenceIds = [...new Set([...items.map((i) => i.sentenceId), ...(source?.sentenceId ? [source.sentenceId] : [])])].sort(
     (a, b) => Number(a.slice(1)) - Number(b.slice(1)),
   );
   const topic = source?.decision ? decisionName(source.decision, items[0]?.label) : source ? "Unused sentence" : null;
-  const tags = [q.priority?.toUpperCase(), topic?.toUpperCase(), q.userAdded ? "ADDED BY YOU" : undefined].filter(Boolean);
+  const tags = [q.priority, topic, q.userAdded ? "Added by you" : undefined].filter(Boolean);
   const targets = [
     ...(source?.itemIds ?? []),
     ...(source?.decision ? [`decision:${source.decision}`] : []),
     ...(source?.sentenceId ? [`sentence:${source.sentenceId}`] : []),
   ];
-  const colour = q.included && q.priority ? TAG_COLOUR[q.priority] : "text-muted";
-  const checkboxId = `include-${q.id}`;
 
   return (
-    <li data-hover-actions className="relative flex gap-1 border-b border-line-soft py-1.5 last:border-b-0">
-      <label htmlFor={checkboxId} className="flex size-11 shrink-0 cursor-pointer items-center justify-center pointer-fine:size-8">
+    <li data-hover-actions className="relative flex gap-1.5 py-1.5">
+      <label htmlFor={checkboxId(q.id)} className="-ml-1 flex size-11 shrink-0 cursor-pointer items-start justify-center pt-[3px] pointer-fine:size-6">
         <input
-          id={checkboxId}
+          id={checkboxId(q.id)}
           type="checkbox"
-          className="size-5 accent-teal"
+          className="size-4 accent-ink"
           checked={q.included}
           aria-label={`Include in client message: ${q.text}`}
           onChange={() => dispatch({ type: "toggleQuestion", id: q.id })}
         />
       </label>
       <div className="flex min-w-0 flex-1 flex-col">
-        <p className={`flex flex-wrap items-center gap-x-1 font-mono text-xs font-medium tracking-wide ${colour}`}>
-          {tags.join(" · ")}
-          {/* Only a question about the client's words gets a source button: one with no sentence (a Missing decision) has nothing to show. */}
-          {source && targets.length > 0 && sentenceIds.length > 0 && (
-            <>
-              <span aria-hidden>·</span>
-              <SourceButton
-                sourceKey={`question:${q.id}`}
-                spans={q.spans}
-                targets={targets}
-                label={sentenceIds.join(", ")}
-                describe={`question “${q.text}”`}
-                compact
-              />
-            </>
-          )}
-        </p>
-        <div className={q.included ? "text-[15px] text-ink" : "text-[15px] text-muted"}>
+        <div className={`text-[15px] leading-snug ${q.included ? "text-ink" : "text-muted"}`}>
           <EditableText
             value={q.text}
             label={`Edit question: ${q.text}`}
             onSave={(text) => dispatch({ type: "editQuestion", id: q.id, text })}
             actions={
-              <button
-                type="button"
-                className={btnMuted}
-                aria-label={`Remove question: ${q.text}`}
-                onClick={() => dispatch({ type: "removeQuestion", id: q.id })}
-              >
+              <button type="button" className={btnMuted} aria-label={`Remove question: ${q.text}`} onClick={() => dispatch({ type: "removeQuestion", id: q.id })}>
                 Remove
               </button>
             }
           />
         </div>
-        {q.edited && (
-          <div className="flex flex-wrap items-center gap-2">
-            <EditTag />
-          </div>
-        )}
+        <p className="flex flex-wrap items-center gap-x-1 text-xs text-muted">
+          {tags.join(" · ")}
+          {/* Only a question about the client's words gets a source button: one with no sentence (a Missing decision) has nothing to show. */}
+          {source && targets.length > 0 && sentenceIds.length > 0 && (
+            <>
+              <span aria-hidden>·</span>
+              <SourceButton sourceKey={`question:${q.id}`} spans={q.spans} targets={targets} label={sentenceIds.map(labelOf).join(", ")} describe={`question “${q.text}”`} compact />
+            </>
+          )}
+          {q.edited && <EditTag />}
+        </p>
       </div>
     </li>
   );
 }
 
-function Questions({
-  doc,
-  result,
-  dispatch,
-  onMessageCopied,
-}: {
-  doc: BriefDoc;
-  result: AnalyzeResponse;
-  dispatch: Dispatch;
-  onMessageCopied?: () => void;
-}) {
+function SendToClient({ doc, result, dispatch }: { doc: BriefDoc; result: AnalyzeResponse; dispatch: Dispatch }) {
+  const source = useSourceLabel();
   const [adding, setAdding] = useState(false);
-  const included = doc.questions.filter((q) => q.included).length;
   const open = doc.questions.filter((q) => !q.answeredIn);
   const answered = doc.questions.filter((q) => q.answeredIn);
+  const included = open.filter((q) => q.included).length;
   return (
-    <section
-      id="client-questions"
-      data-tour="questions"
-      aria-labelledby="questions-heading"
-      className="flex min-w-0 scroll-mt-4 flex-col gap-3 md:scroll-mt-32"
-    >
-      <h2 id="questions-heading" className={`${monoLabel} text-muted`}>
-        03 / Client questions
-      </h2>
-      <div className="flex flex-col gap-2 rounded-xl border border-line bg-white p-3">
-        <p className="text-sm text-muted">Ticked questions go into the client message. Click a source to see the words it’s about.</p>
-        {open.length === 0 ? (
-          <p className="text-body">No open questions: the client covered everything.</p>
-        ) : (
-          <ul className="flex flex-col">
-            {open.map((q) => (
-              <QuestionRow key={q.id} q={q} result={result} dispatch={dispatch} />
+    <section id="client-questions" aria-labelledby="questions-heading" className={`${card} flex min-w-0 scroll-mt-4 flex-col gap-2 p-[18px]`}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="questions-heading" className="text-[15px] font-semibold text-ink">
+          Send to client
+        </h2>
+        {open.length > 0 && (
+          <span className="text-sm text-muted">
+            {included} of {open.length} ticked
+          </span>
+        )}
+      </div>
+      {open.length === 0 ? (
+        <p className="text-[15px] text-body">No open questions: the client covered everything. Next, open the Brief tab and check it.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {open.map((q) => (
+            <QuestionRow key={q.id} q={q} result={result} dispatch={dispatch} />
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <AddForm
+          label="New question"
+          button="Add"
+          placeholder="Type a question for the client…"
+          autoFocus
+          onAdd={(text) => {
+            dispatch({ type: "addQuestion", text });
+            setAdding(false);
+          }}
+        />
+      ) : (
+        <button type="button" className={`${btnMuted} -ml-2 self-start`} onClick={() => setAdding(true)}>
+          + Add question
+        </button>
+      )}
+      {answered.length > 0 && (
+        <div className="flex flex-col gap-1 border-t border-line-soft pt-3">
+          <h3 className="text-sm font-semibold text-ink">
+            Answered ({answered.length}) <span className="font-normal text-muted">· not in the client message</span>
+          </h3>
+          <ul className="flex flex-col gap-1">
+            {answered.map((q) => (
+              <li key={q.id} className="text-sm text-muted">
+                <span className="text-xs font-semibold text-ok-fg">ANSWERED IN {source(q.answeredIn!)}</span> {q.text}
+              </li>
             ))}
           </ul>
-        )}
-        {answered.length > 0 && (
-          <div className="flex flex-col gap-1 border-t border-line-soft pt-3">
-            <h3 className="text-sm font-semibold text-ink">
-              Answered ({answered.length}) <span className="font-normal text-muted">· not in the client message</span>
-            </h3>
-            <ul className="flex flex-col gap-1">
-              {answered.map((q) => (
-                <li key={q.id} className="text-[15px] text-muted">
-                  <span className="font-mono text-xs font-medium text-teal">ANSWERED IN {q.answeredIn}</span> {q.text}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {adding ? (
-          <AddForm
-            label="New question"
-            button="Add"
-            placeholder="Type a question for the client…"
-            autoFocus
-            onAdd={(text) => {
-              dispatch({ type: "addQuestion", text });
-              setAdding(false);
-            }}
-          />
-        ) : (
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-dashed border-missing font-medium text-ink hover:bg-field"
-            onClick={() => setAdding(true)}
-          >
-            + Add question
-          </button>
-        )}
-        <CopyButton
-          primary
-          label={`Copy client message (${included})`}
-          getText={() => clientMessage(doc)}
-          onCopied={onMessageCopied}
-        />
-      </div>
+        </div>
+      )}
     </section>
   );
 }
 
-/** The (i) text on Addressed and Settled: one sentence, then the real numbers as a worked example. */
-export function scoreTip(kind: "addressed" | "settled", { num, den }: { num: number; den: number }): string {
-  return kind === "addressed"
-    ? `Decisions this project needs that the client mentioned at all, clear or not. ${num} of ${den}: the client mentioned ${num} of the ${den} decisions a site like this needs.`
-    : `Decisions stated clearly enough to build from; unclear ones don’t count. ${num} of ${den}: ${num} of the ${den} decisions are settled.`;
+// ---------------------------------------------------------------- header line and conflicts
+
+/** The (i) text on the one count: one sentence, then the real numbers as a worked example. */
+export function scoreTip({ num, den }: { num: number; den: number }): string {
+  return `Decisions stated clearly enough to build from; unclear ones don’t count. ${num} of ${den}: ${num} of the ${den} decisions this project needs are settled.`;
 }
 
-function Score({ value, caption, tip, tone }: { value: string; caption: string; tip: string; tone: string }) {
-  const [name, ...rest] = caption.split(" · ");
+function Score({ num, den }: { num: number; den: number }) {
   return (
-    <div className="flex items-center gap-3">
-      <span className={`font-display text-[34px] leading-none font-extrabold ${tone}`}>{value}</span>
-      <span className="flex items-center text-sm text-body">
-        <span>
-          <span className="font-semibold text-ink">{name}</span>
-          <br />
-          {rest.join(" · ")}
-        </span>
-        <InfoTip label={`About ${name}`}>{tip}</InfoTip>
+    <span className="flex items-center">
+      <span className="text-[22px] leading-none font-semibold tracking-[-0.01em] text-ink">
+        {num} of {den}
+      </span>
+      <span className="ml-1.5 text-[15px] text-muted">settled</span>
+      <InfoTip label="About this count" align="left">
+        {scoreTip({ num, den })}
+      </InfoTip>
+    </span>
+  );
+}
+
+/** "Not ready to quote · 2 blockers: Pages (Missing) · Budget (Missing)": the first thing on the page. */
+function Verdict({ verdict }: { verdict: Readiness }) {
+  const { ready, blockers } = verdict;
+  return (
+    <div className="flex min-w-0 flex-[1_1_16rem] flex-wrap items-center gap-x-3 gap-y-1">
+      <Pill tone={ready ? "confirmed" : "out"}>{verdict.label}</Pill>
+      <span className="text-[15px] text-body">
+        {ready ? (
+          "Everything a price depends on is settled."
+        ) : (
+          <>
+            {blockers.length} {blockers.length === 1 ? "blocker" : "blockers"}:{" "}
+            {blockers.map((b, i) => (
+              <span key={b.key}>
+                {i > 0 && " · "}
+                <strong className="font-semibold text-ink">{b.name}</strong> ({b.state})
+              </span>
+            ))}
+          </>
+        )}
       </span>
     </div>
   );
+}
+
+/** Every place where the client's words disagree: in the message itself, or between the brief and a waiting reply. */
+function Conflicts({ result, proposals, dispatch, onReplyAction }: { result: AnalyzeResponse; proposals: readonly Proposal[]; dispatch: Dispatch; onReplyAction?: (action: ReplyAction) => void }) {
+  const inMessage = openConflicts(result.items);
+  const waiting = onReplyAction ? proposals.filter((p) => p.state === "pending") : [];
+  return (
+    <>
+      {inMessage.map((c) => (
+        <ConflictCard
+          key={c.options.map((o) => o.id).join()}
+          topic={c.decision === "project" ? "Project" : decisionName(c.decision, c.options[0].label)}
+          options={c.options.map((o) => ({
+            key: o.id,
+            quote: o.quote,
+            sentenceId: o.sentenceId,
+            where: o.fromReply ? "in the reply" : "in the message",
+            onPick: () => dispatch({ type: "chooseStatement", id: o.id, at: new Date().toISOString() }),
+          }))}
+        />
+      ))}
+      {waiting.map((p) => {
+        const topic = decisionName(p.decision, p.label);
+        if (p.innerConflict?.length) {
+          const passages = passagesOf(p);
+          return (
+            <ConflictCard
+              key={p.id}
+              topic={topic}
+              options={p.innerConflict.map((i) => ({ key: String(i), quote: passages[i].quote, sentenceId: passages[i].sentenceId, where: "in the reply", onPick: () => onReplyAction!({ type: "choose", id: p.id, passage: i }) }))}
+              onLater={() => onReplyAction!({ type: "keepOpen", id: p.id })}
+            />
+          );
+        }
+        const earlier = findContradictions(p, result.items);
+        if (earlier.length === 0) return null;
+        return (
+          <ConflictCard
+            key={p.id}
+            topic={topic}
+            options={[
+              { key: "before", quote: earlier[0].quote, sentenceId: earlier[0].sentenceId, where: "in the brief now", onPick: () => onReplyAction!({ type: "keepOriginal", id: p.id }) },
+              { key: "after", quote: p.quote, sentenceId: p.sentenceId, where: "in the reply", onPick: () => onReplyAction!({ type: "useReply", id: p.id }) },
+            ]}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/** Selected on arrival: the first Unclear item, else the first item with a source, else the first Missing decision. */
+function firstSelection(result: AnalyzeResponse, wanted?: string): Highlight | null {
+  const item =
+    result.items.find((i) => i.id === wanted) ??
+    result.items.find((i) => i.status === "Unclear" && !isLater(i) && i.offsets) ??
+    result.items.find((i) => (i.status === "Confirmed" || i.status === "OutOfScope") && i.offsets);
+  const missing = result.checklist.find((r) => (wanted ? `decision:${r.decision}` === wanted : r.state === "Missing"));
+  // From the message's side: nothing scrolls when the tab opens.
+  if (item && !(wanted && missing)) return { ...highlightOf(item), origin: "message" };
+  return missing ? missingHighlight(missing.decision) : null;
 }
 
 /** The Review tab (steps 1–2). The client reply has its own tab (ReplyScreen). */
@@ -672,11 +879,21 @@ export function ReviewScreen({
   onChooseYou,
   proposals,
   onOpenProposal,
+  edits = EMPTY_EDITS,
+  initialSelected,
+  title,
+  onReplyAction,
+  pendingReplies = 0,
+  messageCopied = false,
+  onOpenReply,
+  onOpenBrief,
 }: {
   result: AnalyzeResponse;
+  /** The brief's title, for the email's subject. Default: the project's name. */
+  title?: string;
   doc: BriefDoc;
   dispatch: Dispatch;
-  /** Reply sentences (R…), so accepted reply evidence in the trace can show its words. */
+  /** Reply sentences (R…), so accepted reply evidence in the list can show its words. */
   replySentences?: readonly Sentence[];
   /** The client message was copied (step 2 done). */
   onMessageCopied?: () => void;
@@ -686,89 +903,132 @@ export function ReviewScreen({
   proposals?: readonly Proposal[];
   /** Opens a proposal on the Client reply tab. */
   onOpenProposal?: (id: string) => void;
+  /** Your edits: values you set, and which of two statements you kept. */
+  edits?: BriefEdits;
+  /** The entry selected on arrival: an item id or "decision:pages". Default: the first Unclear item. */
+  initialSelected?: string;
+  /** Settles a conflict between the message and a reply, right here. */
+  onReplyAction?: (action: ReplyAction) => void;
+  /** What the next-step card needs: updates waiting, whether the questions went out, and the two other tabs. */
+  pendingReplies?: number;
+  messageCopied?: boolean;
+  onOpenReply?: () => void;
+  onOpenBrief?: () => void;
 }) {
   const count = (status: BriefItem["status"]) => result.items.filter((i) => i.status === status).length;
-  const missing = result.checklist.filter((r) => r.state === "Missing").length;
+  const laterCount = result.items.filter(isLater).length;
+  const counts: Record<string, number> = {
+    Confirmed: count("Confirmed"),
+    Unclear: count("Unclear") - laterCount,
+    Later: laterCount,
+    Missing: result.checklist.filter((r) => r.state === "Missing").length,
+    "Out of scope": count("OutOfScope"),
+  };
   const review = result.meta.reviewStatus;
-  const byId = new Map(result.items.map((i) => [i.id, i]));
-  const neverMentioned = result.checklist.filter((r) => r.state === "Missing").map((r) => decisionName(r.decision, byId.get(r.itemIds[0] ?? "")?.label));
-  const { coverage, resolution } = result;
+  const initial = firstSelection(result, initialSelected);
+  const verdict = readiness(result, edits);
+  const ticked = doc.questions.filter((q) => q.included);
+  const asked = new Set(ticked.map((q) => result.questions.find((x) => x.id === q.id)?.decision));
 
   return (
-    <SourceProvider>
+    // Another "you" is another reading: the selection starts afresh.
+    <SourceProvider key={result.chat?.you ?? ""} sticky initial={initial}>
       <SourceLabels sentences={[...result.sentences, ...replySentences]}>
-      <div className="flex flex-col gap-5">
-        <section aria-label="Summary" className="flex flex-col gap-3 border-b border-line pb-4">
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-            <div data-tour="scores" className="flex flex-wrap items-center gap-x-8 gap-y-3">
-              <Score
-                value={`${coverage.num}/${coverage.den}`}
-                caption="Addressed · decisions the client mentioned"
-                tip={scoreTip("addressed", coverage)}
-                tone="text-teal"
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-5">
+            <div className="flex min-w-0 flex-col gap-4">
+              <section aria-label="Summary" data-readiness={verdict.ready ? "ready" : "blocked"} className={`${card} flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-l-4 px-[18px] py-3 ${verdict.ready ? "border-l-ok-dot" : "border-l-out-dot"}`}>
+                <Verdict verdict={verdict} />
+                <div data-tour="scores" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Score {...result.resolution} />
+                </div>
+                <div data-tour="legend" className="flex items-center gap-1">
+                  <ul aria-label="Item counts" className="flex flex-wrap gap-1.5">
+                    {/* Later only when something was put off: four counts otherwise. */}
+                    {STATUS_LEGEND.filter(([, name]) => name !== "Later" || laterCount > 0).map(([tone, name]) => (
+                      <li key={name} title={statusTip(name)}>
+                        <Pill tone={tone}>
+                          {counts[name]} {name}
+                        </Pill>
+                      </li>
+                    ))}
+                  </ul>
+                  <InfoTip label="What the statuses mean">
+                    {STATUS_LEGEND.map(([, name, meaning]) => (
+                      <Fragment key={name}>
+                        <strong className="font-semibold">{name}</strong>: {meaning}.<br />
+                      </Fragment>
+                    ))}
+                    {CONFIRMED_MEANS}
+                  </InfoTip>
+                </div>
+              </section>
+              {review === "disabled" && (
+                <p role="status" className={`${card} px-4 py-3 text-sm text-body`}>
+                  AI review is off: Confirmed items haven’t been double-checked.
+                </p>
+              )}
+              {!result.meta.quick && (review === "failed" || review === "skipped_retry") && (
+                <p role="status" className="rounded-xl bg-unclear-bg px-4 py-3 text-sm text-unclear-fg">
+                  AI review didn’t run; confirmed items are marked Unclear until you check them.
+                </p>
+              )}
+              {result.chat && !result.chat.auto && onChooseYou && <SpeakerChoice chat={result.chat} onChoose={onChooseYou} />}
+              <ClientMessage
+                sentences={result.sentences}
+                replySentences={replySentences}
+                items={result.items}
+                hint={
+                  <>
+                    Click any item: its words are outlined here. Click highlighted words to select their item.
+                    {result.project.length > 0 && ` Project: ${result.project.map((p) => `“${p.clause}”`).join(" ")}`}
+                  </>
+                }
+                proposals={proposals}
+                onOpenProposal={onOpenProposal}
               />
-              <Score
-                value={`${resolution.num}/${resolution.den}`}
-                caption="Settled · decisions clear enough to build"
-                tip={scoreTip("settled", resolution)}
-                tone="text-ink"
-              />
+              <SortedList result={result} />
             </div>
-            <ul aria-label="Item counts" className="flex flex-wrap gap-2">
-              <li><Pill tone="confirmed">{count("Confirmed")} Confirmed</Pill></li>
-              <li><Pill tone="unclear">{count("Unclear")} Unclear</Pill></li>
-              <li><Pill tone="missing">{missing} Missing</Pill></li>
-              <li><Pill tone="out">{count("OutOfScope")} Out of scope</Pill></li>
-            </ul>
+            <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+              <Conflicts result={result} proposals={proposals ?? []} dispatch={dispatch} onReplyAction={onReplyAction} />
+              <Selected doc={doc} result={result} dispatch={dispatch} fallback={initial?.targets[0]} chosen={edits.chosen} />
+              <NextStep
+                questions={ticked.length}
+                blockersAsked={verdict.blockers.filter((b) => asked.has(b.key as ChecklistRow["decision"])).length}
+                pendingReplies={pendingReplies}
+                messageCopied={messageCopied}
+                message={() => clientMessage(doc)}
+                subject={`Questions about ${title ?? projectName(doc)}`}
+                onMessageCopied={onMessageCopied}
+                onOpenReply={onOpenReply}
+                onOpenBrief={onOpenBrief}
+              />
+              <SendToClient doc={doc} result={result} dispatch={dispatch} />
+            </div>
           </div>
-          {review === "disabled" && (
-            <p role="status" className="rounded-lg border border-line bg-white px-4 py-3 text-sm text-body">
-              AI review is off: Confirmed items haven’t been double-checked.
-            </p>
-          )}
-          {!result.meta.quick && (review === "failed" || review === "skipped_retry") && (
-            <p role="status" className="rounded-lg border border-unclear-line bg-unclear-bg px-4 py-3 text-sm text-unclear-fg">
-              AI review didn’t run; confirmed items are marked Unclear until you check them.
-            </p>
-          )}
-        </section>
 
-        {/* The client's message on top, full width; then the sorted items and the questions side by side (stacked on phones). */}
-        {result.chat && !result.chat.auto && onChooseYou && <SpeakerChoice chat={result.chat} onChoose={onChooseYou} />}
-        <ClientMessage
-          sentences={result.sentences}
-          replySentences={replySentences}
-          items={result.items}
-          missing={neverMentioned}
-          legend={<StatusLegend />}
-          proposals={proposals}
-          onOpenProposal={onOpenProposal}
-        />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-7">
-          <Trace result={result} />
-          <Questions doc={doc} result={result} dispatch={dispatch} onMessageCopied={onMessageCopied} />
+          {/* Technical detail, last on the page and closed: small and muted. */}
+          <footer className="text-[11px] text-muted">
+            <details data-technical>
+              <summary className="inline-flex min-h-11 cursor-pointer items-center underline-offset-4 hover:underline pointer-fine:min-h-7">Details</summary>
+            {result.meta.quick ? (
+              <>Quick check: keyword and date rules in this browser, no AI.</>
+            ) : result.meta.precomputed ? (
+              // The example's committed result: no request was sent, so no timing to show.
+              <>
+                Model: {PRECOMPUTED_LABEL} ({result.meta.model}) · AI review: {REVIEW_STATUS_NAMES[review]}
+              </>
+            ) : (
+              <>
+                Model: {result.meta.model.replace(/ \(fallback\)$/, "")} · {result.meta.ms} ms{result.meta.retries ? ` (${retryCount(result.meta.retries)})` : ""}
+                {result.meta.cached && " · cached"} · AI review: {REVIEW_STATUS_NAMES[review]}
+                {result.meta.reviewMs !== null &&
+                  ` (${result.meta.reviewMs} ms${result.meta.reviewRetries ? `, ${retryCount(result.meta.reviewRetries)}` : ""})`}
+              </>
+            )}
+            </details>
+          </footer>
         </div>
-
-        {/* Technical detail, last on the page: small and muted. */}
-        <footer className="pt-2 font-mono text-[11px] text-muted">
-          {result.meta.quick ? (
-            <>Quick check: keyword and date rules in this browser, no AI.</>
-          ) : result.meta.precomputed ? (
-            // The example's committed result: no request was sent, so no timing to show.
-            <>
-              Model: {PRECOMPUTED_LABEL} ({result.meta.model}) · AI review: {REVIEW_STATUS_NAMES[review]}
-            </>
-          ) : (
-            <>
-              Model: {result.meta.model} · {result.meta.ms} ms{result.meta.retries ? ` (${retryCount(result.meta.retries)})` : ""}
-              {result.meta.cached && " · cached"} · AI
-              review: {REVIEW_STATUS_NAMES[review]}
-              {result.meta.reviewMs !== null &&
-                ` (${result.meta.reviewMs} ms${result.meta.reviewRetries ? `, ${retryCount(result.meta.reviewRetries)}` : ""})`}
-            </>
-          )}
-        </footer>
-      </div>
       </SourceLabels>
     </SourceProvider>
   );

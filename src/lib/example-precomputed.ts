@@ -22,8 +22,6 @@ interface ExampleFixture {
 
 const FIXTURE = fixture as unknown as ExampleFixture;
 
-/** The model line's wording for a precomputed result. */
-export const PRECOMPUTED_LABEL = "precomputed example";
 
 const fresh = (promptVersion: string) => FIXTURE.promptVersion === promptVersion && FIXTURE.request === EXAMPLE_REQUEST;
 

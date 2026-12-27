@@ -12,17 +12,10 @@ const media = (query: string) => typeof window !== "undefined" && window.matchMe
 /** Phones: the popover goes above or below the element, never beside it (it would leave the screen). */
 const narrow = () => media("(max-width: 639px)");
 
-/** The step bar's height while it sticks to the top (md and up); 0 when it scrolls away with the page. */
-function stickyBarHeight(): number {
-  const bar = document.querySelector<HTMLElement>('[data-tour="steps"]');
-  if (!bar || getComputedStyle(bar).position !== "sticky") return 0;
-  return bar.getBoundingClientRect().height;
-}
-
 /**
- * Scrolls the step's element so it isn't hidden by the sticky step bar: a tall
- * element, or one under the bar, gets its top just below the bar. driver.js
- * then follows the scroll and places the popover.
+ * Scrolls the step's element into view: a tall element, or one cut off at the
+ * top, gets its top just below the screen's edge. driver.js then follows the
+ * scroll and places the popover.
  */
 function scrollForStep(element: Element | undefined, smooth: boolean): void {
   // Floating steps get driver.js's centred placeholder: nothing to scroll to.
@@ -33,7 +26,6 @@ function scrollForStep(element: Element | undefined, smooth: boolean): void {
     height: r.height,
     viewportHeight: window.innerHeight,
     scrollY: window.scrollY,
-    barHeight: stickyBarHeight(),
   });
   if (top !== null) window.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
 }
@@ -43,7 +35,7 @@ function baseConfig(): Config {
   return {
     animate: !still,
     smoothScroll: !still,
-    // Our own scroll replaces driver.js's (which ignores the sticky step bar).
+    // Our own scroll replaces driver.js's (which leaves a tall element's top off screen).
     scrollIntoView: false,
     onHighlightStarted: (element) => scrollForStep(element, !still),
     allowClose: true, // Esc and a click outside close it

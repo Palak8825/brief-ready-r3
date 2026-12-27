@@ -5,6 +5,7 @@ import { ClientMessage } from "@/components/ClientMessage";
 import { InputScreen } from "@/components/InputScreen";
 import { ReviewScreen } from "@/components/ReviewScreen";
 import { buildBriefDoc, EMPTY_EDITS } from "@/lib/brief-doc";
+import { decisionName } from "@/lib/copy";
 import { EXAMPLE_REQUEST } from "@/lib/example";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
 import { guidedSteps } from "@/lib/guided-tour";
@@ -85,16 +86,17 @@ describe("verified quote spans in the client's message", () => {
 });
 
 describe("Review layout", () => {
-  it("message first (full width, capped at 35vh, scrollable), 'Never mentioned' under it, then items and questions", () => {
+  it("summary, message, items, then the next step and the questions; the missing decisions are listed with the items", () => {
     const html = review();
-    expect(html).toMatch(/data-message-box="true" class="[^"]*max-h-\[35vh\] overflow-y-auto/);
     const never = example.checklist.filter((r) => r.state === "Missing").length;
     expect(never).toBeGreaterThan(0);
-    expect(html).toMatch(/<p data-never-mentioned="true"[^>]*><span[^>]*>Never mentioned:<\/span> [^<]+<\/p>/);
+    expect(html).toContain(`${never} Missing`);
+    for (const r of example.checklist.filter((c) => c.state === "Missing")) expect(html).toMatch(new RegExp(`id="client-said"[\\s\\S]*${decisionName(r.decision)}`));
     const at = (needle: string) => html.indexOf(needle);
     expect(at('data-tour="source"')).toBeLessThan(at('id="client-said"'));
     expect(at('id="client-said"')).toBeLessThan(at('id="client-questions"'));
-    expect(html).toContain("lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]");
+    expect(at('aria-label="Summary"')).toBeLessThan(at('data-tour="source"'));
+    expect(at("data-next-step")).toBeLessThan(at('id="client-questions"'));
   });
 
   it("question Edit / Remove sit in a hover-actions row (shown on hover/focus with a mouse, always on touch: globals.css)", () => {
@@ -117,7 +119,7 @@ describe("guided tour anchors on the Review tab", () => {
     expect(guided.length).toBeGreaterThan(0);
     for (const s of guided) expect(has(s.anchor), tourSelector(s.anchor)).toBe(true);
     // The "Exact words" step points at the first Confirmed row, which names that sentence.
-    expect(html).toMatch(new RegExp(`data-tour="confirmed-row"[\\s\\S]*?>${confirmed.sentenceId}</button>`));
+    expect(html).toMatch(new RegExp(`data-tour="confirmed-row"[\\s\\S]*?>${confirmed.sentenceId}<`));
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { btnPrimary, btnQuiet, btnSecondary, monoLabel, Pill, type Tone } from "@/components/ui";
+import { btnQuiet, btnSecondary, monoLabel, Pill, type Tone } from "@/components/ui";
 import type { AskAnswer } from "@/lib/ask-answer";
 import { askRequestOf, isSettled, planFor, questionAbout, searchBook, type AskBook, type AskFact, type AskLine, type AskPlan, type TopicResult } from "@/lib/ask";
 import { askAi } from "@/lib/api-client";
@@ -28,10 +28,12 @@ export interface AskBriefProps {
   onOpenLine: (id: string) => void;
   onOpenReview: () => void;
   onAddQuestion: (text: string) => void;
+  /** The Undo toast is up: the button moves above it on a phone. */
+  raised?: boolean;
 }
 
 /** The floating "Ask your brief" button and its panel. It reads the brief; only a button you press can add a question. */
-export function AskBrief({ book: makeBook, ...props }: AskBriefProps) {
+export function AskBrief({ raised = false, book: makeBook, ...props }: AskBriefProps) {
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
   const book = useMemo(() => (open ? makeBook() : null), [open, makeBook]);
@@ -47,7 +49,7 @@ export function AskBrief({ book: makeBook, ...props }: AskBriefProps) {
         type="button"
         data-ask-open
         onClick={() => setOpen(true)}
-        className={`${btnPrimary} fixed right-4 bottom-4 z-30 shadow-lg sm:right-5 sm:bottom-5 print:hidden`}
+        className={`fixed right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-ink bg-ink px-4 text-[15px] font-semibold text-white shadow-lg hover:bg-ink-soft sm:right-5 sm:bottom-5 print:hidden ${raised ? "bottom-20" : "bottom-4"}`}
       >
         <span aria-hidden>?</span>
         Ask your brief
@@ -56,7 +58,7 @@ export function AskBrief({ book: makeBook, ...props }: AskBriefProps) {
   return <AskPanel {...props} book={book} entries={entries} setEntries={setEntries} onClose={close} />;
 }
 
-export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpenReview, onAddQuestion }: Omit<AskBriefProps, "book"> & { book: AskBook; entries: Entry[]; setEntries: (change: (all: Entry[]) => Entry[]) => void; onClose: () => void }) {
+export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpenReview, onAddQuestion }: Omit<AskBriefProps, "raised" | "book"> & { book: AskBook; entries: Entry[]; setEntries: (change: (all: Entry[]) => Entry[]) => void; onClose: () => void }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement | null>(null);
   const last = useRef<HTMLLIElement | null>(null);
@@ -99,11 +101,11 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}
-      className="fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] flex-col rounded-t-xl border border-line-strong bg-white shadow-2xl sm:inset-x-auto sm:right-5 sm:bottom-5 sm:h-[min(640px,85dvh)] sm:w-[420px] sm:rounded-xl print:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] flex-col rounded-t-2xl border border-line-strong bg-white shadow-2xl sm:inset-x-auto sm:right-5 sm:bottom-5 sm:h-[min(640px,85dvh)] sm:w-[420px] sm:rounded-2xl print:hidden"
     >
       <header className="flex items-start justify-between gap-3 border-b border-line px-5 pt-4 pb-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-ink">Ask your brief</h2>
+          <h2 className="text-[17px] font-semibold text-ink">Ask your brief</h2>
           <p className="text-sm text-muted">{ASK_LABEL}</p>
         </div>
         <button type="button" aria-label="Close Ask your brief" className={btnQuiet} onClick={onClose}>
@@ -124,7 +126,7 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
           <ol className="flex flex-col gap-6">
             {entries.map((e, i) => (
               <li key={e.id} ref={i === entries.length - 1 ? last : undefined} data-ask-entry={e.plan} className="flex flex-col gap-2.5">
-                <p className="max-w-[85%] self-end rounded-xl bg-added-bg px-3.5 py-2 text-[15px] text-ink">{e.question}</p>
+                <p className="max-w-[85%] self-end rounded-2xl bg-ink px-3.5 py-2 text-[15px] text-white">{e.question}</p>
                 <Reply entry={e} book={book} actions={actions} />
               </li>
             ))}
@@ -145,7 +147,7 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
           maxLength={MAX_QUESTION}
           onChange={(e) => setText(e.target.value)}
           placeholder="payment, or a question"
-          className="min-h-11 min-w-0 flex-1 rounded-lg border border-line-strong bg-field px-4 text-base text-ink placeholder:text-muted"
+          className="min-h-11 min-w-0 flex-1 rounded-full border border-line-strong bg-field px-4 text-base text-ink placeholder:text-muted"
         />
         <button type="submit" className={btnSecondary} disabled={!text.trim() || asking}>
           Ask

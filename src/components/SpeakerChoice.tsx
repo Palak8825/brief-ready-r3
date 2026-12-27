@@ -41,8 +41,8 @@ export function SpeakerChoice({ chat, onChoose }: { chat: ChatInfo; onChoose: (n
             aria-pressed={chat.you === name}
             disabled={busy !== null}
             onClick={() => void choose(name)}
-            className={`min-h-11 rounded-md border px-3 text-[15px] ${
-              chat.you === name ? "border-teal bg-teal text-white" : "border-line text-ink hover:bg-source-active"
+            className={`min-h-11 rounded-full border px-4 text-[15px] ${
+              chat.you === name ? "border-ink bg-ink text-white" : "border-line text-ink hover:bg-field"
             } disabled:opacity-60`}
           >
             {name}

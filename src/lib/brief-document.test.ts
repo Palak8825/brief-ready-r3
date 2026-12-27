@@ -69,22 +69,22 @@ const sectionOf = (md: string, title: string) => {
 };
 
 describe("one builder: the same sections, in the same order, on screen and in Copy / .md / PDF", () => {
-  it("the screen renders the header and sections 1–7 in DOCUMENT_SECTIONS order; the Markdown has the same headings in the same order", async () => {
+  it("the screen renders the header and the sections in DOCUMENT_SECTIONS order; the Markdown has the same headings in the same order", async () => {
     const { analysis, replies } = await example();
-    const s = state(analysis, acceptSample(analysis, replies), [{ type: "editNotes", text: "Call Anna." }]);
+    const s = state(analysis, acceptSample(analysis, replies), [{ type: "editNotes", text: "Call Anna." }, { type: "addLine", text: "Instagram feed" }]);
     const titles = DOCUMENT_SECTIONS.map(([, t]) => t);
-    expect(titles).toEqual(["Summary", "Key decisions", "Deliverables", "Scope and pending items", "Questions for the client", "Your notes", "Original request"]);
+    expect(titles).toEqual(["Summary", "Decisions", "Deliverables", "Scope and pending items", "Your additions · not from the client", "Open questions", "Your notes", "Original request"]);
     const onScreen = [...s.html.matchAll(/data-doc-section="(\w+)"/g)].map((m) => m[1]);
     expect(onScreen).toEqual(["header", ...DOCUMENT_SECTIONS.map(([k]) => k)]);
     expect(s.markdown.match(/^## .+$/gm)!.map((h) => h.slice(3))).toEqual(titles);
     // Header first: the stored title, the date, settled decisions and open questions.
     expect(s.markdown.split("\n").slice(0, 3)).toEqual(["# Example: Website for our bakery", "", "21 Dec 2026 · 5 of 10 decisions settled · 4 questions open"]);
-    expect(s.screen).toContain("Project brief Example: Website for our bakery 21 Dec 2026 · 5 of 10 decisions settled · 4 questions open");
+    expect(s.screen).toContain("Project brief · 21 Dec 2026 Example: Website for our bakery 5 of 10 decisions settled 4 questions open");
   });
 
   it("Download PDF prints the same document: every section is inside the printed article and none is hidden from print", async () => {
     const { analysis, replies } = await example();
-    const s = state(analysis, replies, [{ type: "editNotes", text: "Call Anna." }]);
+    const s = state(analysis, replies, [{ type: "editNotes", text: "Call Anna." }, { type: "addLine", text: "Instagram feed" }]);
     const article = s.html.slice(s.html.indexOf("<article data-print-brief"), s.html.lastIndexOf("</article>"));
     for (const [key] of DOCUMENT_SECTIONS) {
       const tag = article.match(new RegExp(`<section data-doc-section="${key}"[^>]*>`))?.[0];
@@ -195,7 +195,7 @@ describe("Summary", () => {
   });
 });
 
-describe("Key decisions on the example", () => {
+describe("Decisions on the example", () => {
   it("before the reply: value · status · source, with the reason when unclear", async () => {
     const { analysis } = await example();
     const s = state(analysis);
@@ -210,19 +210,19 @@ describe("Key decisions on the example", () => {
       ["Fulfilment", "pickup", "Settled", "S2"],
       ["Done criteria", null, "Missing", ""],
     ]);
-    const decisions = sectionOf(s.markdown, "Key decisions");
+    const decisions = sectionOf(s.markdown, "Decisions");
     expect(decisions).toContain("- Visual style: modern — Unclear · Vague: “modern” (S1)");
     expect(decisions).toContain("- Pages: To be confirmed — Missing");
     expect(decisions).not.toMatch(/not stated|Not mentioned/);
     // On screen: "To be confirmed", the Missing chip, and Edit still there (starting empty).
-    expect(s.screen).toContain("Pages To be confirmed Edit Missing");
+    expect(s.screen).toContain("Pages To be confirmed Edit – Missing");
     expect(s.screen).not.toMatch(/not stated|Not mentioned/);
     // A settled row shows the client's words and its source, like a deliverable.
     const payment = s.document.decisions.find((r) => r.key === "payment")!;
     expect(payment.quote).toBeTruthy();
     expect(decisions).toContain(`- Payment: Cash payment at the counter (not wanted: Online payments) — Settled · “${payment.quote}” (S4)`);
-    expect(s.screen).toContain(`Settled “${payment.quote}” (S4)`);
-    expect(s.screen).toContain("Visual style modern Edit Unclear Vague: “modern” (S1)");
+    expect(s.screen).toContain(`“${payment.quote}” S4 Settled`);
+    expect(s.screen).toContain("Visual style modern Edit Vague: “modern” S1 Unclear");
   });
 
   it("after accepting the sample reply: the answers settle their rows, cited to the reply", async () => {
@@ -239,19 +239,22 @@ describe("Key decisions on the example", () => {
       ["Fulfilment", "pickup", "Settled", "S2"],
       ["Done criteria", null, "Missing", ""],
     ]);
-    expect(sectionOf(s.markdown, "Key decisions")).toContain("- Launch date: On or before 15 Jan 2027 — Settled · “live by 15 January” (R1; replaces S1)");
-    expect(s.screen).toContain("Launch date On or before 15 Jan 2027 Edit Settled “live by 15 January” (R1; replaces S1)");
+    expect(sectionOf(s.markdown, "Decisions")).toContain("- Launch date: On or before 15 Jan 2027 — Settled · “live by 15 January” (R1; replaces S1)");
+    expect(s.screen).toContain("Launch date On or before 15 Jan 2027 Edit “live by 15 January” R1; replaces S1 Settled");
   });
 });
 
 describe("editing vs evidence: the labels, identical on screen and in every export", () => {
-  it("visual style 'modern' → 'Minimal, premium': Set by you, the client's 'modern' kept visible; never presented as the client's", async () => {
+  it("visual style 'modern' → 'Minimal, premium': Set by you under Your additions; the client's 'modern' keeps its own row, never presented as yours or the reverse", async () => {
     const { analysis } = await example();
     const s = state(analysis, EMPTY_REPLIES, [{ type: "setDecision", decision: "visual_style", text: "Minimal, premium", original: "modern" }]);
-    const row = s.document.decisions.find((r) => r.key === "visual_style")!;
+    expect(s.document.decisions.find((r) => r.key === "visual_style")).toMatchObject({ value: "modern", status: "Unclear", yours: true });
+    const row = s.document.additions.decisions.find((r) => r.key === "visual_style")!;
     expect(row).toMatchObject({ value: "Minimal, premium", status: "Set by you", clientSaid: ["modern"], original: "modern" });
-    expect(s.markdown).toContain("- Visual style: Minimal, premium — Set by you · client said: “modern” (S1)");
-    expect(s.screen).toContain("Visual style Minimal, premium Edit · Reset Set by you client said: “modern” (S1)");
+    expect(sectionOf(s.markdown, "Your additions · not from the client")).toContain("- Visual style: Minimal, premium — Set by you · client said: “modern” (S1)");
+    expect(sectionOf(s.markdown, "Decisions")).toContain("- Visual style: modern — Unclear · Vague: “modern” · your value is under Your additions (S1)");
+    expect(sectionOf(s.markdown, "Decisions")).not.toContain("Minimal, premium");
+    expect(s.screen).toContain("Visual style Minimal, premium Edit · Reset client said: “modern” (S1) Set by you");
     expect(s.markdown).not.toMatch(/Minimal, premium — Settled/);
     // The analysis is unchanged: still an open question, still Unclear in the counts.
     expect(s.effective.checklist.find((r) => r.decision === "visual_style")?.state).toBe("Unclear");
@@ -271,16 +274,17 @@ describe("editing vs evidence: the labels, identical on screen and in every expo
     const s = state(analysis, anyway, [{ type: "addLine", text: "Instagram feed" }, { type: "editLine", id: "item:I2", text: "Cake orders for pickup" }]);
     const row = s.document.decisions.find((r) => r.key === "visual_style")!;
     expect(row.status).toBe("Settled by you");
-    expect(sectionOf(s.markdown, "Key decisions")).toMatch(/- Visual style: .+ — Settled by you · client said: “Something modern I guess” \(R4/);
-    expect(s.screen).toMatch(/Settled by you client said: “Something modern I guess”/);
+    expect(sectionOf(s.markdown, "Decisions")).toMatch(/- Visual style: .+ — Settled by you · client said: “Something modern I guess” \(R4/);
+    expect(s.screen).toMatch(/client said: “Something modern I guess” R4[^ ]*(?: replaces S1)? Settled by you/);
     const deliverables = sectionOf(s.markdown, "Deliverables");
-    expect(deliverables).toContain("- [ ] Instagram feed [Added by you]");
+    expect(deliverables).not.toContain("Instagram feed");
+    expect(sectionOf(s.markdown, "Your additions · not from the client")).toContain("- [ ] Instagram feed [Added by you]");
     expect(deliverables).toMatch(/- \[ \] Cake orders for pickup — client said: “Customers should be able to order cakes online for pickup” \(S2\) \[Set by you\]/);
     expect(s.screen).toMatch(/Instagram feed Edit Added by you/);
     expect(s.screen).toMatch(/Cake orders for pickup Edit Set by you client said: “Customers should be able to order cakes online for pickup” \(S2\)/);
   });
 
-  it("deliverables are features, pages and what 'Use the reply' brought into scope; decisions stay in Key decisions", async () => {
+  it("deliverables are features, pages and what 'Use the reply' brought into scope; decisions stay in Decisions", async () => {
     const { analysis, replies } = await example();
     const s = state(analysis, acceptSample(analysis, replies));
     expect(s.document.deliverables.map((l) => [l.line.text, l.tag])).toEqual([
@@ -300,7 +304,7 @@ describe("questions: one set of data, edited from the Brief or Review", () => {
     expect(fromBrief.screen).toContain("1. Which launch date works for you? Edit Set by you");
     expect(fromBrief.review).toContain("Which launch date works for you?");
     expect(fromBrief.review).not.toContain(first.text);
-    expect(sectionOf(fromBrief.markdown, "Questions for the client")).toContain("1. Which launch date works for you? [Set by you]");
+    expect(sectionOf(fromBrief.markdown, "Open questions")).toContain("1. Which launch date works for you? [Set by you]");
     // The other way: Review dispatches the same action on the same edits.
     const second = state(analysis).document.questions[1];
     const fromReview = state(analysis, EMPTY_REPLIES, [{ type: "editQuestion", id: second.id, text: "How should orders reach you?" }]);
@@ -331,9 +335,9 @@ describe("the open count is explained in every export", () => {
     expect(line).toBe(`+${s.document.unticked} more open questions, not included in this brief.`);
     // Printed (Download PDF): inside the article, not print:hidden.
     const article = s.html.slice(s.html.indexOf("<article data-print-brief"), s.html.lastIndexOf("</article>"));
-    expect(article).toContain(`<p class="text-sm text-muted">${line}</p>`);
+    expect(article).toContain(`${line}</`);
     // Copy / .md: the same line, after the listed questions.
-    expect(sectionOf(s.markdown, "Questions for the client").endsWith(`\n\n${line}`)).toBe(true);
+    expect(sectionOf(s.markdown, "Open questions").endsWith(`\n\n${line}`)).toBe(true);
   });
 
   it("untickedLine: singular, plural, and nothing when every open question is listed", async () => {
@@ -351,7 +355,7 @@ describe("Download PDF: no blank last page", () => {
   it("the page wrapper drops its trailing padding in print, and html/body lose their screen height", () => {
     const app = readFileSync(new URL("../components/BriefApp.tsx", import.meta.url), "utf8");
     expect(app).toMatch(/px-\[3%\] pb-24 break-words print:p-0"/);
-    expect(app).toContain('"flex flex-col gap-8 pt-6 print:gap-0 print:pt-0"');
+    expect(app).toMatch(/"flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"/);
     const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
     const print = css.slice(css.indexOf("@media print"));
     expect(print).toMatch(/html,\s*body\s*\{\s*height: auto;\s*min-height: 0;\s*\}/);
@@ -374,7 +378,7 @@ describe("empty notes are left out of every export", () => {
     const { analysis } = await example();
     const s = state(analysis, EMPTY_REPLIES, [{ type: "editNotes", text: "   " }]);
     expect(s.markdown).not.toContain("## Your notes");
-    expect(s.markdown).toMatch(/## Questions for the client\n[\s\S]*\n\n## Original request\n/);
+    expect(s.markdown).toMatch(/## Open questions\n[\s\S]*\n\n## Original request\n/);
     expect(s.html).toMatch(/<section data-doc-section="notes"[^>]*class="[^"]*print:hidden"/);
     expect(s.html).toContain('id="your-notes"');
     // With notes: back in every export.
