@@ -165,7 +165,7 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
                   )}
                 </div>
                 <ol className="flex flex-col gap-2 text-[15px] leading-relaxed text-ink">
-                  <Words sentences={replies.sentences} spans={replyLineSpans(replies, result.items)} marks={markedLines(replies.proposals, replies.last?.confirmation?.unsure)} />
+                  <Words sentences={replies.sentences} spans={replyLineSpans(replies, result.items)} marks={markedLines(replies.proposals, result.items, replies.last?.confirmation?.unsure)} />
                 </ol>
               </section>
             )

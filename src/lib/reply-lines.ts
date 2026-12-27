@@ -18,10 +18,23 @@ export function changedItems(p: Proposal, items: readonly BriefItem[]): BriefIte
   return p.confirmation.targets.map((id) => items.find((i) => i.id === id)).filter((i): i is BriefItem => !!i && i.status !== "Superseded");
 }
 
+/** The client marked "Not included: Online payments" correct: they agreed to leave it out. */
+export function confirmsExcluded(p: Pick<Proposal, "confirmation">, items: readonly BriefItem[]): boolean {
+  const targets = p.confirmation?.action === "confirm" ? p.confirmation.targets : [];
+  return targets.length > 0 && targets.every((id) => items.find((i) => i.id === id)?.status === "OutOfScope");
+}
+
+/** The name on a "marked correct" line: "Payment", and "No online payments" for something left out. */
+export function confirmedName(p: Pick<Proposal, "confirmation" | "label">, items: readonly BriefItem[]): string {
+  const name = p.label.replace(/^Client confirmed · /, "");
+  if (!confirmsExcluded(p, items) || /\b(?:no|not|without|never|don[’']?t)\b/i.test(name)) return name;
+  return `No ${/^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name}`;
+}
+
 /** What the client did on the sign-off link, where a reply line holds the item's name and not their words: "✓ marked correct". */
-export function markedLines(proposals: readonly Pick<Proposal, "confirmation" | "sentenceId">[], unsure: readonly { sentenceId: string }[] = []): Map<string, string> {
+export function markedLines(proposals: readonly Pick<Proposal, "confirmation" | "sentenceId">[], items: readonly BriefItem[], unsure: readonly { sentenceId: string }[] = []): Map<string, string> {
   return new Map([
-    ...proposals.filter((p) => p.confirmation?.action === "confirm").map((p) => [p.sentenceId, "✓ marked correct"] as const),
+    ...proposals.filter((p) => p.confirmation?.action === "confirm").map((p) => [p.sentenceId, confirmsExcluded(p, items) ? "✓ marked correct as not included" : "✓ marked correct"] as const),
     ...unsure.map((u) => [u.sentenceId, "? marked not sure"] as const),
   ]);
 }

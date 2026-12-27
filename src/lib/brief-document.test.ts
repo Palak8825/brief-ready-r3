@@ -338,7 +338,7 @@ describe("the open count is explained in every export", () => {
     expect(s.document.unticked).toBe(all.document.unticked + 1);
     expect(s.document.questions.length + s.document.unticked).toBe(s.document.openQuestions);
     const line = untickedLine(s.document.unticked)!;
-    expect(line).toBe(`+${s.document.unticked} more open questions, not included in this brief.`);
+    expect(line).toBe(`${s.document.unticked} more questions are open but weren’t chosen for this list.`);
     // Printed (Download PDF): inside the article, not print:hidden.
     const article = s.html.slice(s.html.indexOf("<article data-print-brief"), s.html.lastIndexOf("</article>"));
     expect(article).toContain(`${line}</`);
@@ -347,13 +347,13 @@ describe("the open count is explained in every export", () => {
   });
 
   it("untickedLine: singular, plural, and nothing when every open question is listed", async () => {
-    expect(untickedLine(1)).toBe("+1 more open question, not included in this brief.");
-    expect(untickedLine(2)).toBe("+2 more open questions, not included in this brief.");
+    expect(untickedLine(1)).toBe("1 more question is open but wasn’t chosen for this list.");
+    expect(untickedLine(2)).toBe("2 more questions are open but weren’t chosen for this list.");
     expect(untickedLine(0)).toBeNull();
     const { analysis } = await example();
     const { document } = state(analysis);
-    expect(documentToMarkdown({ ...document, unticked: 0 })).not.toContain("not included in this brief");
-    expect(documentToMarkdown({ ...document, unticked: 1 })).toContain("\n\n+1 more open question, not included in this brief.");
+    expect(documentToMarkdown({ ...document, unticked: 0 })).not.toContain("chosen for this list");
+    expect(documentToMarkdown({ ...document, unticked: 1 })).toContain("\n\n1 more question is open but wasn’t chosen for this list.");
   });
 });
 

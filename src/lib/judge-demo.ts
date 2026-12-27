@@ -2,7 +2,7 @@ import { buildBriefDoc, EMPTY_EDITS } from "./brief-doc";
 import { EXAMPLE_TITLE } from "./briefs";
 import { buildLinkPayload, buildReplyText, confirmUrl, currentSnapshot, LINK_ID, makePayload, newLinkId, type ConfirmRef, type Mark } from "./confirmation";
 import { EMPTY_REPLIES } from "./reply";
-import { SAMPLE_ANSWERED_KEY, SAMPLE_LINK_KEY } from "./sample-link";
+import { SAMPLE_ANSWERED_KEY, SAMPLE_LINK_KEY, SAMPLE_MADE_KEY } from "./sample-link";
 import { TEST_COUNT } from "./test-count";
 import type { AnalyzeResponse } from "./types";
 
@@ -52,21 +52,30 @@ export async function confirmationDemoLink(analysis: AnalyzeResponse, origin: st
 /** An invented freelancer, for the sample link. */
 export const DEMO_FROM = "Asha · freelance designer";
 
+/** A sample link older than this starts over: a visit days later isn't met by the last visit's reply. */
+const SAMPLE_FOR_MS = 24 * 60 * 60 * 1000;
+
 /**
- * The sample link's id, one per browser: a reply sent from the sample page
+ * The sample link, one per browser and day: a reply sent from the sample page
  * arrives in the bakery brief opened with /?demo=confirmation in the same browser.
  */
-export function sampleLinkId(): string {
+export function sampleLink(now: number = Date.now()): { id: string; madeAt: string } {
+  const madeAt = new Date(now).toISOString();
   try {
     const saved = localStorage.getItem(SAMPLE_LINK_KEY);
-    if (saved && LINK_ID.test(saved)) return saved;
+    const made = localStorage.getItem(SAMPLE_MADE_KEY);
+    const age = now - Date.parse(made ?? "");
+    if (saved && LINK_ID.test(saved) && made && age >= 0 && age < SAMPLE_FOR_MS) return { id: saved, madeAt: made };
     const id = newLinkId();
     localStorage.setItem(SAMPLE_LINK_KEY, id);
-    return id;
+    localStorage.setItem(SAMPLE_MADE_KEY, madeAt);
+    return { id, madeAt };
   } catch {
-    return newLinkId();
+    return { id: newLinkId(), madeAt };
   }
 }
+
+export const sampleLinkId = (): string => sampleLink().id;
 
 /** True once this sample link was answered in this browser (the client page notes it: sample-link.ts). */
 function answered(id: string): boolean {
@@ -86,6 +95,8 @@ export function nextSampleLinkId(): string {
 /** "Open as the client" was pressed: its link is the sample link now, and the freelancer's side waits for that reply. */
 export function keepSampleLinkId(id: string): void {
   try {
+    // The same link opened again keeps the time it was first made.
+    if (localStorage.getItem(SAMPLE_LINK_KEY) !== id) localStorage.setItem(SAMPLE_MADE_KEY, new Date().toISOString());
     localStorage.setItem(SAMPLE_LINK_KEY, id);
   } catch {
     // Storage blocked: the link still opens; the sample reply button shows the rest.

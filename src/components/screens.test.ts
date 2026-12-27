@@ -401,7 +401,7 @@ describe("brief screen", () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(text.indexOf("Copy client message")).toBeGreaterThan(text.indexOf("Open questions"));
     expect(text.indexOf("Copy client message")).toBeLessThan(text.indexOf("Your notes"));
-    expect(text).toMatch(/\+\d more open questions?, not included in this brief\./);
+    expect(text).toMatch(/\d more questions? (?:is|are) open but (?:wasn’t|weren’t) chosen for this list\./);
     for (const s of ["Not included", "Later / future phase"]) expect(text).toContain(s);
     // The side panels are gone.
     for (const s of ["Client message · Ready to copy", "Saved in this browser", "Client replied?"]) expect(text).not.toContain(s);
