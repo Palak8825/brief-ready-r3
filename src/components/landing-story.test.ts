@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { REPLY_TTL_DAYS } from "@/lib/confirm-send";
 import { InputScreen } from "@/components/InputScreen";
-import { FAQ, GEMINI_TERMS, PRIVACY, STORY } from "@/components/LandingStory";
+import { FAQ, GEMINI_TERMS, PRIVACY, bakeryStory } from "@/components/LandingStory";
 import { buildBriefDoc, EMPTY_EDITS } from "@/lib/brief-doc";
 import { EXAMPLE_REQUEST } from "@/lib/example";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
@@ -58,7 +58,7 @@ describe("How it works: the example's real numbers", () => {
   it("every count, question and quote in the walkthrough matches the example run in the app", () => {
     const analysis = precomputedAnalysis(EXAMPLE_REQUEST)!;
     const doc = buildBriefDoc(analysis, EMPTY_EDITS);
-    const s = STORY!;
+    const s = bakeryStory()!;
     // The same counts the Review tab shows.
     expect(s.counts).toEqual(countsOf(analysis));
     expect(s.counts).toEqual({

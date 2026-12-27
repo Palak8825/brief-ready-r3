@@ -9,7 +9,7 @@
 
 [![CI](https://github.com/Palak8825/brief-ready-r3/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Palak8825/brief-ready-r3/actions/workflows/ci.yml)
 
-No sign-up: click **Try an example** to see the full flow in under a minute, or open **For judges** for one demo per Round 3 improvement. This repository is the **Round 3** version ([run it locally](#run-it-locally)). The Round 2 version is live at https://brief-ready-rho-six.vercel.app and doesn't have the Round 3 features below.
+No sign-up: click **Try an example** to see the full flow in under a minute, or open **For judges** for one demo per Round 3 improvement. **Live: https://brief-ready-r3.vercel.app** (or [run it locally](#run-it-locally)). This is the Round 3 version. The Round 2 version stays at https://brief-ready-rho-six.vercel.app, without the Round 3 features below.
 
 BriefReady is for freelancers and small studios. Clients send vague requests on WhatsApp ("we need a modern website ASAP, maybe a blog later"). BriefReady turns that message into a clear, editable brief. It separates what the client actually said from what is unclear or missing, quotes the client's exact words for every item, and writes the questions to send back. When the client replies, it matches the answers into the brief, and nothing changes until you accept it.
 
@@ -243,7 +243,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 
 **Client reply matching.** Replies are numbered R1, R2… and matched against the whole brief. Each proposal shows the client's words, the brief before and after, and Accept / Reject. A contradiction gets a card with both quotes, and you choose. Dates are compared as ranges, so "January 28th" refines "end of January" instead of contradicting it. "Accept all clear" handles the easy ones in one click; "Accept anyway" lets you overrule a vague answer, labelled "Settled by you". Every decision can be undone, right away or later, and a read-only **Decision history** at the end of the Brief tab shows what each reply changed and which side you kept in a conflict.
 
-**Two-sided chats and screenshots.** In a pasted WhatsApp chat, your own lines are muted and labelled "You", and they can never become a client requirement. A short answer like "Both" or "Yes" is never confirmed on its own; it gets a "Just to confirm…" question instead. Screenshots are read as chat text (left bubbles = client, right = you), without reply previews and "Edited" labels. A WhatsApp export is opened in your browser, and only the messages you check are sent.
+**Two-sided chats and screenshots.** In a pasted WhatsApp chat, your own lines are muted and labelled "You", and they can never become a client requirement. A short answer like "Yes" is never confirmed on its own; it gets a "Just to confirm…" question instead. "Both" after "Cash or UPI?" is read as both. Screenshots are read as chat text (left bubbles = client, right = you), without reply previews and "Edited" labels. A WhatsApp export is opened in your browser, and only the messages you check are sent.
 
 **Your brief, your edits.** The Brief tab is one editable document. Values you set ("Set by you") and items you add ("Added by you") sit in their own block; the client's row keeps the client's words. Copy, PDF and Markdown all export the same content.
 
@@ -271,7 +271,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 
 - **Three project types.** Website, mobile app and logo. Any other job gets the website checklist. One type per request.
 - **Business suggestions** cover bakery, salon and clinic websites only.
-- **Short answers aren't resolved yet.** "Both" after "Pickup or delivery?" stays Unclear with a confirm question; it isn't turned into "pickup and delivery".
+- **Short answers.** "Both" after "Cash or UPI?" becomes "Cash and UPI", but only when your question named the options. A plain "yes" or "ok" stays Unclear with a confirm question.
 - **Hinglish is basic.** Common cue words in Latin script only.
 - **Fixed word lists.** Deferrals, promises and hedges are recognised from word lists; unusual phrasing may be read as simply "tentative".
 - **Some dates aren't understood:** "this summer" and other periods that name no day stay Unclear and are asked about.
@@ -281,8 +281,8 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 - **Browser-only storage:** briefs don't sync across devices, and clearing site data deletes them.
 - **Free-tier AI:** if Gemini is busy or slow, the app switches at once to a second model, when `GEMINI_FALLBACK_MODEL` is set as in `.env.example` (`gemini-3.1-flash-lite`). The free limit on the main model is 500 requests a day. If that fails too, or nothing comes back in 20 seconds, you get a quick check made by keyword and date rules in your browser: clearly labelled, nothing Confirmed, with a button to run the full analysis again. The fallback model is safe (it held every rule in a side-by-side test) but can be slightly less complete on long chats. The rate limit is per server instance, so it's a soft guard.
 
-- **Not tested on a real phone export or with real client recordings.** The demo files are made up. Replies through a real Upstash database are not tested yet.
-- **Phone speed:** most pages, the landing and demo pages first, score below our target of 90 in Lighthouse on a simulated phone ([scores](docs/r3-testing.md#speed-and-accessibility)).
+- **Not tested on a real phone export or with real client recordings.** The demo files are made up.
+- **Phone speed:** most pages, including the landing and demo pages, score below our target of 90 in Lighthouse on a simulated phone ([scores](docs/r3-testing.md#speed-and-accessibility)).
 
 Measured examples from Round 2: [docs/live-results.md](docs/live-results.md). Full technical detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#known-limitations).
 

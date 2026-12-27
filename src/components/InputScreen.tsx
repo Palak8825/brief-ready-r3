@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChatChoice } from "@/components/ChatChoice";
 import { LandingHeader, LandingHeadline } from "@/components/LandingTop";
@@ -33,6 +33,8 @@ const PILLAR_ICONS: { d: string; tone: string }[] = [
 ];
 
 const footerLink = "inline-flex min-h-11 items-center underline-offset-2 hover:text-ink hover:underline pointer-fine:min-h-0";
+
+let sectionLinkFollowed = false;
 
 export function InputScreen({
   text,
@@ -70,6 +72,15 @@ export function InputScreen({
   savedBriefs?: number;
 }) {
   const [story, setStory] = useState(false);
+  // In the browser, everything below the first screen is drawn right after it, in small steps: a slow phone can already be typed on.
+  const below = useDeferredValue(true, typeof window === "undefined");
+  // A link to a section (/#faq), opened or pressed before that section was drawn: go there now. Only on the first page load.
+  useEffect(() => {
+    if (!below || sectionLinkFollowed) return;
+    sectionLinkFollowed = true;
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, [below]);
   const mixed = useMixedConversation({ text, autoExample: mixedExample });
   // While the example opens or a file is read, the box and buttons wait like during an analysis.
   const loading = analyzing || openingExample || mixed.busy !== null;
@@ -365,6 +376,8 @@ export function InputScreen({
           }}
         />
       )}
+      {below && (
+      <>
       <Walkthrough />
       <PrivacySection />
       <Faq />
@@ -397,6 +410,8 @@ export function InputScreen({
           </span>
         </div>
       </footer>
+      </>
+      )}
     </div>
   );
 }
