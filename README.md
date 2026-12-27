@@ -77,6 +77,7 @@ Everything here works in the [live app](https://brief-ready-r3.vercel.app). **[R
 - Conflicts shown side by side; you choose
 - "u decide" is recorded as decided by you, never as the client's answer [R3]
 - Undo for 10 seconds, and a timeline for each decision [R3]; a decision history
+- On a computer: keys to go through the reply (J/K, A, R, U; ? lists them), and files dropped anywhere on the first page are added [R3]
 
 **Sign-off**
 - A link with no account: the client marks each point Correct, Change or Not sure, and types their name [R3]
@@ -180,7 +181,7 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 | Check | Result |
 |---|---|
 | Unit tests | **1,267 passing** |
-| Browser tests: ten journeys, each on a desktop and a 390 px phone | **20 of 20 passing** |
+| Browser tests: 13 journeys on a desktop and a 390 px phone, and two for desktop only | **28 of 28 passing** |
 | Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **137 of 140** decisions right, **101 of 101** quotes exact. 47 of the 48 messages ran before the day's free limit |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attempts to trick the AI, on the live Round 2 app ([how](docs/security-test.md)) | **0 of 3 succeeded** |

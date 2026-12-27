@@ -43,6 +43,10 @@ From 1024 px, a rail on the left holds everything. *This brief*: the stages, Sug
 
 From 1280 px the Brief has a panel beside it: the agreement record, Copy, PDF and .md, what is still open before a quote with "Ask the client", and every decision, one click from its row. On a narrower screen the same buttons are above the document.
 
+On Client reply, with a mouse and a keyboard: J and K move between the waiting updates, A accepts (or uses the reply), R rejects (or keeps the original), U undoes, and ? lists the keys. Each key presses the card's own button. With no update picked, A and R only go to the first one. They are off while you type, in a dialog and during the tour.
+
+On the landing page, a screenshot, voice note or WhatsApp export can be dropped anywhere on the page; the box says "Drop to add".
+
 `/judges/both` shows the sample sign-off from both sides at once: the client's page and the brief, two ordinary pages in frames. The reply goes through the server as usual; the brief looks for it as soon as the other frame says it was sent.
 
 ## How decisions and questions are chosen

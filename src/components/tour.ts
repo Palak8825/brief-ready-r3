@@ -140,6 +140,7 @@ export function showHint(anchor: string, title: string, text: string): boolean {
   if (!document.querySelector(tourSelector(anchor))) return false;
   const hint = driver({
     ...baseConfig(),
+    popoverClass: "br-tour br-hint",
     steps: [toDriveStep({ anchor, title, description: text })],
     showProgress: false,
     showButtons: ["next"],
