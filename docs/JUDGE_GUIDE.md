@@ -19,7 +19,7 @@ Two more minutes? **For judges** → 2 compares the bakery and logo checklists. 
 - **How do you know it isn't inventing things?** Every item must quote the client exactly, and code checks that the words are in the message. The [trust run](eval/results.md) counts how often an item was Confirmed without the client settling it.
 - **What if the AI is down?** A second model takes over. If that fails too, keyword rules give a labelled quick check with nothing Confirmed.
 - **What do you store?** Only the client's reply, the name they typed and when they opened the link, for up to 7 days. The brief itself is inside the link.
-- **What doesn't work yet?** The [honest list](../README.md#limitations-honest-list).
+- **What doesn't work yet?** The [honest list](FEATURES.md#limitations-honest-list).
 
 ## More
 

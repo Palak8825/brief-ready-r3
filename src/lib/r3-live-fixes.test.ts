@@ -319,8 +319,11 @@ describe("the numbers on the judges' page", () => {
     const stats = judgeProof().map((p) => p.stat);
     expect(stats[0]).toBe(`${TEST_COUNT} automated tests`);
     expect(stats[1]).toMatch(/^3 of 3 attempts to trick the AI/);
-    const readme = readFileSync("README.md", "utf8");
-    expect(readme.match(/[\d,]+\+ tests/g)).toEqual([`${TEST_COUNT} tests`, `${TEST_COUNT} tests`]);
+    expect(readFileSync("docs/FEATURES.md", "utf8").match(/[\d,]+\+ tests/g)).toEqual([`${TEST_COUNT} tests`, `${TEST_COUNT} tests`]);
+    // The README gives the exact count, the same as the testing page.
+    const exact = readFileSync("README.md", "utf8").match(/Unit tests \| \*\*([\d,]+) passing/)![1];
+    expect(readFileSync("docs/r3-testing.md", "utf8")).toContain(`**${exact} tests pass**`);
+    expect(Number(exact.replace(",", ""))).toBeGreaterThanOrEqual(Number(TEST_COUNT.replace(/\D/g, "")));
   });
 });
 
