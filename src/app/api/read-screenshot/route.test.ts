@@ -60,7 +60,7 @@ describe("POST /api/read-screenshot", () => {
     });
     const res = await POST(post([png()]));
     expect(res.status).toBe(429);
-    expect((await res.json()).error).toMatch(/quota/i);
+    expect((await res.json()).error).toBe("Our AI provider is busy, try again in a minute");
   });
 
   it("500 'Server not configured' without a key, and no model call", async () => {

@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!apiKey) return errorResponse(500, "Server not configured");
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
   const reviewEnabled = process.env.REVIEW_ENABLED?.trim().toLowerCase() !== "false";
-  const reviewSpec = { systemInstruction: REVIEW_INSTRUCTION, responseSchema: geminiReviewSchema };
+  const reviewSpec = { name: "review", systemInstruction: REVIEW_INSTRUCTION, responseSchema: geminiReviewSchema };
   const review = reviewEnabled ? createGeminiCall(apiKey, model, reviewSpec) : null;
   // The one transient retry of extraction and of the review goes to this model instead.
   const fallbackModel = fallbackModelFor(model);

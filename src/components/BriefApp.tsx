@@ -1,12 +1,14 @@
 "use client";
 
-import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { AppHeader, type View } from "@/components/AppHeader";
+import { AskBrief } from "@/components/AskBrief";
 import { BriefScreen } from "@/components/BriefScreen";
 import { ExampleBanner } from "@/components/ExampleBanner";
 import { InputScreen } from "@/components/InputScreen";
+import { QuickCheckNote } from "@/components/QuickCheckNote";
 import { hideTourStep, showHint, showTourStep } from "@/components/tour";
 import { ReplyScreen } from "@/components/ReplyScreen";
 import { ReviewScreen } from "@/components/ReviewScreen";
@@ -40,8 +42,35 @@ import {
   type ReplyState,
 } from "@/lib/reply";
 import type { AnalyzeResponse } from "@/lib/types";
-import { analyzeText, matchText } from "@/lib/api-client";
+import { analyzeText, ApiError, matchText } from "@/lib/api-client";
+import { askBook } from "@/lib/ask";
+import { decisionRows } from "@/lib/brief-document";
+import { plainError } from "@/lib/errors";
+import { QUICK_CHECK_AFTER_MS } from "@/lib/quick-notice";
 import { buildDecisionHistory, type HistoryBrief } from "@/lib/decision-history";
+
+const later = (ms: number) => new Promise<"slow">((resolve) => setTimeout(() => resolve("slow"), ms));
+
+/**
+ * The full analysis, or (the AI is down, or silent for 20 seconds) the quick
+ * check: keyword and date rules in this browser, clearly labelled. When the
+ * rules recognise nothing, the plain error is said instead.
+ */
+async function analyzeOrQuick(input: string): Promise<AnalyzeResponse> {
+  // Loaded beside the call, so it is here even if the connection goes.
+  const rules = import("@/lib/quick-check").catch(() => null);
+  const live = analyzeText(input);
+  try {
+    const first = await Promise.race([live, later(QUICK_CHECK_AFTER_MS)]);
+    if (first !== "slow") return first;
+    live.catch(() => {});
+    return (await rules)?.quickCheck(input) ?? (await live);
+  } catch (e) {
+    const quick = e instanceof ApiError && e.aiDown ? (await rules)?.quickCheck(input) : null;
+    if (quick) return quick;
+    throw e;
+  }
+}
 
 const timesOf = (b: HistoryBrief): HistoryBrief => ({
   createdAt: b.createdAt,
@@ -262,6 +291,12 @@ export default function BriefApp() {
   const effective = useMemo(() => (result ? withReplies(result, replies) : null), [result, replies]);
   const doc = useMemo(() => (effective ? buildBriefDoc(effective, edits) : null), [effective, edits]);
 
+  // What "Ask your brief" reads: the client's lines and what the brief says, the same as on the Brief tab. Made when it is opened.
+  const readBook = useCallback(
+    () => askBook({ analysis: effective!, decisions: decisionRows(effective!, edits), replies, questions: doc!.questions, createdAt: times?.createdAt, lastReplyAt: times?.lastReplyAt }),
+    [effective, doc, edits, replies, times],
+  );
+
   // A second click before React re-renders the disabled button must not send a second request.
   const analyzing = useRef(false);
 
@@ -288,7 +323,7 @@ export default function BriefApp() {
     setError(null);
     try {
       // The example never calls Gemini: its committed precomputed analysis is used (live call if stale).
-      const raw = await analyzeText(input);
+      const raw = await analyzeOrQuick(input);
       const analysis = spans ? { ...raw, sentences: labelSentences(raw.sentences, spans) } : raw;
       // The box keeps what was typed until the conversation's brief opens: a failed try can be checked and sent again.
       if (spans) setText(input);
@@ -307,11 +342,40 @@ export default function BriefApp() {
       setMessageCopied(false);
       setBriefOpened(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong, try again");
+      setError(plainError(e));
     } finally {
       analyzing.current = false;
       setLoading(false);
     }
+  }
+
+  // The quick check on screen: "Run the full analysis" replaces it in place.
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  async function retryFull() {
+    if (!result || retrying) return;
+    const hasWork = JSON.stringify(edits) !== JSON.stringify(EMPTY_EDITS) || replies.texts.length > 0;
+    if (hasWork && !window.confirm("The full analysis replaces this quick check, with your edits on it. Continue?")) return;
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      const analysis = keepSources(await analyzeText(text));
+      if (currentId && briefTitle === defaultTitle(text, result)) renameOpenBrief(defaultTitle(text, analysis));
+      setResult(analysis);
+      setEdits(EMPTY_EDITS);
+      setReplies(EMPTY_REPLIES);
+      setMessageCopied(false);
+    } catch (e) {
+      setRetryError(plainError(e));
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  /** The same text analysed again: a mixed conversation keeps its V1 / SS2·L3 labels. */
+  function keepSources(raw: AnalyzeResponse): AnalyzeResponse {
+    const sourceAt = new Map(result?.sentences.map((s) => [s.start, s.source]));
+    return { ...raw, sentences: raw.sentences.map((s) => (sourceAt.get(s.start) ? { ...s, source: sourceAt.get(s.start) } : s)) };
   }
 
   /** "Try an example": the example text fills the box (visible), "Opening the example…", then its precomputed brief. */
@@ -334,11 +398,7 @@ export default function BriefApp() {
   async function chooseYou(name: string) {
     const hasWork = JSON.stringify(edits) !== JSON.stringify(EMPTY_EDITS) || replies.texts.length > 0;
     if (hasWork && !window.confirm("Analysing again resets your edits and matched replies on this brief. Continue?")) return;
-    const raw = await analyzeText(text, fetch, name);
-    // The same text: a mixed conversation keeps its source labels.
-    const sourceAt = new Map(result?.sentences.map((s) => [s.start, s.source]));
-    const analysis = { ...raw, sentences: raw.sentences.map((s) => (sourceAt.get(s.start) ? { ...s, source: sourceAt.get(s.start) } : s)) };
-    setResult(analysis);
+    setResult(keepSources(await analyzeText(text, fetch, name)));
     setEdits(EMPTY_EDITS);
     setReplies(EMPTY_REPLIES);
     setMessageCopied(false);
@@ -464,10 +524,22 @@ export default function BriefApp() {
     );
   };
 
+  /** A source in "Ask your brief": the line, on Review, outlined for a moment. */
+  const openLine = (id: string) => {
+    showView("review");
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const line = document.querySelector<HTMLElement>(`[data-sentence="${id}"]`);
+        line?.scrollIntoView({ block: "center" });
+        line?.animate([{ outline: "3px solid #28665d", outlineOffset: "3px" }, { outline: "3px solid transparent", outlineOffset: "3px" }], { duration: 2600, easing: "ease-in" });
+      }),
+    );
+  };
+
   return (
     <div className="flex flex-1 flex-col">
       <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={showView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} />
-      <div className="mx-auto flex w-full max-w-[1360px] flex-col px-[3%] pb-16 break-words print:p-0">
+      <div className="mx-auto flex w-full max-w-[1360px] flex-col px-[3%] pb-24 break-words print:p-0">
         {saveNotice}
         {restoredNotice}
         <div className="flex flex-col gap-8 pt-6 print:gap-0 print:pt-0">
@@ -480,6 +552,7 @@ export default function BriefApp() {
               }}
             />
           )}
+          {result.meta.quick && <QuickCheckNote busy={retrying} error={retryError} onRetry={() => void retryFull()} />}
           <StepBar active={step} onStep={onStep} pending={pending} />
           {view === "review" && (
             <ReviewScreen
@@ -531,6 +604,13 @@ export default function BriefApp() {
           )}
         </div>
       </div>
+      <AskBrief
+        key={`ask-${currentId}`}
+        book={readBook}
+        onOpenLine={openLine}
+        onOpenReview={() => showView("review")}
+        onAddQuestion={(question) => dispatch({ type: "addQuestion", text: question })}
+      />
     </div>
   );
 }

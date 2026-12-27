@@ -4,6 +4,7 @@ import { AnalyzeError, toPublicError } from "./analyze";
 import { buildBrief } from "./brief";
 import { buildBriefDoc, clientMessage, EMPTY_EDITS } from "./brief-doc";
 import { ModelCallError, retryTiming } from "./gemini";
+import { AI_BUSY } from "./rate-limit-message";
 import {
   addMatchResult,
   applyReplyAction,
@@ -387,7 +388,7 @@ describe("evidence", () => {
       throw new ModelCallError("quota", 429);
     });
     const error = await matchReply("15 January.", q, quota, "m").catch((e: unknown) => e);
-    expect(toPublicError(error)).toMatchObject({ status: 429, message: "Free AI quota reached for this minute. Try again in about a minute." });
+    expect(toPublicError(error)).toMatchObject({ status: 429, message: AI_BUSY });
   });
 
   it("makes exactly one model call per reply", async () => {
@@ -411,7 +412,7 @@ describe("evidence", () => {
     });
     const error = await matchReply("15 January.", context(BAKERY), twice, "m").catch((e: unknown) => e);
     expect(twice).toHaveBeenCalledTimes(2);
-    expect(toPublicError(error)).toMatchObject({ status: 503, message: "AI service is busy, try again shortly" });
+    expect(toPublicError(error)).toMatchObject({ status: 503, message: AI_BUSY });
   });
 });
 

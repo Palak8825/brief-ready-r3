@@ -18,7 +18,7 @@ const problem = (p: ScreenshotProblem) => errorResponse(STATUS[p], SCREENSHOT_ER
 /** Swappable in tests: the model call for one image. */
 export const imageCall = {
   create: (apiKey: string, model: string, image: { data: string; mimeType: string }): ModelCall =>
-    createGeminiImageCall(apiKey, model, image, { systemInstruction: SCREENSHOT_INSTRUCTION, responseSchema: geminiScreenshotSchema }),
+    createGeminiImageCall(apiKey, model, image, { name: "screenshot", systemInstruction: SCREENSHOT_INSTRUCTION, responseSchema: geminiScreenshotSchema }),
 };
 
 /**

@@ -506,9 +506,9 @@ describe("brief screen", () => {
   it("shows one reason per open decision", () => {
     const { text } = renderBrief(analysis());
     expect(text).toContain("Vague: “modern”");
-    // A missing decision shows "—" and its Missing chip, no reason.
+    // A missing decision shows "To be confirmed" and its Missing chip, no reason.
     expect(text).not.toContain("Not mentioned");
-    expect(text).toMatch(/Content owner — Edit Missing Domain and hosting — Edit Missing/);
+    expect(text).toMatch(/Content owner To be confirmed Edit Missing Domain and hosting To be confirmed Edit Missing/);
     expect(text).not.toContain("Vague: “modern”; ");
   });
 
@@ -719,7 +719,7 @@ describe("client reply (2E)", () => {
     expect(text).toContain("Domain: already bought (R1) · Hosting: recommendation requested (R1, R2)");
     expect(text).not.toContain("By part");
     for (const q of ["“We already bought sweetcrumbs.in”", "“I don't know anything about hosting”", "“You can suggest what would be best”"]) expect(text).toContain(q);
-    expect(text).toContain("Domain: settled · Hosting: still to be confirmed");
+    expect(text).toContain("Domain: settled · Hosting: To be confirmed");
     expect(text).toContain("Follow-up question: For hosting, I'd recommend ___. Shall I go ahead and set it up?");
     expect(text).not.toContain("Client's wording says no");
     expect(text).not.toContain("Hosting setup");

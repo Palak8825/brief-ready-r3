@@ -22,6 +22,8 @@ export interface AnalyzeResponse extends Brief {
     cached?: boolean;
     /** The example's committed result (example-fixture.json): no request was sent at all. */
     precomputed?: boolean;
+    /** Made by keyword and date rules in the browser because the AI couldn't be reached (quick-check.ts). */
+    quick?: boolean;
   };
 }
 

@@ -726,7 +726,7 @@ export function ReviewScreen({
               AI review is off: Confirmed items haven’t been double-checked.
             </p>
           )}
-          {(review === "failed" || review === "skipped_retry") && (
+          {!result.meta.quick && (review === "failed" || review === "skipped_retry") && (
             <p role="status" className="rounded-lg border border-unclear-line bg-unclear-bg px-4 py-3 text-sm text-unclear-fg">
               AI review didn’t run; confirmed items are marked Unclear until you check them.
             </p>
@@ -751,7 +751,9 @@ export function ReviewScreen({
 
         {/* Technical detail, last on the page: small and muted. */}
         <footer className="pt-2 font-mono text-[11px] text-muted">
-          {result.meta.precomputed ? (
+          {result.meta.quick ? (
+            <>Quick check: keyword and date rules in this browser, no AI.</>
+          ) : result.meta.precomputed ? (
             // The example's committed result: no request was sent, so no timing to show.
             <>
               Model: {PRECOMPUTED_LABEL} ({result.meta.model}) · AI review: {REVIEW_STATUS_NAMES[review]}

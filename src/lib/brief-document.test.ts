@@ -212,10 +212,10 @@ describe("Key decisions on the example", () => {
     ]);
     const decisions = sectionOf(s.markdown, "Key decisions");
     expect(decisions).toContain("- Visual style: modern — Unclear · Vague: “modern” (S1)");
-    expect(decisions).toContain("- Pages: — Missing");
+    expect(decisions).toContain("- Pages: To be confirmed — Missing");
     expect(decisions).not.toMatch(/not stated|Not mentioned/);
-    // On screen: "—", the Missing chip, and Edit still there (starting empty).
-    expect(s.screen).toContain("Pages — Edit Missing");
+    // On screen: "To be confirmed", the Missing chip, and Edit still there (starting empty).
+    expect(s.screen).toContain("Pages To be confirmed Edit Missing");
     expect(s.screen).not.toMatch(/not stated|Not mentioned/);
     // A settled row shows the client's words and its source, like a deliverable.
     const payment = s.document.decisions.find((r) => r.key === "payment")!;
@@ -350,7 +350,7 @@ describe("the open count is explained in every export", () => {
 describe("Download PDF: no blank last page", () => {
   it("the page wrapper drops its trailing padding in print, and html/body lose their screen height", () => {
     const app = readFileSync(new URL("../components/BriefApp.tsx", import.meta.url), "utf8");
-    expect(app).toMatch(/px-\[3%\] pb-16 break-words print:p-0"/);
+    expect(app).toMatch(/px-\[3%\] pb-24 break-words print:p-0"/);
     expect(app).toContain('"flex flex-col gap-8 pt-6 print:gap-0 print:pt-0"');
     const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
     const print = css.slice(css.indexOf("@media print"));

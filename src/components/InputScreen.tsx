@@ -10,6 +10,7 @@ import { btnPrimary, btnQuiet, btnSecondary, monoLabel, Pill, Wordmark, type Ton
 import type { ConversationMessage } from "@/lib/conversation";
 import { MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/lib/limits";
 import { formatDay, MAX_BRIEFS } from "@/lib/briefs";
+import { CONTACTS_HIDDEN, CONTACTS_HIDDEN_LIMIT } from "@/lib/contact-mask";
 import { SCREENSHOT_PRIVACY, SCREENSHOT_TYPES } from "@/lib/screenshot-limits";
 import { AUDIO_ACCEPT, MAX_SCREENSHOTS, VOICE_PRIVACY } from "@/lib/transcribe-limits";
 import { CHAT_ACCEPT } from "@/lib/whatsapp-export";
@@ -428,6 +429,9 @@ export function InputScreen({
               <a href="#privacy" className="font-medium whitespace-nowrap text-teal underline-offset-2 hover:underline">
                 Privacy <span aria-hidden>→</span>
               </a>
+              <span data-contacts-hidden className="mt-1 block">
+                {CONTACTS_HIDDEN} ({CONTACTS_HIDDEN_LIMIT}).
+              </span>
               {/* The file inputs' descriptions: read out with them, not shown. */}
               <span id="screenshot-privacy" className="sr-only"> {SCREENSHOT_PRIVACY}</span>
               <span id="voice-privacy" className="sr-only"> {VOICE_PRIVACY}</span>

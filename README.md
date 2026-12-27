@@ -197,7 +197,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 
 - **No account.** No sign-up, no login.
 - **Saved only in your browser.** Briefs live in localStorage; delete any of them from My briefs.
-- **Sent to Google Gemini only to analyse it.** The request and reply text (and an imported screenshot) go to Gemini's free tier. Per [Google's terms](https://ai.google.dev/gemini-api/terms), free-tier content may be used to improve Google's products and may be reviewed by people, so don't paste confidential or personal details. The API key stays on the server.
+- **Sent to Google Gemini only to analyse it.** The request and reply text (and an imported screenshot) go to Gemini's free tier. Per [Google's terms](https://ai.google.dev/gemini-api/terms), free-tier content may be used to improve Google's products and may be reviewed by people, so don't paste confidential or personal details. Phone numbers and email addresses in the text are swapped for stand-ins before it leaves your browser and put back in your brief; the ones inside a screenshot or a voice note can't be. The API key stays on the server.
 - **No database.** Nothing is written to a database or to disk. To avoid repeat AI calls, the server keeps analysis results in memory for up to 24 hours, then drops them. Screenshots are not kept.
 
 ## Limitations (honest list)
@@ -209,7 +209,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 - **Some dates aren't understood:** "Q1", "this summer", "in six weeks".
 - **Screenshots:** one image at a time, PNG/JPG; tested on a limited number of real chats.
 - **Browser-only storage:** briefs don't sync across devices, and clearing site data deletes them.
-- **Free-tier AI:** if Gemini is busy or slow, the app retries once on a second model (`gemini-3.1-flash-lite`). If that fails too, it says "AI service is busy, try again". The fallback model is safe (it held every rule in a side-by-side test) but can be slightly less complete on long chats. The rate limit is per server instance, so it's a soft guard.
+- **Free-tier AI:** if Gemini is busy or slow, the app switches at once to a second model (`gemini-3.1-flash-lite`). If that fails too, or nothing comes back in 20 seconds, you get a quick check made by keyword and date rules in your browser: clearly labelled, nothing Confirmed, with a button to run the full analysis again. The fallback model is safe (it held every rule in a side-by-side test) but can be slightly less complete on long chats. The rate limit is per server instance, so it's a soft guard.
 
 Measured examples of each: [docs/live-results.md](docs/live-results.md). Full technical detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#known-limitations).
 

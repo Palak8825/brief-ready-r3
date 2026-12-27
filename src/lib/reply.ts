@@ -853,7 +853,7 @@ function partText(outcome: PartOutcome): string {
   }
   if (reasons.some(isDelegatedReason)) return "recommendation requested";
   if (reasons.some(isUnknownReason)) return "client doesn’t know yet";
-  return outcome.status === "Ambiguous" ? "unclear" : "still to be confirmed";
+  return outcome.status === "Ambiguous" ? "unclear" : "To be confirmed";
 }
 
 const sentenceIdsOf = (passages: readonly Passage[]) => [...new Set(passages.map((x) => x.sentenceId))].join(", ");
