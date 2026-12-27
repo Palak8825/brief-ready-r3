@@ -292,3 +292,45 @@ test("every item in the rail opens what it names", async ({ page }) => {
   await workspace.getByRole("link", { name: "New brief" }).click();
   await expect(page.locator("#request, textarea").first()).toBeVisible();
 });
+
+test("both sides at once: the client's reply reaches the brief beside it", async ({ page }) => {
+  await page.goto("/judges/both");
+  if (page.viewportSize()!.width < 1024) {
+    // No room for two pages: each side by itself.
+    await expect(page.getByRole("link", { name: /Open as the client/ })).toBeVisible();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    expect(await fits(page)).toBe(true);
+    return;
+  }
+  const client = page.frameLocator('iframe[title="The client’s page"]');
+  const brief = page.frameLocator('iframe[title="The freelancer’s brief"]');
+  const payment = client.locator("[data-confirm-item]").filter({ has: page.locator("h2", { hasText: /^Payment$/ }) });
+  await payment.getByRole("button", { name: /Change/ }).click();
+  await payment.locator("textarea").fill("Cash or UPI at the counter");
+  await client.getByRole("button", { name: /Mark the rest correct/ }).click();
+  await client.locator("#client-name").fill("Riya Sharma");
+  await client.getByRole("button", { name: /Send reply/ }).click();
+  // Sooner than the brief's next look every 20 s: it hears the reply was sent.
+  await expect(brief.getByRole("button", { name: "Use the reply" })).toBeVisible({ timeout: 8_000 });
+  await brief.getByRole("button", { name: "Use the reply" }).click();
+  await brief.getByRole("navigation", { name: "Stages" }).getByRole("button", { name: /^Brief/ }).click();
+  await expect(brief.locator('[data-agreement-record="screen"]')).toContainText("Confirmed by Riya Sharma");
+
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(brief.locator("[data-confirmation-reply]")).toHaveCount(0);
+  await expect(client.getByRole("button", { name: /Mark/ }).first()).toBeVisible();
+});
+
+test("the Brief's side panel: what is open, a jump to each decision, and one set of export buttons", async ({ page }) => {
+  await page.goto("/?example&notour");
+  await tab(page, /^Brief/).click();
+  await expect(page.locator("[data-print-brief]")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(1);
+  const side = page.locator("[data-brief-side]");
+  if (page.viewportSize()!.width < 1280) return expect(side).toHaveCount(0);
+  await expect(side.getByRole("button", { name: "Download PDF" })).toBeVisible();
+  await side.locator('[data-jump="budget"]').click();
+  await expect(page.locator('[data-print-brief] [data-decision="budget"]')).toBeInViewport();
+  await side.getByRole("button", { name: "Ask the client" }).click();
+  await expect(page.locator("#client-questions")).toBeInViewport();
+});

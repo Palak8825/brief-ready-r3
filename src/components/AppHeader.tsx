@@ -53,7 +53,7 @@ export function AppHeader({
         {/* The project title keeps at least ~14 characters (then an ellipsis; the full name on hover); hidden below 768px. */}
         {wide && onRename ? (
           <span data-project-title title={project} className="flex min-w-[14ch] items-center text-sm">
-            <EditableText key={project} value={project} label="Rename the brief" onSave={onRename} className="block max-w-[18ch] truncate font-medium text-ink xl:max-w-[32ch]" />
+            <EditableText key={project} value={project} label="Rename the brief" onSave={onRename} className="block max-w-[18ch] truncate font-medium text-ink min-[1100px]:max-w-[30ch] xl:max-w-[44ch] 2xl:max-w-[64ch]" />
           </span>
         ) : (
           <span data-project-title title={project} className="hidden max-w-[34ch] min-w-[14ch] flex-1 truncate text-sm text-muted md:block">

@@ -41,6 +41,10 @@ In use: paste a request and click Analyze. There are four tabs. **Review** shows
 
 From 1024 px, a rail on the left holds everything. *This brief*: the stages, Suggestions, Ask your brief and Decision history. *Workspace*: All briefs, New brief, Trust report, For judges, and Settings & backup (your name, export, import, delete all). The Workspace links are on My briefs too. Below 1024 px the stages are a row under the header, and Ask your brief is a floating button.
 
+From 1280 px the Brief has a panel beside it: the agreement record, Copy, PDF and .md, what is still open before a quote with "Ask the client", and every decision, one click from its row. On a narrower screen the same buttons are above the document.
+
+`/judges/both` shows the sample sign-off from both sides at once: the client's page and the brief, two ordinary pages in frames. The reply goes through the server as usual; the brief looks for it as soon as the other frame says it was sent.
+
 ## How decisions and questions are chosen
 
 The checklist is a fixed catalogue ([src/lib/checklist.ts](../src/lib/checklist.ts)): one list each for websites, mobile apps and logos (see [Project Checklists](#project-checklists)), and the AI never decides what is relevant.

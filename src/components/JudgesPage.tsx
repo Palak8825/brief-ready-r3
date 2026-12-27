@@ -232,7 +232,7 @@ const secondary = `${btnSecondary} min-h-12 px-5 pointer-fine:min-h-11`;
 const NOTES: Record<JudgeAct["id"], string> = {
   mixed: "Example (precomputed): it opens on “Check the conversation”, then press Analyze. Change any word there and the live AI reads it instead. To test a real upload, download the sample files under the request box on the landing page.",
   checklists: "Example (precomputed), both of them. Open the Suggestions tab on each.",
-  confirmation: "Example (precomputed). The link opens in a new tab as the client sees it. Send your reply there, then open the freelancer’s side: it arrives by itself. In a hurry? On that tab press “Try a sample reply”, then Match.",
+  confirmation: "Example (precomputed). On a wide screen, both sides at once puts the client’s page beside the brief. Or open each in its own tab: send your reply as the client, then open the freelancer’s side, and it arrives by itself. In a hurry? On that tab press “Try a sample reply”, then Match.",
 };
 
 function ActCard({ act, n, link, ticked, onTick }: { act: JudgeAct; n: number; link: SampleLink | null; ticked: Set<string>; onTick: (key: string) => void }) {
@@ -264,8 +264,11 @@ function ActCard({ act, n, link, ticked, onTick }: { act: JudgeAct; n: number; l
             )}
             {act.id === "confirmation" && (
               <>
+                <Link href="/judges/both" prefetch={false} data-both-link className={`${primary} max-lg:hidden`}>
+                  See both sides at once
+                </Link>
                 {link ? (
-                  <a href={link.url} target="_blank" rel="noopener noreferrer" className={primary} onClick={() => keepSampleLinkId(link.id)} onAuxClick={() => keepSampleLinkId(link.id)}>
+                  <a href={link.url} target="_blank" rel="noopener noreferrer" className={secondary} onClick={() => keepSampleLinkId(link.id)} onAuxClick={() => keepSampleLinkId(link.id)}>
                     Open as the client <span aria-hidden>↗</span>
                   </a>
                 ) : (

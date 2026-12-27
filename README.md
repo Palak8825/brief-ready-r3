@@ -171,7 +171,7 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 > **Committed:** The client opens a link, sees each item beside their own words, marks it correct or to be changed, and sends one reply back. You accept or reject each change. No account needed.
 
 - **Delivered:** all of it. The reply arrives in your open brief by itself, and the brief then carries a dated record with the client's name.
-- **Demo:** [For judges](https://brief-ready-r3.vercel.app/judges) → 3 → *Open as the client*, change Payment, send, then *Open the freelancer's side*.
+- **Demo:** [For judges](https://brief-ready-r3.vercel.app/judges) → 3 → *See both sides at once*: change Payment as the client, send, and accept it in the brief beside it.
 - **Tests:** [r3-3-confirmation-link.test.ts](src/lib/r3-3-confirmation-link.test.ts)
 - **Limits:** anyone with the link can read the brief, and it is a record, not a legal signature. [Details](docs/r3-3-confirmation-link.md)
 

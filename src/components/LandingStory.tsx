@@ -59,9 +59,11 @@ export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | 
   // null: every step shown at once.
   const step = picked ?? (motion ? 0 : null);
   const reached = (n: number) => step === null || step >= n;
+  /** Not reached yet: a faint picture of what comes, so the card is never a big empty box. */
+  const ahead = (n: number) => (reached(n) ? {} : { "aria-hidden": true as const });
   const { analysis, counts, missing, questions, confirmation } = story;
   // Later steps share one place in the card, so it keeps its height while it plays.
-  const panel = (n: number) => (step === null ? "" : `[grid-area:1/1] transition-opacity duration-300 ${step === n ? "" : "invisible opacity-0"}`);
+  const panel = (n: number) => (step === null ? "" : `[grid-area:1/1] transition-opacity duration-300 ${step === n ? "" : step < n && n === 2 ? "opacity-25 select-none" : "invisible opacity-0"}`);
 
   return (
     <section ref={section} id="how-it-works" aria-labelledby="how-heading" data-walkthrough data-step={step === null ? "all" : step + 1} className="mx-auto w-full max-w-[1320px] scroll-mt-6 px-5 pt-20 pb-24">
@@ -127,7 +129,7 @@ export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | 
           <div className={`mt-2 sm:text-[17px] [&_mark]:transition-colors [&_mark]:duration-500 ${reached(1) ? "" : "[&_mark]:bg-transparent [&_mark]:text-ink [&_mark]:no-underline"}`}>
             <ClientMessage sentences={analysis.sentences} items={analysis.items} collapsible={false} />
           </div>
-          <div className={`mt-4 transition-opacity duration-300 ${reached(1) ? "" : "invisible opacity-0"}`}>
+          <div {...ahead(1)} className={`mt-4 transition-opacity duration-300 ${reached(1) ? "" : "opacity-25 select-none"}`}>
             <ul aria-label="Example result" className="flex flex-wrap gap-2">
               <li><Pill tone="confirmed">{counts.confirmed} Confirmed</Pill></li>
               <li><Pill tone="unclear">{counts.unclear} Unclear</Pill></li>
@@ -136,8 +138,8 @@ export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | 
             </ul>
             <p className="mt-2.5 text-[13px] text-muted">Never mentioned: {missing.join(" · ")}</p>
           </div>
-          <div className={`mt-5 grid gap-5 border-t pt-4 transition-colors duration-300 ${reached(2) ? "border-line" : "border-transparent"}`}>
-            <div data-panel="questions" className={panel(2)}>
+          <div className={`mt-5 grid gap-5 border-t pt-4 transition-colors duration-300 border-line`}>
+            <div data-panel="questions" {...ahead(2)} className={panel(2)}>
               <p className="text-[15px] font-semibold text-ink">
                 {questions.ticked} questions, one message{" "}
                 <span className="font-normal text-muted">· {questions.drafted} drafted, you pick</span>

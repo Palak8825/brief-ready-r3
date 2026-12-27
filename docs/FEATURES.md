@@ -201,7 +201,7 @@ PageSpeed Insights on the live site, 27 December 2026, mobile (emulated Moto G P
 | Dates | chrono-node ("15 January", "end of January", "in about 10 days") |
 | Guided tour | driver.js |
 | Storage | Briefs: browser localStorage, no login. Client replies to a sign-off link: Upstash Redis over REST, deleted after 7 days |
-| Tests & CI | Vitest (1,200+ tests), Playwright (11 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
+| Tests & CI | Vitest (1,200+ tests), Playwright (13 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
 | Hosting | Vercel |
 
 ## Features in more detail

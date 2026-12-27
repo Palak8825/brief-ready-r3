@@ -10,6 +10,7 @@ No account, no key, nothing to install. The demos below open saved results, mark
 | 1:00 | **For judges** → 1 | **Run the mixed example**, then **Analyze** | A Hinglish voice note and three screenshots become one conversation. On the Brief tab, **History** on Payment shows the later message replacing the earlier one |
 | 1:45 | **For judges** → 3 | **Open as the client**. Change Payment, mark the rest correct, type a name, send | No account. The page says it isn't a legal signature |
 | 2:15 | **Open the freelancer's side** | Accept the change, open the Brief tab | The reply arrived by itself and changed nothing until you accepted it. The brief now has a dated record |
+| or both | On a computer: **For judges** → 3 → **See both sides at once** | The same three steps on one screen | The client's page and the brief side by side. The reply crosses over by itself |
 | 2:45 | **Trust report** (`/trust`) | Look at the misses | 48 labelled messages on the live AI, beside a plain AI prompt |
 
 Two more minutes? **For judges** → 2 compares the bakery and logo checklists. The **Proof** tab runs the app's rules live in your browser.

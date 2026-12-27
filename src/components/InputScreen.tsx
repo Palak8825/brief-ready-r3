@@ -346,7 +346,8 @@ export function InputScreen({
               Try the mixed example
             </button>{" "}
             ·{" "}
-            <button type="button" data-story-open className="whitespace-nowrap underline underline-offset-2 hover:text-ink" onClick={() => setStory(true)}>
+            <button type="button" data-story-open className="whitespace-nowrap font-semibold text-ink underline underline-offset-2" onClick={() => setStory(true)}>
+              <span aria-hidden className="mr-1 inline-block text-[10px]">▶</span>
               Watch the 60-second story
             </button>
           </p>
