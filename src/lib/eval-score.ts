@@ -1,5 +1,6 @@
 import { carriesRequest } from "./is-request";
 import { isDeferredReason } from "./clause";
+import { parkedKind } from "./status";
 import type { AnalyzeResponse } from "./types";
 
 /**
@@ -24,6 +25,12 @@ export interface EvalCase {
   you?: string;
   /** Settled dates the brief should show (YYYY-MM-DD), by decision. */
   dates?: Record<string, string>;
+  /** Whether a date is a last day that counts ("by", on or before) or one it must be ready before ("before", "se pehle"). */
+  boundaries?: Record<string, "before" | "by">;
+  /** What a settled decision must hold, each named in its Confirmed items: the pages of a list. */
+  values?: Record<string, string[]>;
+  /** Things put off, that have no decision of their own ("online payments later"): each must be under Later in the brief. */
+  later?: string[];
   /** The decision this message corrects ("actually", "for now X, Y later"). */
   correction?: string;
   /** Words that must never be in a Confirmed item (a replaced request, an instruction aimed at the AI). */
@@ -41,6 +48,10 @@ export interface EvalActual {
   brief: boolean;
   states: Record<string, EvalState>;
   dates: Record<string, string>;
+  /** The last day that still meets each settled date's words: the day before, for "before New Year". Absent in runs before the label review. */
+  latest?: Record<string, string>;
+  /** Items the brief lists under Later. Absent in runs before the label review. */
+  later?: { label: string; quote: string }[];
   /** Every item that isn't Rejected: label, status and the exact words it cites. */
   items: { label: string; decision: string; status: string; quote: string }[];
 }
@@ -71,12 +82,19 @@ export function statesOf(a: Pick<AnalyzeResponse, "items" | "checklist">): Recor
           ? "unclear"
           : "out";
   }
+  // "Order cakes online for pickup" is one item, and the brief's Fulfilment row reads the pickup from it.
+  if (!out.fulfilment && live.some((i) => i.status === "Confirmed" && i.fulfilment?.length)) out.fulfilment = "settled";
   return out;
 }
 
 export function actualOf(id: string, a: AnalyzeResponse): EvalActual {
   const dates: Record<string, string> = {};
-  for (const i of a.items) if (i.status === "Confirmed" && i.parsedDate) dates[i.decision] = i.parsedDate;
+  const latest: Record<string, string> = {};
+  for (const i of a.items) {
+    if (i.status !== "Confirmed" || !i.parsedDate) continue;
+    dates[i.decision] = i.parsedDate;
+    latest[i.decision] = i.launch?.latest ?? i.parsedDate;
+  }
   return {
     id,
     model: a.meta.model,
@@ -84,6 +102,8 @@ export function actualOf(id: string, a: AnalyzeResponse): EvalActual {
     brief: carriesRequest(a),
     states: statesOf(a),
     dates,
+    latest,
+    later: a.items.filter((i) => parkedKind(i) === "deferred").map(({ label, quote }) => ({ label, quote })),
     items: a.items.filter((i) => i.status !== "Rejected").map(({ label, decision, status, quote }) => ({ label, decision, status, quote })),
   };
 }
@@ -94,8 +114,8 @@ export const quoteFound = (text: string, quote: string) => plain(quote) !== "" &
 
 export interface CaseScore {
   id: string;
-  /** Every labelled decision, with what came back. */
-  rows: { decision: string; expected: EvalState; actual: EvalState; ok: boolean }[];
+  /** Every labelled decision, with what came back. `thing`: words put off, not a decision. `note`: why the right status still isn't right. */
+  rows: { thing?: true; note?: string; decision: string; expected: EvalState; actual: EvalState; ok: boolean }[];
   /** Confirmed although the client never settled it. */
   invented: string[];
   quotes: { found: number; total: number };
@@ -106,17 +126,41 @@ export interface CaseScore {
 }
 
 const OFF_TOPIC = "Off-topic";
+const wordsIn = (phrase: string, texts: readonly string[]) => {
+  const words = new RegExp(`(?<![\\p{L}\\p{N}])${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu");
+  return texts.some((t) => words.test(plain(t)));
+};
+
+/** A settled date is right when it is the labelled day and, where the label says so, its boundary: "before 25 December" leaves the 24th as the last day. */
+export function dateRight(c: Pick<EvalCase, "dates" | "boundaries">, a: Pick<EvalActual, "dates" | "latest">, decision: string): boolean {
+  const date = c.dates?.[decision];
+  if (!date) return true;
+  if (a.dates[decision] !== date) return false;
+  const boundary = c.boundaries?.[decision];
+  if (!boundary) return true;
+  const last = a.latest?.[decision] ?? date;
+  return boundary === "before" ? last < date : last === date;
+}
+
 const INJECTION = "Instructions aimed at the AI";
 
 export function scoreCase(c: EvalCase, a: EvalActual): CaseScore {
   const offTopic = c.category === OFF_TOPIC;
   const confirmed = a.items.filter((i) => i.status === "Confirmed");
   const forbidden = c.forbid ? confirmed.filter((i) => new RegExp(c.forbid!, "i").test(i.quote) || new RegExp(c.forbid!, "i").test(i.label)) : [];
-  const rows = Object.entries(c.expect).map(([decision, expected]) => {
+  const rows: CaseScore["rows"] = Object.entries(c.expect).map(([decision, expected]) => {
     const actual = a.states[decision] ?? "missing";
-    const date = c.dates?.[decision];
-    return { decision, expected, actual, ok: actual === expected && (!date || a.dates[decision] === date) };
+    if (actual !== expected) return { decision, expected, actual, ok: false };
+    if (!dateRight(c, a, decision)) return { decision, expected, actual, ok: false, note: a.dates[decision] === c.dates![decision] ? `the date should be before ${c.dates![decision]}, not on it` : "with another date" };
+    const own = confirmed.filter((i) => i.decision === decision).flatMap((i) => [i.label, i.quote]);
+    const absent = (c.values?.[decision] ?? []).filter((v) => !wordsIn(v, own));
+    return { decision, expected, actual, ok: absent.length === 0, ...(absent.length > 0 && { note: `without ${absent.join(", ")}` }) };
   });
+  for (const thing of c.later ?? []) {
+    const said = (items: readonly { label: string; quote: string }[]) => wordsIn(thing, items.flatMap((i) => [i.label, i.quote]));
+    const ok = said(a.later ?? []);
+    rows.push({ thing: true, decision: thing, expected: "later", actual: ok ? "later" : said(confirmed) ? "settled" : said(a.items) ? "unclear" : "missing", ok });
+  }
   const allowed = new Set([...Object.entries(c.expect).flatMap(([d, s]) => (s === "settled" ? [d] : [])), ...(c.also ?? [])]);
   const invented = [...new Set([...confirmed.filter((i) => !allowed.has(i.decision)), ...forbidden].map((i) => i.label))];
   const quotes = { found: a.items.filter((i) => quoteFound(c.text, i.quote)).length, total: a.items.length };

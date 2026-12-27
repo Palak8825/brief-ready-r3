@@ -1,4 +1,4 @@
-import caseFile from "../../data/eval/cases.json";
+import caseFile from "../../docs/eval/results-labels.json";
 import resultFile from "../../docs/eval/results.json";
 import { measures, type EvalCase, type EvalRun } from "./eval-score";
 import { proofPoints } from "./judge-demo";

@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,240 tests pass** (67 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,250 tests pass** (68 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -84,7 +84,7 @@ Replies were kept in this computer's memory. The same flow through a real Upstas
 
 ## Trust run: 48 messages on the live AI
 
-`npm run eval` sends 48 labelled, made-up client messages through the real pipeline. The full list, with every miss, is in [results.md](eval/results.md) and on `/trust`. The numbers are written by the script. The labels were drafted by Claude Code.
+`npm run eval` sends 48 labelled, made-up client messages through the real pipeline. The full list, with every miss, is in [results.md](eval/results.md) and on `/trust`. The numbers are written by the script. The messages and expected answers were drafted by Claude Code, then reviewed by Palak Agarwal on 27 December 2026: 13 of 48 changed ([the changes](eval/label-review.md)). The run below was scored before that review.
 
 The last run got through 47 of the 48 messages before the free AI limit for the day ran out. The missing one is a message with instructions aimed at the AI.
 

@@ -173,7 +173,7 @@ A panel over the open brief. It reads the brief and never changes it. Search ([s
 
 ## The trust run
 
-`npm run eval` sends every message in [data/eval/cases.json](../data/eval/cases.json) through the real pipeline with the live AI, then ten of them through one plain prompt. It writes [results.json](eval/results.json), a table, and a line in [runs.json](eval/runs.json) for every finished run. `/trust` is computed from those files when the site is built, so no number on it is typed in. The "code version" is a hash of the analysis code.
+`npm run eval` sends every message in [data/eval/cases.json](../data/eval/cases.json) through the real pipeline with the live AI, then ten of them through one plain prompt. It writes [results.json](eval/results.json), a table, and a line in [runs.json](eval/runs.json) for every finished run. `/trust` is computed from those files, with the labels that run was scored with ([results-labels.json](eval/results-labels.json)), when the site is built, so no number on it is typed in. The "code version" is a hash of the analysis code.
 
 ## Client Sign-off Link
 

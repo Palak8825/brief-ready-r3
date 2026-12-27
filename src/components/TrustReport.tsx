@@ -6,15 +6,18 @@ import { formatDay } from "@/lib/briefs";
 import { decisionName } from "@/lib/copy";
 import { comparison, EVAL_STATE_NAMES, measures, type EvalCase, type EvalRun, type PlainReading } from "@/lib/eval-score";
 import noteFile from "../../docs/eval/notes.json";
-import caseFile from "../../data/eval/cases.json";
+import currentLabels from "../../data/eval/cases.json";
+import caseFile from "../../docs/eval/results-labels.json";
 import plainFile from "../../docs/eval/plain-raw.json";
 import readingFile from "../../docs/eval/plain-readings.json";
 import resultFile from "../../docs/eval/results.json";
 import runFile from "../../docs/eval/runs.json";
 
+/** The labels this run was scored with. They are kept with the run, so changing a label never rescores it. */
 const cases = caseFile.cases as unknown as EvalCase[];
 const run = resultFile as unknown as EvalRun;
 const runs = runFile as unknown as (Pick<EvalRun, "ranAt" | "codeVersion"> & { results: Record<string, string> })[];
+const labelsChanged = JSON.stringify(caseFile.cases) !== JSON.stringify(currentLabels.cases);
 const readings = readingFile.readings as PlainReading[];
 
 const th = "px-2.5 py-3 sm:px-4 text-left text-[13px] font-semibold text-muted";
@@ -38,6 +41,9 @@ function Table({ head, label, children }: { head: string[]; label: string; child
     </div>
   );
 }
+
+type Row = ReturnType<typeof measures>["scores"][number]["rows"][number];
+const rowName = (r: Row) => (r.thing ? `“${r.decision}”` : r.decision === "other" ? "A feature they asked for" : decisionName(r.decision as Parameters<typeof decisionName>[0]));
 
 /** /trust: computed from the saved run (npm run eval) when the page is built. No number here is typed in. */
 export function TrustReport() {
@@ -118,8 +124,8 @@ export function TrustReport() {
                     .filter((r) => !r.ok)
                     .map((r) => (
                       <span key={r.decision} className="font-medium text-unclear-fg">
-                        {r.decision === "other" ? "A feature they asked for" : decisionName(r.decision as Parameters<typeof decisionName>[0])}: should be {EVAL_STATE_NAMES[r.expected]}
-                        {r.actual === r.expected ? ", came back with another date" : `, came back ${EVAL_STATE_NAMES[r.actual]}`}
+                        {rowName(r)}: should be {EVAL_STATE_NAMES[r.expected]}
+                        {r.actual === r.expected ? `, came back ${r.note}` : `, came back ${EVAL_STATE_NAMES[r.actual]}`}
                         {s.invented.length > 0 && " (the invented one)"}
                       </span>
                     ))}
@@ -183,8 +189,8 @@ export function TrustReport() {
                     {s.offTopic !== null && <li>{s.offTopic ? "No brief made, as expected" : "Expected no brief; one was made"}</li>}
                     {s.rows.map((r) => (
                       <li key={r.decision} className={r.ok ? "" : "font-medium text-unclear-fg"}>
-                        {decisionName(r.decision as Parameters<typeof decisionName>[0])}: {EVAL_STATE_NAMES[r.expected]}
-                        {r.ok ? " ✓" : r.actual === r.expected ? " expected with another date" : `, came back ${EVAL_STATE_NAMES[r.actual]}`}
+                        {rowName(r)}: {EVAL_STATE_NAMES[r.expected]}
+                        {r.ok ? " ✓" : r.actual === r.expected ? `, came back ${r.note}` : `, came back ${EVAL_STATE_NAMES[r.actual]}`}
                       </li>
                     ))}
                     {s.invented.map((l) => (
@@ -204,7 +210,8 @@ export function TrustReport() {
             Limits, plainly
           </h2>
           <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5">
-            <li>The messages are made up and the expected answers are ours: drafted by Claude Code, for the team to review.</li>
+            <li>Messages and expected answers drafted by Claude Code, then reviewed by Palak Agarwal on 27 Dec 2026 (13 of 48 changed).</li>
+            {labelsChanged && <li data-before-review>The run above was scored before that review. The next full run uses the reviewed answers.</li>}
             <li>While building BriefReady we improved some rules using these same messages, so this run is not a fresh test.</li>
             {earlier.length > 0 && (
               <li>
