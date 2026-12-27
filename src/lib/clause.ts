@@ -16,6 +16,8 @@ const IDIOMS = [
   /\bafter\s+all\b/gi,
   /\bnot\s+only\b/gi,
   /\bno\s+more\s+than\b/gi,
+  // "No wait, cash at the counter": a correction cue (status.ts), not a refusal.
+  /\bno\s+wait\b/gi,
   /\bnot\s+less\s+than\b/gi,
   // "It would be nice if they could reserve tables": a wish, not a condition or a hedge.
   /\b(?:would|'d|’d)\s+be\s+(?:nice|great|good|lovely|helpful|ideal|useful)\s+if\s+(?:\w+\s+){1,3}?could\b/gi,

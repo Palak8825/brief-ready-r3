@@ -4,6 +4,7 @@
  * reference is the analysis date.
  */
 
+import { parseNamedDay, type NamedDay } from "./holidays";
 import { targetAndLatest, type LaunchKind, type LaunchRange } from "./launch-range";
 
 export { compareLaunch, isWholeMonth, targetAndLatest, type LaunchKind, type LaunchRange } from "./launch-range";
@@ -15,7 +16,7 @@ const MONTH_PHRASE =
 
 const HARD = /\babsolute(?:ly)?\s+latest\b|\bat\s+the\s+(?:very\s+)?latest\b|\bhard\s+deadline\b/i;
 const PREFERENCE = /\bideal(?:ly)?\b|\bprefer(?:ably|red)?\b|\bwould\s+love\b/i;
-const DEADLINE = /\bby\b|\bno\s+later\s+than\b|\bbefore\b|\bend\s+of\b/i;
+const DEADLINE = /\bby\b|\bno\s+later\s+than\b|\bbefore\b|\bend\s+of\b|\btak\b|\b(?:se|ke)\s+p[ea]?h[ea]?le\b/i;
 
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const lastDay = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
@@ -48,11 +49,24 @@ function monthYear(token: string | undefined, year: string | undefined, nextMont
 /** An exact date in the words, as YYYY-MM-DD (status.ts passes its chrono parser; this module never imports chrono). */
 export type ExactDate = (text: string) => string | null;
 
+/** "by Republic Day": the named day, unless the words also give another date ("by Christmas, 20 December"). */
+export function launchDay(text: string, ref: Date, exactDate: ExactDate): NamedDay | null {
+  const named = parseNamedDay(text, ref);
+  const exact = named && exactDate(text);
+  return exact && exact !== named.date ? null : named;
+}
+
 /**
  * The launch interval one statement gives, or null for vague wording ("soon",
  * "ASAP"). Deadlines and hard limits run from the analysis date.
  */
 export function parseLaunch(text: string, ref: Date, exactDate: ExactDate): LaunchRange | null {
+  const named = launchDay(text, ref, exactDate);
+  if (named) {
+    if (named.latest !== named.date) return { earliest: isoOf(ref), latest: named.latest, kind: "deadline" };
+    const kind = HARD.test(text) ? "hard_limit" : PREFERENCE.test(text) ? "preference" : named.exact ? "point" : "deadline";
+    return kind === "deadline" || kind === "hard_limit" ? { earliest: isoOf(ref), latest: named.date, kind } : { earliest: named.date, latest: named.date, kind };
+  }
   // A target and a hard limit in one statement: one interval with its target.
   if (HARD.test(text) && PREFERENCE.test(text)) {
     const pieces = text.split(/\bbut\b|;|,/i).filter((p) => p.trim());

@@ -271,15 +271,15 @@ describe("example flow", () => {
     expect(html.indexOf("data-proof")).toBeGreaterThan(html.indexOf("Every claim has a source"));
   });
 
-  it("the request box offers 'Import from screenshot' (PNG/JPG), says the image goes to Gemini and isn't stored, and shows the check-it note", () => {
+  it("the request box takes screenshots (PNG/JPG, up to 3), a voice note and a WhatsApp chat, and says where the files go and that they aren't stored", () => {
     const html = renderToStaticMarkup(createElement(InputScreen, {
       text: "Priya: Hi", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null,
-      onImportScreenshot: () => {}, importNote: "Text read from your screenshot. Check it before analysing.",
     }));
-    expect(html).toMatch(/<label[^>]*>Import from screenshot<input type="file" accept="image\/png,image\/jpeg"/);
+    expect(html).toMatch(/Screenshots <span[^>]*>· up to 3<\/span><\/span><input type="file" multiple="" accept="image\/png,image\/jpeg"/);
+    expect(html).toMatch(/Voice note <span[^>]*>· Hinglish ok<\/span><\/span><input type="file" accept="\.ogg,\.opus/);
     const text = textOf(html);
-    expect(text).toContain("Text read from your screenshot. Check it before analysing.");
     expect(text).toContain("The image is sent to Google Gemini (free tier) to read the text, and is not stored.");
+    expect(text).toContain("The voice note is sent to Sarvam AI");
   });
 
   it("the landing page's 'How it works' is the example run, in order: request, result, questions, reply, the change, the brief", () => {

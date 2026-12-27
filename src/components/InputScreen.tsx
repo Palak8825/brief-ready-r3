@@ -2,12 +2,17 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { ChatChoice } from "@/components/ChatChoice";
 import { ClientMessage } from "@/components/ClientMessage";
 import { Faq, PrivacySection, StoryTimeline } from "@/components/LandingStory";
+import { Busy, CheckConversation, DEMO_FILES, partName, SourceIcon, useMixedConversation } from "@/components/MixedConversation";
 import { btnPrimary, btnQuiet, btnSecondary, monoLabel, Pill, Wordmark, type Tone } from "@/components/ui";
+import type { ConversationMessage } from "@/lib/conversation";
 import { MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/lib/limits";
 import { formatDay, MAX_BRIEFS } from "@/lib/briefs";
 import { SCREENSHOT_PRIVACY, SCREENSHOT_TYPES } from "@/lib/screenshot-limits";
+import { AUDIO_ACCEPT, MAX_SCREENSHOTS, VOICE_PRIVACY } from "@/lib/transcribe-limits";
+import { CHAT_ACCEPT } from "@/lib/whatsapp-export";
 import { OPENING_EXAMPLE_TEXT } from "@/lib/example-intro";
 import { EXAMPLE_REQUEST } from "@/lib/example";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
@@ -121,21 +126,23 @@ export function InputScreen({
   onTextChange,
   onExample,
   onAnalyze,
+  onAnalyzeConversation,
+  onLeaveConversation,
   loading: analyzing,
   openingExample = false,
   error,
   notice,
   capWarning = null,
   savedBriefs = 0,
-  onImportScreenshot,
-  importing = false,
-  importNote = null,
-  importError = null,
 }: {
   text: string;
   onTextChange: (text: string) => void;
   onExample: () => void;
   onAnalyze: () => void;
+  /** Voice notes and screenshots: the list as checked on "Check the conversation". */
+  onAnalyzeConversation?: (messages: ConversationMessage[]) => void;
+  /** "Back to your message": an analysis error shown there is cleared. */
+  onLeaveConversation?: () => void;
   loading: boolean;
   /** "Try an example": the example text is in the box and its brief opens in a moment. */
   openingExample?: boolean;
@@ -145,18 +152,70 @@ export function InputScreen({
   capWarning?: { title: string; updatedAt: string } | null;
   /** Saved briefs in this browser: "Your briefs (n) →" under the request box when there are any. */
   savedBriefs?: number;
-  /** Screenshot import: reads the chat text into the box; never analyses. */
-  onImportScreenshot?: (file: File) => void;
-  importing?: boolean;
-  /** Shown after an import: check the text before analysing. */
-  importNote?: string | null;
-  importError?: string | null;
 }) {
-  // While the example opens, the box and buttons wait like during an analysis.
-  const loading = analyzing || openingExample;
+  const mixed = useMixedConversation({ text });
+  // While the example opens or a file is read, the box and buttons wait like during an analysis.
+  const loading = analyzing || openingExample || mixed.busy !== null;
   const length = text.trim().length;
-  const tooShort = length > 0 && length < MIN_REQUEST_CHARS;
+  const attached = mixed.parts.length > 0;
+  const hasChat = mixed.parts.some((p) => p.part.kind === "whatsapp");
+  const shots = mixed.parts.filter((p) => p.part.kind === "screenshot").length;
+  const tooShort = length > 0 && length < MIN_REQUEST_CHARS && !attached;
   const canAnalyze = !loading && length >= MIN_REQUEST_CHARS && text.length <= MAX_REQUEST_CHARS;
+
+  const capNote = capWarning && (
+      <p role="status" data-cap-warning className="rounded-lg border border-unclear-line bg-unclear-bg px-4 py-3 text-sm leading-relaxed text-unclear-fg">
+        You have {MAX_BRIEFS} saved briefs, the most this browser keeps. Analyzing this request removes the one untouched
+        longest: “{capWarning.title}” (last changed {formatDay(capWarning.updatedAt)}). Delete briefs on My briefs to keep it.
+      </p>
+    );
+  const problem = (message: string, retry?: ReactNode) => (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-out-line bg-out-card px-5 py-4 text-left text-out-fg">
+      <span>{message}</span>
+      {retry}
+    </div>
+  );
+
+  if (mixed.checking) {
+    const send = () => onAnalyzeConversation?.(mixed.latest.current);
+    return (
+      <CheckConversation
+        messages={mixed.messages}
+        parts={mixed.parts}
+        disabled={analyzing}
+        busy={mixed.busy}
+        onEdit={mixed.edit}
+        onAdd={(files) => void mixed.add(files)}
+        chatNames={mixed.chatNames}
+        onChooseClient={mixed.chooseClient}
+        onCancelChat={mixed.cancelChat}
+        onAnalyze={send}
+        onClose={() => {
+          mixed.close();
+          onLeaveConversation?.();
+        }}
+        status={
+          <>
+            {notice}
+            {capNote}
+            {mixed.error && problem(mixed.error)}
+            {analyzing && <LoadingStage />}
+            {error && !analyzing &&
+              problem(
+                error,
+                <button type="button" className={`${btnSecondary} min-h-11`} onClick={send}>
+                  Try again
+                </button>,
+              )}
+          </>
+        }
+      />
+    );
+  }
+
+  const sampleLink = "inline-flex min-h-11 items-center font-medium text-teal underline-offset-2 hover:underline disabled:opacity-40 pointer-fine:min-h-7";
+  const chip = (off: boolean) =>
+    `inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line-strong bg-white px-3.5 text-[15px] font-medium text-ink hover:bg-field focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal ${off ? "pointer-events-none opacity-50" : ""}`;
 
   return (
     <div className="mx-auto flex w-full max-w-[1180px] flex-col px-[5%] pb-16 break-words">
@@ -216,58 +275,147 @@ export function InputScreen({
               onChange={(e) => onTextChange(e.target.value)}
               placeholder="Paste the client’s WhatsApp message, email or call notes here…"
             />
+            {attached && (
+              <ul aria-label="Added" className="flex flex-wrap gap-2">
+                {mixed.parts.map((p, i) => {
+                  const name = partName(mixed.parts, i);
+                  return (
+                    <li key={name} className="inline-flex items-center gap-1.5 rounded-lg bg-source-active py-0.5 pr-1 pl-2.5 text-[13px] text-missing-fg">
+                      <SourceIcon kind={p.part.kind} />
+                      <span className="font-semibold">{name}</span> {p.detail}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${name}`}
+                        className="inline-flex size-11 items-center justify-center rounded text-base hover:text-ink disabled:opacity-40 pointer-fine:size-6"
+                        disabled={loading}
+                        onClick={() => mixed.remove(i)}
+                      >
+                        <span aria-hidden>×</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div role="group" aria-label="Add to the conversation" className="flex flex-wrap items-center gap-2">
+              <label className={chip(loading || shots >= MAX_SCREENSHOTS)}>
+                <SourceIcon kind="screenshot" />
+                <span>
+                  Screenshots <span className="font-normal text-muted">· {shots > 0 ? `${shots} of ${MAX_SCREENSHOTS}` : `up to ${MAX_SCREENSHOTS}`}</span>
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  accept={SCREENSHOT_TYPES.join(",")}
+                  className="sr-only"
+                  disabled={loading || shots >= MAX_SCREENSHOTS}
+                  aria-describedby="screenshot-privacy"
+                  onChange={(e) => {
+                    const files = [...(e.currentTarget.files ?? [])];
+                    e.currentTarget.value = "";
+                    if (files.length) void mixed.add(files);
+                  }}
+                />
+              </label>
+              <label className={chip(loading)} title="OGG/Opus, MP3, M4A or WAV, up to 2 minutes and 4 MB">
+                <SourceIcon kind="voice" />
+                <span>
+                  Voice note <span className="font-normal text-muted">· Hinglish ok</span>
+                </span>
+                <input
+                  type="file"
+                  accept={AUDIO_ACCEPT}
+                  className="sr-only"
+                  disabled={loading}
+                  aria-describedby="voice-privacy"
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = "";
+                    if (file) void mixed.add([file]);
+                  }}
+                />
+              </label>
+              <label className={chip(loading || hasChat)} title="In WhatsApp: open the chat, Export chat, Without media">
+                <SourceIcon kind="whatsapp" />
+                <span>
+                  WhatsApp chat <span className="font-normal text-muted">· .zip or .txt</span>
+                </span>
+                <input
+                  type="file"
+                  accept={CHAT_ACCEPT}
+                  className="sr-only"
+                  disabled={loading || hasChat}
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = "";
+                    if (file) void mixed.add([file]);
+                  }}
+                />
+              </label>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p id="request-count" className="font-mono text-[13px] text-muted">
                 {text.length} / {MAX_REQUEST_CHARS}
                 {tooShort && ` · at least ${MIN_REQUEST_CHARS} needed`}
               </p>
               <div className="flex flex-wrap gap-3">
-                {onImportScreenshot && (
-                  <label
-                    className={`${btnSecondary} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal ${loading || importing ? "pointer-events-none opacity-50" : ""}`}
-                  >
-                    {importing ? "Reading screenshot…" : "Import from screenshot"}
-                    <input
-                      type="file"
-                      accept={SCREENSHOT_TYPES.join(",")}
-                      className="sr-only"
-                      disabled={loading || importing}
-                      aria-describedby="screenshot-privacy"
-                      onChange={(e) => {
-                        const files = e.currentTarget.files;
-                        if (files && files.length > 0) onImportScreenshot(files[0]);
-                        e.currentTarget.value = "";
-                      }}
-                    />
-                  </label>
-                )}
                 <button type="button" className={btnSecondary} onClick={onExample} disabled={loading}>
                   Try an example
                 </button>
-                <button type="button" className={btnPrimary} onClick={onAnalyze} disabled={!canAnalyze}>
-                  Analyze request <span aria-hidden>→</span>
-                </button>
+                {attached ? (
+                  <button type="button" className={btnPrimary} onClick={mixed.check} disabled={loading}>
+                    Check conversation <span aria-hidden>→</span>
+                  </button>
+                ) : (
+                  <button type="button" className={btnPrimary} onClick={onAnalyze} disabled={!canAnalyze}>
+                    Analyze request <span aria-hidden>→</span>
+                  </button>
+                )}
               </div>
             </div>
             <p className="-mt-2 text-sm text-muted sm:text-right">
               See a real client message turned into a brief in about 3 seconds.
             </p>
-            {importNote && (
-              <p role="status" data-import-note className="rounded-lg border border-edit-line bg-added-bg px-4 py-3 text-sm leading-relaxed text-ink">
-                {importNote}
-              </p>
-            )}
-            {importError && (
-              <p role="alert" className="rounded-lg border border-out-line bg-out-card px-4 py-3 text-sm text-out-fg">
-                {importError}
-              </p>
-            )}
-            {capWarning && (
-              <p role="status" data-cap-warning className="rounded-lg border border-unclear-line bg-unclear-bg px-4 py-3 text-sm leading-relaxed text-unclear-fg">
-                You have {MAX_BRIEFS} saved briefs, the most this browser keeps. Analyzing this request removes the one untouched
-                longest: “{capWarning.title}” (last changed {formatDay(capWarning.updatedAt)}). Delete briefs on My briefs to keep it.
-              </p>
-            )}
+            {mixed.chatNames && <ChatChoice names={mixed.chatNames} onPick={mixed.chooseClient} onCancel={mixed.cancelChat} />}
+            {mixed.busy && <Busy>{mixed.busy}</Busy>}
+            {mixed.error && problem(mixed.error)}
+            {capNote}
+            {/* No Hinglish voice note at hand (a first look): the same files, loaded here or downloaded to try the upload. */}
+            <p data-samples className="flex flex-wrap items-center gap-x-5 border-t border-line-soft pt-3 text-[13px] text-muted">
+              <span className="inline-flex flex-wrap items-center gap-x-2">
+                Screenshots:
+                <button type="button" className={sampleLink} aria-label="Use sample screenshots" disabled={loading || shots >= MAX_SCREENSHOTS} onClick={() => void mixed.addSample("screenshots")}>
+                  Use a sample
+                </button>
+                <span>
+                  or download{" "}
+                  {DEMO_FILES.screenshots.map((url, i) => (
+                    <a key={url} href={url} download className={`${sampleLink} mr-1.5 px-0.5`} aria-label={`Download sample screenshot ${i + 1}`}>
+                      {i + 1}
+                    </a>
+                  ))}
+                </span>
+              </span>
+              <span className="inline-flex flex-wrap items-center gap-x-2">
+                Voice note:
+                <button type="button" className={sampleLink} aria-label="Use a sample voice note" disabled={loading} onClick={() => void mixed.addSample("voice")}>
+                  Use a sample
+                </button>
+                <span>
+                  or{" "}
+                  <a href={DEMO_FILES.voice} download className={sampleLink} aria-label="Download the sample voice note">
+                    download
+                  </a>
+                </span>
+              </span>
+            </p>
+            <p className="text-sm leading-relaxed text-muted">
+              Voice notes and screenshots become one conversation you check before anything is analysed. Voice notes go to Sarvam AI to be written out.{" "}
+              <button type="button" data-mixed-example className={sampleLink} disabled={loading} onClick={() => void mixed.tryExample()}>
+                Try the mixed example
+              </button>
+            </p>
             {openingExample && (
               <p role="status" data-opening-example className="font-medium text-teal">
                 {OPENING_EXAMPLE_TEXT}
@@ -280,8 +428,9 @@ export function InputScreen({
               <a href="#privacy" className="font-medium whitespace-nowrap text-teal underline-offset-2 hover:underline">
                 Privacy <span aria-hidden>→</span>
               </a>
-              {/* The file input's description: read out with it, not shown. */}
-              {onImportScreenshot && <span id="screenshot-privacy" className="sr-only"> {SCREENSHOT_PRIVACY}</span>}
+              {/* The file inputs' descriptions: read out with them, not shown. */}
+              <span id="screenshot-privacy" className="sr-only"> {SCREENSHOT_PRIVACY}</span>
+              <span id="voice-privacy" className="sr-only"> {VOICE_PRIVACY}</span>
             </p>
           </div>
 

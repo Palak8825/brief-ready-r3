@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { proposalCardId } from "@/components/ClientMessage";
 import { SourceButton } from "@/components/SourceHighlight";
+import { useRelabel, useSourceLabel } from "@/components/SourceLabels";
 import { btnMuted, btnPrimary, btnSecondary, monoLabel, Pill, type Tone } from "@/components/ui";
 import { decisionName, formatIsoDate, primaryReason, reasonLabel, reasonLabels } from "@/lib/copy";
 import {
@@ -138,6 +139,8 @@ function ProposalCard({
   effective: AnalyzeResponse;
   onAction: (action: ReplyAction) => void;
 }) {
+  const source = useSourceLabel();
+  const relabel = useRelabel();
   const topic = decisionName(p.decision, p.label);
   const replyEvidence = { id: `P:${p.id}`, quote: p.quote, sentenceId: p.sentenceId, offsets: p.offsets, label: p.label };
 
@@ -152,7 +155,7 @@ function ProposalCard({
         {(p.agreesWith ?? []).map((e) => (
           <p key={e.sentenceId + e.quote} className="text-[15px] text-body">
             <span className="text-sm text-muted">Agrees with</span> “{e.quote}”{" "}
-            <span className="font-mono text-[13px] text-teal">{e.sentenceId}</span>
+            <span className="font-mono text-[13px] text-teal">{source(e.sentenceId)}</span>
           </p>
         ))}
         <p className="text-muted">Information only: the brief already says this, so there is nothing to accept.</p>
@@ -243,7 +246,7 @@ function ProposalCard({
       )}
       {(reasons.length > 0 || p.modelStatus !== p.status) && (
         <p className="text-sm text-unclear-fg">
-          {[...reasons, ...(p.modelStatus !== p.status ? [`AI said ${p.modelStatus}; the wording checks lowered it`] : [])].join(" · ")}
+          {relabel([...reasons, ...(p.modelStatus !== p.status ? [`AI said ${p.modelStatus}; the wording checks lowered it`] : [])].join(" · "))}
         </p>
       )}
       {p.aiContradiction && conflicts.length === 0 && p.kind !== "later" && (
@@ -252,7 +255,7 @@ function ProposalCard({
 
       <div className="grid gap-2 rounded-lg bg-field p-3 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-3">
         <span className="font-mono text-xs font-medium tracking-[0.08em] text-muted uppercase">Before</span>
-        <span className="text-body">{beforeText(effective, p)}</span>
+        <span className="text-body">{relabel(beforeText(effective, p))}</span>
         <span className="font-mono text-xs font-medium tracking-[0.08em] text-muted uppercase">
           After <span aria-hidden>→</span>
         </span>

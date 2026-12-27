@@ -8,7 +8,7 @@ import type { AnalyzeErrorResponse } from "@/lib/types";
 // One model call plus one retry, inside SCREENSHOT_BUDGET_MS (55s).
 export const maxDuration = 60;
 
-const STATUS: Record<ScreenshotProblem, number> = { too_large: 413, wrong_type: 415, count: 400, unreadable: 422, not_chat: 422 };
+const STATUS: Record<ScreenshotProblem, number> = { too_large: 413, wrong_type: 415, count: 400, unreadable: 422, not_chat: 422, broken: 422 };
 
 function errorResponse(status: number, error: string): Response {
   return Response.json({ error } satisfies AnalyzeErrorResponse, { status });

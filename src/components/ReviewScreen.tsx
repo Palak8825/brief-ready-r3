@@ -5,13 +5,15 @@ import { CopyButton } from "@/components/CopyButton";
 import { ClientMessage, itemRowId, TONE_CLASS } from "@/components/ClientMessage";
 import type { Proposal } from "@/lib/reply";
 import { SourceButton, SourceProvider, useIsTarget, useOptionalHighlight } from "@/components/SourceHighlight";
+import { SourceLabels, useRelabel, useSourceLabel } from "@/components/SourceLabels";
 import { SpeakerChoice } from "@/components/SpeakerChoice";
 import { AddForm, btnMuted, EditableText, EditTag, InfoTip, monoLabel, Pill, type Tone } from "@/components/ui";
 import { clientMessage, type BriefDoc, type DocQuestion, type EditAction } from "@/lib/brief-doc";
 import type { ChecklistRow } from "@/lib/checklist";
 import { decisionName, formatIsoDate, fulfilmentLabel, REVIEW_STATUS_NAMES, reasonLabel, reasonLabels } from "@/lib/copy";
+import { limitWord } from "@/lib/launch-range";
 import type { Sentence } from "@/lib/sentences";
-import type { BriefItem } from "@/lib/status";
+import { NAMED_DAY_REASON, parkedKind, type BriefItem } from "@/lib/status";
 import type { AnalyzeResponse } from "@/lib/types";
 import { PRECOMPUTED_LABEL } from "@/lib/example-precomputed";
 
@@ -206,9 +208,10 @@ function ItemRow({
 
 /** Marks evidence that came from a client reply, not the original request. */
 function ReplyTag({ item }: { item: BriefItem }) {
+  const source = useSourceLabel();
   return (
     <span className="rounded border border-edit-line px-1.5 py-px font-mono text-[11px] font-medium tracking-wide text-teal">
-      FROM CLIENT REPLY · {item.sentenceId}
+      FROM CLIENT REPLY · {source(item.sentenceId)}
       {item.settledByYou && " · SETTLED BY YOU"}
     </span>
   );
@@ -230,13 +233,21 @@ function checksLine(item: BriefItem, review: AnalyzeResponse["meta"]["reviewStat
   else if (item.fromReply) parts.push("accepted by you");
   else if (review === "done") parts.push("AI check: no doubts");
   else if (review === "disabled") parts.push("AI check: off");
-  if (item.parsedDate) parts.push(`date: ${formatIsoDate(item.parsedDate)}`);
+  // "both options of your question (S1): Cash and UPI": the question is context, the evidence is the client's line.
+  if (item.answers) parts.push(reasonLabels(item.reasons).join(" · "), `your question: “${item.answers.question}”`);
+  if (item.parsedDate) {
+    // "on or before 26 Jan 2027 (Republic Day = 26 January)"
+    const day = item.reasons.find((r) => r.startsWith(`${NAMED_DAY_REASON}: `));
+    const limit = limitWord(item.parsedDate, item.launch)?.toLowerCase();
+    parts.push(`date: ${limit ? `${limit} ` : ""}${formatIsoDate(item.parsedDate)}${day ? ` (${reasonLabel(day)})` : ""}`);
+  }
   if (item.fulfilment?.length) parts.push(fulfilmentLabel(item.fulfilment));
   if (item.reasons.includes("stated as preferred")) parts.push("a preference");
   return parts.join(" · ");
 }
 
 function Trace({ result }: { result: AnalyzeResponse }) {
+  const relabel = useRelabel();
   const byId = new Map(result.items.map((i) => [i.id, i]));
   const of = (status: BriefItem["status"]) => result.items.filter((i) => i.status === status);
   const rows = (state: ChecklistRow["state"]) => result.checklist.filter((r) => r.state === state);
@@ -279,7 +290,7 @@ function Trace({ result }: { result: AnalyzeResponse }) {
                 tone="confirmed"
                 status="Confirmed"
                 item={item}
-                why={checksLine(item, result.meta.reviewStatus)}
+                why={relabel(checksLine(item, result.meta.reviewStatus))}
               />
             ))}
           </ul>
@@ -298,9 +309,9 @@ function Trace({ result }: { result: AnalyzeResponse }) {
                   rowId={itemRowId(item.id)}
                   label={unclearTitle(item)}
                   tone="unclear"
-                  status="Unclear"
+                  status={parkedKind(item) === "deferred" ? "Later" : "Unclear"}
                   item={item}
-                  detail={reasons.join(" · ")}
+                  detail={relabel(reasons.join(" · "))}
                 />
               );
             })}
@@ -331,7 +342,7 @@ function Trace({ result }: { result: AnalyzeResponse }) {
                 tone="out"
                 status="Out of scope"
                 item={item}
-                why={reasonLabels(item.reasons).join(" · ")}
+                why={relabel(reasonLabels(item.reasons).join(" · "))}
               />
             ))}
           </ul>
@@ -461,7 +472,7 @@ function Trace({ result }: { result: AnalyzeResponse }) {
             {rejected.map((item) => (
               <li key={item.id} className="text-[15px] text-body">
                 <span className="font-medium text-ink">{item.label}</span> · “{item.quote}”{" "}
-                <span className="text-muted">· {reasonLabels(item.reasons).join(" · ")}</span>
+                <span className="text-muted">· {relabel(reasonLabels(item.reasons).join(" · "))}</span>
               </li>
             ))}
           </ul>
@@ -685,6 +696,7 @@ export function ReviewScreen({
 
   return (
     <SourceProvider>
+      <SourceLabels sentences={[...result.sentences, ...replySentences]}>
       <div className="flex flex-col gap-5">
         <section aria-label="Summary" className="flex flex-col gap-3 border-b border-line pb-4">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
@@ -755,6 +767,7 @@ export function ReviewScreen({
           )}
         </footer>
       </div>
+      </SourceLabels>
     </SourceProvider>
   );
 }

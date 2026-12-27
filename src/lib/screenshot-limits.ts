@@ -7,13 +7,14 @@ export type ScreenshotType = (typeof SCREENSHOT_TYPES)[number];
 export const SCREENSHOT_NOTE = "Text read from your screenshot. Check it before analysing.";
 export const SCREENSHOT_PRIVACY = "The image is sent to Google Gemini (free tier) to read the text, and is not stored.";
 
-export type ScreenshotProblem = "too_large" | "wrong_type" | "count" | "unreadable" | "not_chat";
+export type ScreenshotProblem = "too_large" | "wrong_type" | "count" | "unreadable" | "not_chat" | "broken";
 
 export const SCREENSHOT_ERRORS: Record<ScreenshotProblem, string> = {
   too_large: "That image is over 4 MB. Crop it or take a smaller screenshot.",
   wrong_type: "Use a PNG or JPG screenshot.",
   count: "Choose one screenshot.",
   unreadable: "Couldn't read any text in that image. Try a sharper screenshot, or paste the text instead.",
+  broken: "That image is damaged and can't be opened. Take the screenshot again, or paste the text instead.",
   not_chat: "That doesn't look like a chat or message. Import a screenshot of the client's message, or paste the text.",
 };
 
@@ -21,6 +22,12 @@ export interface ScreenshotResponse {
   text: string;
   /** The chat was longer than the request box allows; the text was cut at a line. */
   truncated: boolean;
+  /**
+   * Round 3 (mixed conversations): the same messages as bubbles, the speaker
+   * from the bubble's side (right: you) or, with no sides, from a "You"/"Me"
+   * name. Lets a sender name like "Priya (Bakery)" stay out of the text.
+   */
+  bubbles?: { speaker: "client" | "you"; text: string }[];
 }
 
 /** The checks the browser can make before uploading; the server repeats them. Null when fine. */

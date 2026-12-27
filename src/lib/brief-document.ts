@@ -1,6 +1,8 @@
 import { DECISION_LABELS, EMPTY_EDITS, projectName, type BriefDoc, type BriefEdits, type DocLine, type DocQuestion } from "./brief-doc";
 import type { ChecklistDecision, ChecklistRow } from "./checklist";
 import { formatIsoDate, primaryReason } from "./copy";
+import { relabel, sourceLabel } from "./conversation";
+import { limitWord } from "./launch-range";
 import type { Sentence } from "./sentences";
 import { parkedKind, type BriefItem, type FulfilmentMode } from "./status";
 import type { AnalyzeResponse } from "./types";
@@ -142,8 +144,9 @@ const unique = <T,>(xs: readonly T[]) => [...new Set(xs)];
  * names the decision ("Pages"); else its label without the decision's name
  * ('Visual style: "modern"' → modern).
  */
-export function itemValue(i: Pick<BriefItem, "label" | "quote" | "parsedDate" | "decision">): string {
-  if (i.parsedDate) return formatIsoDate(i.parsedDate);
+export function itemValue(i: Pick<BriefItem, "label" | "quote" | "parsedDate" | "decision" | "launch">): string {
+  // "by Republic Day", "15 August tak" is a limit, not the day itself: "On or before 26 Jan 2027".
+  if (i.parsedDate) return [limitWord(i.parsedDate, i.launch), formatIsoDate(i.parsedDate)].filter(Boolean).join(" ");
   const name = i.decision in DECISION_LABELS ? DECISION_LABELS[i.decision as ChecklistDecision] : null;
   if (name && norm(i.label) === norm(name)) return i.quote;
   const bare = name && i.label.toLowerCase().startsWith(`${name.toLowerCase()}:`) ? i.label.slice(name.length + 1).trim() : i.label;
@@ -318,7 +321,7 @@ function decisionSentence(d: DecisionRow): string {
   const values = d.settledValues;
   switch (d.key) {
     case "launch_date":
-      return `Launch: ${listOf(values)}.`;
+      return `Launch: ${listOf(values.map(lowerFirst))}.`;
     case "payment":
       return `Payment: ${listOf(values.map(paymentPhrase))}.`;
     case "fulfilment":
@@ -396,7 +399,7 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
   const scopeLines = (section: DocLine["section"]) => visible(section).map((l) => documentLine(l, byId, false));
   const open = doc.questions.filter((q) => !q.answeredIn);
   const questions = doc.questions.filter((q) => q.included);
-  return {
+  return withSourceLabels([...analysis.sentences, ...input.replies.sentences], {
     title: input.title,
     date: isoDate(input.date),
     settled: { num: analysis.resolution.num, den: analysis.resolution.den },
@@ -417,6 +420,36 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
     original: originalText(analysis, input.replies),
     // Only lines this document would otherwise show.
     hidden: doc.lines.filter((l) => l.hidden && (l.section === "deliverables" || l.section === "outOfScope" || l.section === "later" || l.section === "waiting" || l.section === "notes")),
+  });
+}
+
+/**
+ * Voice notes and screenshots: every sentence number in the document's sources,
+ * reasons and original text becomes its source ("V1", "SS2·L3"), so the
+ * screen, Copy, .md and PDF all show where each line came from. Client words
+ * (quotes, values) are never touched. With only typed text it is returned as is.
+ */
+function withSourceLabels(sentences: readonly Sentence[], d: BriefDocument): BriefDocument {
+  if (!sentences.some((s) => s.source)) return d;
+  const id = (x: string) => sourceLabel(sentences, x);
+  const ids = (xs: readonly string[] | undefined) => xs && unique(xs.map(id));
+  const line = (l: DocumentLine): DocumentLine => ({ ...l, line: { ...l.line, sources: ids(l.line.sources)!, ...(l.line.replaces && { replaces: ids(l.line.replaces) }) } });
+  const row = (r: DecisionRow): DecisionRow => ({ ...r, sources: ids(r.sources)!, replaces: ids(r.replaces)!, reason: r.reason && relabel(r.reason, sentences) });
+  return {
+    ...d,
+    decisions: d.decisions.map(row),
+    deliverables: d.deliverables.map(line),
+    scope: {
+      outOfScope: d.scope.outOfScope.map(line),
+      later: d.scope.later.map(line),
+      waiting: d.scope.waiting.map(line),
+      context: d.scope.context.map(line),
+      askedYou: d.scope.askedYou.map((o) => ({ ...o, id: id(o.id) })),
+    },
+    original: {
+      request: d.original.request.map((o) => ({ ...o, id: id(o.id) })),
+      replies: d.original.replies.map((r) => r.map((o) => ({ ...o, id: id(o.id) }))),
+    },
   };
 }
 

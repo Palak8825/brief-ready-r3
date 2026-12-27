@@ -24,6 +24,11 @@ describe("screenshot import: reading the chat (mocked model)", () => {
     expect(await readScreenshot(call)).toEqual({
       text: "Priya: Hi! We need a website for our bakery ASAP.\nBlog nahi chahiye 🙂\nPriya: Customers should order cakes online",
       truncated: false,
+      bubbles: [
+        { speaker: "client", text: "Hi! We need a website for our bakery ASAP." },
+        { speaker: "client", text: "Blog nahi chahiye 🙂" },
+        { speaker: "client", text: "Customers should order cakes online" },
+      ],
     });
     expect(call).toHaveBeenCalledTimes(1);
   });
@@ -149,6 +154,12 @@ describe("screenshot import: who said what, and only each bubble's own words", (
     expect(await readScreenshot(call)).toEqual({
       text: "Client: Hi, we need a site.\nYou: Which pages?\nPriya: Home and menu\nOdd fields read as unknown",
       truncated: false,
+      bubbles: [
+        { speaker: "client", text: "Hi, we need a site." },
+        { speaker: "you", text: "Which pages?" },
+        { speaker: "client", text: "Home and menu" },
+        { speaker: "client", text: "Odd fields read as unknown" },
+      ],
     });
   });
 

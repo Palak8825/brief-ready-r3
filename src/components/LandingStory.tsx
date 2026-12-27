@@ -154,10 +154,10 @@ export const PRIVACY: { title: string; body: ReactNode }[] = [
     body: "Briefs are kept in this browser’s local storage, not on our server. Delete any brief from My briefs at any time.",
   },
   {
-    title: "Sent to Google Gemini only to analyse it",
+    title: "Sent to an AI service only to read it",
     body: (
       <>
-        The message (or screenshot) goes to Google Gemini to be read; the API key stays on our server. On Gemini’s free tier,{" "}
+        The message (or screenshot) goes to Google Gemini to be read. A voice note goes to Sarvam AI to be written out, or to Gemini if Sarvam can’t take it. The API keys stay on our server. On Gemini’s free tier,{" "}
         <a href={GEMINI_TERMS} target="_blank" rel="noopener noreferrer" className="underline decoration-line-strong underline-offset-2 hover:text-teal">
           Google may use it to improve its products and people may review it
         </a>
@@ -167,7 +167,7 @@ export const PRIVACY: { title: string; body: ReactNode }[] = [
   },
   {
     title: "No database",
-    body: "Nothing is written to a database or to disk. To skip repeat AI calls, the server keeps results in memory for up to 24 hours, then drops them. Screenshots aren’t kept.",
+    body: "Nothing is written to a database or to disk. To skip repeat AI calls, the server keeps results in memory for up to 24 hours, then drops them. Screenshots and voice notes aren’t kept. A WhatsApp chat export is opened in your browser; only the messages you check are sent.",
   },
 ];
 
@@ -194,7 +194,7 @@ export function PrivacySection() {
  * the example data, not here (a test keeps digits out).
  */
 export const FAQ: [string, string][] = [
-  ["What can I paste?", "An email, chat, call notes, a two-sided WhatsApp chat or a WhatsApp screenshot. English and Hinglish both work."],
+  ["What can I paste?", "An email, chat, call notes or a two-sided WhatsApp chat. You can also add a voice note, a few screenshots or an exported WhatsApp chat, and they become one conversation. English and Hinglish both work."],
   [
     "How do I know a requirement wasn’t made up?",
     "Every evidence-backed item quotes the client’s exact words, and code checks that quote is really in the message. No match, no “Confirmed”.",

@@ -42,6 +42,13 @@ export function targetAndLatest(ranges: readonly LaunchRange[]): { target: strin
   return { target: target.latest, latest: limit.latest };
 }
 
+/** The date a brief shows is a limit, not the day itself: "On or before", or "Before" when the day is already too late (New Year). */
+export function limitWord(date: string, r: LaunchRange | undefined): "On or before" | "Before" | null {
+  if (r?.kind !== "deadline") return null;
+  if (r.latest === date) return "On or before";
+  return r.latest < date ? "Before" : null;
+}
+
 /** "sometime in January", "next month": a window over more than half a month. */
 export function isWholeMonth(r: LaunchRange): boolean {
   if (r.kind !== "window") return false;

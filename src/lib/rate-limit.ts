@@ -1,7 +1,7 @@
 import { RATE_LIMITED, type RateLimitedResponse } from "./rate-limit-message";
 
 /**
- * Server-only. Per-IP sliding-window limits for the three AI routes, held in
+ * Server-only. Per-IP sliding-window limits for the AI routes, held in
  * memory per server instance: a soft guard against one network burning the
  * Gemini quota, not a hard quota (see README, Known limitations).
  * Nothing here is logged: no IP, no request text.
@@ -14,6 +14,7 @@ export const RATE_LIMITS = {
   analyze: 20,
   "match-reply": 30,
   "read-screenshot": 10,
+  transcribe: 10,
 } as const;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;
@@ -68,7 +69,7 @@ export class SlidingWindowLimiter {
   }
 }
 
-/** Shared by the three routes (keys are per route). */
+/** Shared by the routes (keys are per route). */
 export const rateLimiter = new SlidingWindowLimiter();
 
 /** The first hop of x-forwarded-for, or "unknown" (every request without it shares one bucket). */

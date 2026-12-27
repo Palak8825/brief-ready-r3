@@ -289,7 +289,7 @@ describe("the example's Brief after the tour", () => {
     const heading = headerTitle(EXAMPLE_ID, EXAMPLE_TITLE, doc);
     const md = briefMarkdown(effective, doc, { title: heading, replies: t.replies });
     const decisions = md.slice(md.indexOf("## Key decisions"), md.indexOf("## Deliverables"));
-    expect(decisions).toContain("- Launch date: 15 Jan 2027 — Settled · “live by 15 January” (R1; replaces S1)");
+    expect(decisions).toContain("- Launch date: On or before 15 Jan 2027 — Settled · “live by 15 January” (R1; replaces S1)");
     expect(decisions).toContain("- Pages: home, menu, contact — Settled · “home, menu, contact” (R3)");
     expect(decisions).toContain("- Order handling: Orders can come on WhatsApp — Settled · “Orders can come on WhatsApp” (R2)");
     expect(decisions).toMatch(/- Payment: .*Online payments — Settled/);
@@ -302,7 +302,7 @@ describe("the example's Brief after the tour", () => {
     const html = renderToStaticMarkup(createElement(BriefScreen, briefProps(effective, doc, heading, t.replies)));
     // What step 2 highlights: launch date 15 Jan 2027, Settled, from R1.
     const step2 = html.slice(html.indexOf('data-tour="brief-decisions"'), html.indexOf('data-tour="brief-deliverables"'));
-    expect(textOf(step2)).toContain("Launch date 15 Jan 2027 Edit Settled “live by 15 January” (R1; replaces S1)");
+    expect(textOf(step2)).toContain("Launch date On or before 15 Jan 2027 Edit Settled “live by 15 January” (R1; replaces S1)");
     expect(html).toMatch(/<h1[^>]*>Example: Website for our bakery<\/h1>|Example: Website for our bakery<\/span>/);
     expect(textOf(html)).toMatch(/15 Jan(uary)? 2027/);
     expect(md.startsWith("# Example: Website for our bakery\n")).toBe(true);

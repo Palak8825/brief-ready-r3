@@ -96,7 +96,7 @@ describe("the freelancer's lines are context only", () => {
 describe("short answers to the freelancer's question", () => {
   const ORDERING = "Priya: We need a website for our bakery with online ordering.\nYou: Pickup or delivery?\nPriya: Both\nYou: How should customers pay?\nPriya: Only COD";
 
-  it("\"Pickup or delivery?\" → \"Both\": Unclear, with \"Just to confirm: pickup or delivery?\"", () => {
+  it("\"Pickup or delivery?\" → \"Both\": both options Confirmed, with your question as context", () => {
     const { brief, sentences } = analyse(ORDERING, [
       c("S1", "We need a website for our bakery", "Bakery website", "project"),
       c("S1", "online ordering", "Online ordering", "online_ordering"),
@@ -105,14 +105,14 @@ describe("short answers to the freelancer's question", () => {
     ]);
     const both = brief.items.find((i) => i.quote === "Both");
     expect(both).toMatchObject({
-      status: "Unclear",
-      reasons: ["Short answer to your question (S2): couldn't confirm which option"],
-      shortAnswer: { questionSentenceId: "S2", question: "Pickup or delivery?" },
+      status: "Confirmed",
+      label: "Pickup and delivery",
+      sentenceId: "S3",
+      answers: { questionSentenceId: "S2", question: "Pickup or delivery?", options: ["Pickup", "delivery"] },
     });
-    const confirm = brief.questions.find((q) => q.kind === "short_answer");
-    expect(confirm).toMatchObject({ text: "Just to confirm: pickup or delivery?", itemIds: [both!.id], sentenceId: "S3" });
-    // Asked once: not also as the generic "pick up … or both?" fulfilment question.
-    expect(brief.questions.filter((q) => /pick ?up|deliver/i.test(q.text)).map((q) => q.text)).toEqual(["Just to confirm: pickup or delivery?"]);
+    expect(brief.questions.filter((q) => q.kind === "short_answer")).toEqual([]);
+    // Settled, so only delivery's usual follow-up is asked.
+    expect(brief.questions.filter((q) => /pick ?up|deliver/i.test(q.text)).map((q) => q.text)).toEqual(["Which areas should delivery cover?"]);
     expectFreelancerNeverEvidence(brief, sentences);
   });
 

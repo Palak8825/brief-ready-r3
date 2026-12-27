@@ -118,9 +118,9 @@ describe("Summary", () => {
     const { analysis, replies } = await example();
     const { document } = state(analysis, acceptSample(analysis, replies));
     expect(document.summary.text).toBe(
-      "A website for a bakery. Customers can order cakes online for pickup. Pages: home, menu, contact. Launch: 15 Jan 2027. Payment: cash at the counter and online payments. Order handling: orders can come on WhatsApp. Later: blog.",
+      "A website for a bakery. Customers can order cakes online for pickup. Pages: home, menu, contact. Launch: on or before 15 Jan 2027. Payment: cash at the counter and online payments. Order handling: orders can come on WhatsApp. Later: blog.",
     );
-    expect(document.summary.text).toContain("Launch: 15 Jan 2027.");
+    expect(document.summary.text).toContain("Launch: on or before 15 Jan 2027.");
     expect(document.summary.text).toContain("Pages: home, menu, contact.");
     expect(document.summary.text).not.toMatch(/modern|Not included/);
   });
@@ -231,7 +231,7 @@ describe("Key decisions on the example", () => {
     expect(rowsOf(s)).toEqual([
       ["Pages", "home, menu, contact", "Settled", "R3"],
       ["Visual style", "modern", "Unclear", "S1"],
-      ["Launch date", "15 Jan 2027", "Settled", "R1"],
+      ["Launch date", "On or before 15 Jan 2027", "Settled", "R1"],
       ["Content owner", null, "Missing", ""],
       ["Domain and hosting", null, "Missing", ""],
       ["Payment", "Cash payment at the counter, Online payments", "Settled", "S4, R5"],
@@ -239,8 +239,8 @@ describe("Key decisions on the example", () => {
       ["Fulfilment", "pickup", "Settled", "S2"],
       ["Done criteria", null, "Missing", ""],
     ]);
-    expect(sectionOf(s.markdown, "Key decisions")).toContain("- Launch date: 15 Jan 2027 — Settled · “live by 15 January” (R1; replaces S1)");
-    expect(s.screen).toContain("Launch date 15 Jan 2027 Edit Settled “live by 15 January” (R1; replaces S1)");
+    expect(sectionOf(s.markdown, "Key decisions")).toContain("- Launch date: On or before 15 Jan 2027 — Settled · “live by 15 January” (R1; replaces S1)");
+    expect(s.screen).toContain("Launch date On or before 15 Jan 2027 Edit Settled “live by 15 January” (R1; replaces S1)");
   });
 });
 

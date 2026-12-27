@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useOptionalHighlight } from "@/components/SourceHighlight";
 import { monoLabel } from "@/components/ui";
 import { replyToneSpans, segmentToned, toneSpans, type MessageTone, type ToneSpan } from "@/lib/highlight";
+import { sourceLabel } from "@/lib/conversation";
 import type { Proposal } from "@/lib/reply";
 import { isFreelancerLine, type Sentence } from "@/lib/sentences";
 import type { BriefItem } from "@/lib/status";
@@ -112,21 +113,22 @@ export function ClientMessage({
 
   function describe(span: ToneSpan, text: string) {
     const link = span.link;
-    if (link?.kind === "line") return `Replaced by ${link.sentenceId}: “${text}”. Show the replacing line`;
+    if (link?.kind === "line") return `Replaced by ${sourceLabel(all, link.sentenceId)}: “${text}”. Show the replacing line`;
     if (link?.kind === "proposal") return `${TONE_NAME[span.tone]}: “${text}”. Open its proposal on the Client reply tab`;
     return `${TONE_NAME[span.tone]}: “${text}”. Show its item`;
   }
 
   // The first highlighted words are the ones scrolled into view.
   const firstLitId = all.find((s) => lit.some((x) => x.start < s.end && x.end > s.start))?.id;
-  const sentence = (s: Sentence) => {
+  const sentence = (s: Sentence, before?: Sentence) => {
     const own = isFreelancerLine(s);
     // "You" lines: context only, grey, never coloured.
     const segments = segmentToned(s, own ? [] : spans, lit);
     const firstIdx = s.id === firstLitId ? segments.findIndex((x) => x.active) : -1;
     return (
       <span key={s.id} data-sentence={s.id}>
-        <span className="mr-1 font-mono text-[11px] text-muted select-none">{s.id}</span>
+        {/* A voice note's or bubble's source once, before its first sentence. */}
+        {(!s.source || s.source !== before?.source) && <span className="mr-1 font-mono text-[11px] text-muted select-none">{s.source ?? s.id}</span>}
         {segments.map((seg, i) => {
           const ref = i === firstIdx ? keepFirst : undefined;
           const glow = seg.active ? `span-pulse bg-mark` : "";
@@ -146,7 +148,7 @@ export function ClientMessage({
           const tag =
             replaced && segments[i + 1]?.itemId !== seg.itemId ? (
               <span data-replaced-by={replaced.sentenceId} className="ml-1 inline-block rounded bg-field px-1 font-mono text-[11px] leading-5 text-muted">
-                replaced by {replaced.sentenceId}
+                replaced by {sourceLabel(all, replaced.sentenceId)}
               </span>
             ) : null;
           return api ? (
@@ -193,7 +195,7 @@ export function ClientMessage({
               You:
             </span>
           )}
-          {b.map(sentence)}
+          {b.map((s, i) => sentence(s, b[i - 1]))}
         </p>
       );
     });

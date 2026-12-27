@@ -27,7 +27,7 @@ import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction
 import { browserStorage } from "@/lib/draft";
 import { briefIdFor, capVictim, createBrief, defaultTitle, headerTitle, renameBrief, openingState, startNewRequest, readStore, SAVE_ERROR, updateBrief, updateStore, type SaveResult } from "@/lib/briefs";
 import { EXAMPLE_REQUEST, isExampleRequest, SAMPLE_REPLY } from "@/lib/example";
-import { importScreenshot } from "@/lib/screenshot-client";
+import { conversationText, labelSentences, type ConversationMessage } from "@/lib/conversation";
 import { dismissExampleBanner, showExampleBanner, startExample } from "@/lib/example-intro";
 import {
   addMatchResult,
@@ -74,10 +74,6 @@ export default function BriefApp() {
   const [restored, setRestored] = useState(opening.restored);
   const [briefCount, setBriefCount] = useState(store.briefs.length);
   const [saveError, setSaveError] = useState<string | null>(null);
-  // Screenshot import: fills the box only; the user checks the text and presses Analyze.
-  const [importing, setImporting] = useState(false);
-  const [importNote, setImportNote] = useState<string | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
   const [atCap, setAtCap] = useState(() => capVictim(store));
 
   // The open brief's saved timestamps, for the Decision history (read from the store, never written from here).
@@ -278,17 +274,24 @@ export default function BriefApp() {
     if (intent.example) runExample();
   });
 
-  /** `input`: the example passes its text, because the state isn't updated until the next render. */
-  async function analyze(input: string = text) {
+  /** "Check the conversation": the checked list as one chat; each sentence keeps where it came from (V1, SS2·L3, T4). */
+  async function analyzeConversation(messages: ConversationMessage[]) {
+    const { text: chat, spans } = conversationText(messages);
+    await analyze(chat, spans);
+  }
+
+  /** `input`: the example passes its text, because the state isn't updated until the next render. `spans`: a mixed conversation's sources. */
+  async function analyze(input: string = text, spans?: ReturnType<typeof conversationText>["spans"]) {
     if (analyzing.current) return;
     analyzing.current = true;
     setLoading(true);
     setError(null);
     try {
       // The example never calls Gemini: its committed precomputed analysis is used (live call if stale).
-      const analysis = await analyzeText(input);
-      setImportNote(null);
-      setImportError(null);
+      const raw = await analyzeText(input);
+      const analysis = spans ? { ...raw, sentences: labelSentences(raw.sentences, spans) } : raw;
+      // The box keeps what was typed until the conversation's brief opens: a failed try can be checked and sent again.
+      if (spans) setText(input);
       // Each analysis is a new saved brief, and the open one.
       // The example always reuses its one brief (reset to a fresh run); any other request gets a new one.
       const id = briefIdFor(input);
@@ -311,20 +314,6 @@ export default function BriefApp() {
     }
   }
 
-  async function importFromScreenshot(file: File) {
-    setImporting(true);
-    setImportError(null);
-    setImportNote(null);
-    const outcome = await importScreenshot(file);
-    setImporting(false);
-    if (!outcome.ok) {
-      setImportError(outcome.error);
-      return;
-    }
-    setText(outcome.text);
-    setImportNote(outcome.note);
-  }
-
   /** "Try an example": the example text fills the box (visible), "Opening the example…", then its precomputed brief. */
   function runExample() {
     if (openingExample || analyzing.current) return;
@@ -345,7 +334,10 @@ export default function BriefApp() {
   async function chooseYou(name: string) {
     const hasWork = JSON.stringify(edits) !== JSON.stringify(EMPTY_EDITS) || replies.texts.length > 0;
     if (hasWork && !window.confirm("Analysing again resets your edits and matched replies on this brief. Continue?")) return;
-    const analysis = await analyzeText(text, fetch, name);
+    const raw = await analyzeText(text, fetch, name);
+    // The same text: a mixed conversation keeps its source labels.
+    const sourceAt = new Map(result?.sentences.map((s) => [s.start, s.source]));
+    const analysis = { ...raw, sentences: raw.sentences.map((s) => (sourceAt.get(s.start) ? { ...s, source: sourceAt.get(s.start) } : s)) };
     setResult(analysis);
     setEdits(EMPTY_EDITS);
     setReplies(EMPTY_REPLIES);
@@ -388,8 +380,6 @@ export default function BriefApp() {
   /** New request: a new brief. The open one stays on My briefs, so nothing is lost (and nothing to confirm). */
   function startOver() {
     persist(startNewRequest);
-    setImportNote(null);
-    setImportError(null);
     setCurrentId(null);
     setText("");
     setResult(null);
@@ -425,11 +415,9 @@ export default function BriefApp() {
         onExample={runExample}
         openingExample={openingExample}
         savedBriefs={briefCount}
-        onImportScreenshot={(file) => void importFromScreenshot(file)}
-        importing={importing}
-        importNote={importNote}
-        importError={importError}
         onAnalyze={() => void analyze()}
+        onAnalyzeConversation={(messages) => void analyzeConversation(messages)}
+        onLeaveConversation={() => setError(null)}
         loading={loading}
         error={error}
         notice={

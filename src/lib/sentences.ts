@@ -19,6 +19,8 @@ export interface Sentence {
   speaker?: Speaker;
   /** Chat input only: the message it belongs to, counted from 0. */
   message?: number;
+  /** Mixed conversations: where it came from, "V1", "SS2·L3", "T4". Shown instead of the S-number. */
+  source?: string;
 }
 
 /** The freelancer's own chat line: context only, never evidence. */

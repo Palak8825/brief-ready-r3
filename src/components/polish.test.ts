@@ -15,7 +15,7 @@ const landing = (props: Partial<Parameters<typeof InputScreen>[0]> = {}) =>
 
 describe("hero privacy note", () => {
   it("is one line linking to #privacy; the full facts stay in the Privacy section", () => {
-    const html = landing({ onImportScreenshot: () => {} });
+    const html = landing();
     const note = html.match(/<p id="request-privacy" data-privacy-note[^>]*>[\s\S]*?<\/p>/)![0];
     expect(HERO_PRIVACY).toBe("Sent to Google Gemini (free tier) for analysis. Don’t paste confidential details.");
     expect(note).toContain(HERO_PRIVACY);
