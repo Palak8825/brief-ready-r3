@@ -62,45 +62,24 @@
       "items": [
         {
           "id": "I2",
-          "label": "Modern style",
+          "label": "Visual style: modern and warm",
           "decision": "visual_style",
           "modality": "required",
           "status": "Unclear",
           "reasons": [
             "stated as required",
-            "vague: \"modern\""
-          ],
-          "sentenceId": "S3",
-          "quote": "Something modern",
-          "clause": "Something modern",
-          "offsets": {
-            "start": 48,
-            "end": 64
-          },
-          "clauseOffsets": {
-            "start": 48,
-            "end": 64
-          }
-        },
-        {
-          "id": "I3",
-          "label": "Warm style",
-          "decision": "visual_style",
-          "modality": "required",
-          "status": "Unclear",
-          "reasons": [
-            "stated as required",
+            "vague: \"modern\"",
             "vague: \"warm\""
           ],
           "sentenceId": "S3",
-          "quote": "warm",
-          "clause": "warm.",
+          "quote": "Something modern but warm",
+          "clause": "Something modern but warm.",
           "offsets": {
-            "start": 69,
+            "start": 48,
             "end": 73
           },
           "clauseOffsets": {
-            "start": 69,
+            "start": 48,
             "end": 74
           }
         },
@@ -133,7 +112,7 @@
         },
         {
           "id": "I5",
-          "label": "Signboard usage",
+          "label": "Where it will be used: signboard and Instagram",
           "decision": "logo_usage",
           "modality": "required",
           "status": "Confirmed",
@@ -141,35 +120,14 @@
             "stated as required"
           ],
           "sentenceId": "S5",
-          "quote": "It will go on the signboard",
-          "clause": "It will go on the signboard",
+          "quote": "It will go on the signboard and our Instagram",
+          "clause": "It will go on the signboard and our Instagram.",
           "offsets": {
             "start": 107,
-            "end": 134
-          },
-          "clauseOffsets": {
-            "start": 107,
-            "end": 134
-          }
-        },
-        {
-          "id": "I6",
-          "label": "Instagram usage",
-          "decision": "logo_usage",
-          "modality": "required",
-          "status": "Confirmed",
-          "reasons": [
-            "stated as required"
-          ],
-          "sentenceId": "S5",
-          "quote": "our Instagram",
-          "clause": "our Instagram.",
-          "offsets": {
-            "start": 139,
             "end": 152
           },
           "clauseOffsets": {
-            "start": 139,
+            "start": 107,
             "end": 153
           }
         },
@@ -223,8 +181,7 @@
           "decision": "visual_style",
           "state": "Unclear",
           "itemIds": [
-            "I2",
-            "I3"
+            "I2"
           ]
         },
         {
@@ -236,8 +193,7 @@
           "decision": "logo_usage",
           "state": "Settled",
           "itemIds": [
-            "I5",
-            "I6"
+            "I5"
           ]
         },
         {
@@ -337,8 +293,7 @@
           "id": "Q6",
           "decision": "visual_style",
           "itemIds": [
-            "I2",
-            "I3"
+            "I2"
           ],
           "kind": "visual_vague",
           "priority": "Medium",
@@ -758,7 +713,7 @@
         },
         {
           "id": "I7",
-          "label": "Home page",
+          "label": "Pages: Home, Menu, Order and Contact",
           "decision": "pages",
           "modality": "required",
           "status": "Confirmed",
@@ -766,79 +721,22 @@
             "stated as required"
           ],
           "sentenceId": "S9",
-          "quote": "Home",
-          "clause": "Home",
+          "quote": "Home, menu, order and contact",
+          "clause": "Home, menu, order and contact",
           "offsets": {
             "start": 302,
-            "end": 306
+            "end": 331
           },
           "clauseOffsets": {
             "start": 302,
-            "end": 306
-          }
-        },
-        {
-          "id": "I8",
-          "label": "Menu page",
-          "decision": "pages",
-          "modality": "required",
-          "status": "Confirmed",
-          "reasons": [
-            "stated as required"
-          ],
-          "sentenceId": "S9",
-          "quote": "menu",
-          "clause": "menu",
-          "offsets": {
-            "start": 308,
-            "end": 312
-          },
-          "clauseOffsets": {
-            "start": 308,
-            "end": 312
-          }
-        },
-        {
-          "id": "I9",
-          "label": "Order page",
-          "decision": "pages",
-          "modality": "required",
-          "status": "Confirmed",
-          "reasons": [
-            "stated as required"
-          ],
-          "sentenceId": "S9",
-          "quote": "order",
-          "clause": "order and contact",
-          "offsets": {
-            "start": 314,
-            "end": 319
-          },
-          "clauseOffsets": {
-            "start": 314,
-            "end": 331
-          }
-        },
-        {
-          "id": "I10",
-          "label": "Contact page",
-          "decision": "pages",
-          "modality": "required",
-          "status": "Confirmed",
-          "reasons": [
-            "stated as required"
-          ],
-          "sentenceId": "S9",
-          "quote": "contact",
-          "clause": "order and contact",
-          "offsets": {
-            "start": 324,
             "end": 331
           },
-          "clauseOffsets": {
-            "start": 314,
-            "end": 331
-          }
+          "pages": [
+            "Home",
+            "Menu",
+            "Order",
+            "Contact"
+          ]
         },
         {
           "id": "I11",
@@ -956,10 +854,7 @@
           "decision": "pages",
           "state": "Settled",
           "itemIds": [
-            "I7",
-            "I8",
-            "I9",
-            "I10"
+            "I7"
           ]
         },
         {

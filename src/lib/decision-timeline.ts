@@ -114,7 +114,7 @@ export function buildTimelines(input: TimelineInput): DecisionTimeline[] {
       if (row.key === "fulfilment" && item.decision !== "fulfilment" && !item.fulfilment?.length) continue;
       itemIds.add(item.id);
       add(item.sentenceId, item.quote, item.offsets?.start, itemNote(item));
-      for (const again of item.also ?? []) add(again.sentenceId, again.quote, again.offsets?.start, { note: "says the same again" });
+      for (const again of item.also ?? []) add(again.sentenceId, again.quote, again.offsets?.start, { note: again.adds ? "adds to it" : "says the same again" });
     }
     for (const p of replies.proposals) {
       const note = turnedDown(p);

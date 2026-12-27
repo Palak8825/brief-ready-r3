@@ -51,7 +51,8 @@ const read = (i: BriefItem | undefined) => {
   return STATUS[i.status] + (why ? `: ${reasonLabel(why)}` : "");
 };
 
-const bySentence = (items: BriefItem[]) => items.map((i) => `${i.sentenceId} ${read(i)}`).join(" · ");
+/** Each sentence with its status: a joined item ("online payments" + "cash on delivery too") answers for every sentence it quotes. */
+const bySentence = (items: BriefItem[]) => items.flatMap((i) => [i.sentenceId, ...(i.also ?? []).filter((a) => a.adds).map((a) => a.sentenceId)].map((s) => `${s} ${read(i)}`)).join(" · ");
 
 const day = (text: string) => parseNamedDay(text, DAY)?.latest ?? "No date set";
 const LINK = { h: "3f2a9c10", items: [{ id: "C1", label: "Payment", status: "Confirmed" as const }, { id: "C2", label: "Pages", status: "Confirmed" as const }, { id: "U1", label: "Visual style", status: "Unclear" as const }] };

@@ -56,7 +56,7 @@ export type HistoryEntry =
 
 export interface DecisionHistory {
   entries: HistoryEntry[];
-  /** Proposed updates across all replies (the count beside the heading). */
+  /** Updates you accepted across all replies, and your own choices (the count beside the heading). */
   decisions: number;
   replies: number;
 }
@@ -154,5 +154,5 @@ export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, c
     const after = entries.findLastIndex((e) => e.at !== undefined && e.at <= m.at!);
     entries.splice(after === -1 ? entries.length : after + 1, 0, m);
   }
-  return { entries, decisions: replies.proposals.length + choices.length, replies: rounds };
+  return { entries, decisions: replies.proposals.filter((p) => p.state === "accepted").length + choices.length, replies: rounds };
 }

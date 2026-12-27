@@ -6,6 +6,7 @@ import { useOptionalHighlight } from "@/components/SourceHighlight";
 import { card, monoLabel } from "@/components/ui";
 import { replyToneSpans, segmentToned, toneSpans, type MessageTone, type ToneSpan } from "@/lib/highlight";
 import type { Proposal } from "@/lib/reply";
+import { markedLines } from "@/lib/reply-lines";
 import { isFreelancerLine, type Sentence } from "@/lib/sentences";
 import type { BriefItem } from "@/lib/status";
 
@@ -90,6 +91,7 @@ export function ClientMessage({
   const all = [...sentences, ...replySentences];
   const spans = [...toneSpans(all, items), ...replyToneSpans(all, proposals, items)];
   const lit = active?.spans ?? [];
+  const marks = markedLines(proposals);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
@@ -144,6 +146,7 @@ export function ClientMessage({
     return (
       <span key={s.id} data-sentence={s.id}>
         <span className="mr-1 text-[11px] text-muted select-none">{s.source ?? s.id}</span>
+        {marks.has(s.id) && <span className="mr-1 text-muted">{marks.get(s.id)} · </span>}
         {segments.map((seg, i) => {
           const ref = i === firstIdx ? keepFirst : undefined;
           if (!seg.tone || !seg.itemId) {

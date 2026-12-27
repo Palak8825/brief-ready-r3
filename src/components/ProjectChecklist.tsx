@@ -23,9 +23,6 @@ export function ChecklistBar({ result, onChange }: { result: AnalyzeResponse; on
   return (
     <div data-checklist-bar className="flex items-center gap-x-1 px-2 text-sm whitespace-nowrap text-muted">
       <span>Checklist: {PROJECT_TYPE_NAMES[type]}</span>
-      <span className="sr-only">
-        <DetectedLine result={result} />
-      </span>
       {onChange && (
         <>
           <span aria-hidden>·</span>

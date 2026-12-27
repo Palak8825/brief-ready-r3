@@ -4,7 +4,7 @@ import type { Span } from "./clause";
 import type { ChecklistDecision } from "./checklist";
 import type { Priority } from "./questions";
 import type { AnalyzeResponse } from "./types";
-import { pageNames } from "./pages";
+import { pagesOf, wordsOf } from "./one-item";
 import { itemSources, parkedKind } from "./status";
 
 /**
@@ -159,11 +159,11 @@ function baseLines(analysis: AnalyzeResponse, touched: (id: string) => boolean):
     return i.fromReply && ids.length ? { replaces: ids } : {};
   };
   /** "Accept anyway": the client's words are still the evidence, and the line says who settled it. */
-  const quoteOf = (i: (typeof analysis.items)[number]) => (i.settledByYou ? `settled by you, client said: "${i.quote}"` : `"${i.quote}"`);
+  const quoteOf = (i: (typeof analysis.items)[number]) => (i.settledByYou ? `settled by you, client said: "${wordsOf([i])}"` : `"${wordsOf([i])}"`);
   // What you decided for the client is yours: it is listed under Your additions, never with their deliverables.
   for (const i of analysis.items.filter((i) => i.status === "Confirmed" && !i.decidedValue)) {
     // "Just home and contact": one deliverable per page, each with the client's words. A line you already changed stays whole.
-    const pages = i.decision === "pages" && !touched(`item:${i.id}`) ? pageNames(i.quote) : [];
+    const pages = i.decision === "pages" && !touched(`item:${i.id}`) ? pagesOf(i) : [];
     if (pages.length > 0 && (pages.length > 1 || i.label === DECISION_LABELS.pages)) {
       for (const page of pages) {
         const id = `item:${i.id}#${page.toLowerCase().replace(/\s+/g, "-")}`;

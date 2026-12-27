@@ -142,18 +142,21 @@ export type SpanLink =
  */
 export function toneSpans(
   sentences: readonly Sentence[],
-  items: readonly { id: string; status: string; quote: string; offsets: Span | null }[],
+  items: readonly { id: string; status: string; quote: string; offsets: Span | null; also?: readonly { quote: string; offsets: Span | null; adds?: boolean }[] }[],
 ): ToneSpan[] {
   const out: ToneSpan[] = [];
   for (const item of items) {
     // Your decision doesn't make "u decide" a clear answer: the client's words stay amber.
     const tone = "decidedValue" in item && item.decidedValue ? "unclear" : TONE_OF[item.status];
-    const at = item.offsets;
-    if (!tone || !at || at.start >= at.end) continue;
-    const s = sentences.find((x) => x.start <= at.start && at.end <= x.end);
-    if (!s || isFreelancerLine(s)) continue;
-    if (s.text.slice(at.start - s.start, at.end - s.start) !== item.quote) continue;
-    out.push({ start: at.start, end: at.end, tone, itemId: item.id });
+    if (!tone) continue;
+    // One Pages item can hold words from two sentences ("add a gallery too"): each part is coloured.
+    for (const { quote, offsets: at } of [item, ...(item.also ?? []).filter((a) => a.adds)]) {
+      if (!at || at.start >= at.end) continue;
+      const s = sentences.find((x) => x.start <= at.start && at.end <= x.end);
+      if (!s || isFreelancerLine(s)) continue;
+      if (s.text.slice(at.start - s.start, at.end - s.start) !== quote) continue;
+      out.push({ start: at.start, end: at.end, tone, itemId: item.id });
+    }
   }
   return out;
 }

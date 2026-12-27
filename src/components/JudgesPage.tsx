@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/ui";
 import { browserStorage } from "@/lib/draft";
 import { EXAMPLE_REQUEST } from "@/lib/example";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
-import { confirmationDemoLink, demoHref, HONEST_POINTS, JUDGE_ACTS, PROOF, type JudgeAct } from "@/lib/judge-demo";
+import { confirmationDemoLink, demoHref, HONEST_POINTS, JUDGE_ACTS, type JudgeAct, type ProofPoint } from "@/lib/judge-demo";
 import { POSITIONING } from "@/lib/positioning";
 
 /** Remembered in this browser, so coming back from a demo opens the demos again. */
@@ -46,9 +46,9 @@ const subscribe = (changed: () => void) => {
  * The judges' page: a welcome screen with one button (no code, no account),
  * then the three Round 3 acts with one-click demos and what to look for.
  */
-export default function JudgesPage() {
+export default function JudgesPage({ proof }: { proof: ProofPoint[] }) {
   const inside = useSyncExternalStore(subscribe, readEntered, () => false);
-  return inside ? <Dashboard onOut={() => setEntered(false)} /> : <Welcome onIn={() => setEntered(true)} />;
+  return inside ? <Dashboard proof={proof} onOut={() => setEntered(false)} /> : <Welcome onIn={() => setEntered(true)} />;
 }
 
 function Welcome({ onIn }: { onIn: () => void }) {
@@ -92,7 +92,7 @@ function Welcome({ onIn }: { onIn: () => void }) {
   );
 }
 
-function Dashboard({ onOut }: { onOut: () => void }) {
+function Dashboard({ proof, onOut }: { proof: ProofPoint[]; onOut: () => void }) {
   const [tab, setTab] = useState<"demos" | "proof">("demos");
   const [link, setLink] = useState<string | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -183,7 +183,7 @@ function Dashboard({ onOut }: { onOut: () => void }) {
               </ul>
             </section>
 
-            <ProofStrip />
+            <ProofStrip proof={proof} />
           </>
         )}
       </main>
@@ -191,15 +191,15 @@ function Dashboard({ onOut }: { onOut: () => void }) {
   );
 }
 
-/** Four results, two linking to the test write-ups. */
-export function ProofStrip() {
+/** Four results; those from the saved run link to the trust report. */
+export function ProofStrip({ proof }: { proof: ProofPoint[] }) {
   return (
     <ul aria-label="Proof" data-proof className="grid gap-x-10 gap-y-6 border-t border-line pt-8 sm:grid-cols-2 lg:grid-cols-4">
-      {PROOF.map(({ stat, body, href }) => (
+      {proof.map(({ stat, body, href }) => (
         <li key={stat} className="flex min-w-0 flex-col gap-1">
           <h2 className="text-lg leading-snug font-semibold text-ink">
             {href ? (
-              <a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              <a href={href} className="underline decoration-line-strong underline-offset-4 hover:decoration-ink">
                 {stat}
               </a>
             ) : (

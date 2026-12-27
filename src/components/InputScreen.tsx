@@ -7,6 +7,7 @@ import { LandingHeader, LandingHeadline } from "@/components/LandingTop";
 import { Faq, PrivacySection, Walkthrough } from "@/components/LandingStory";
 import { Busy, CheckConversation, DEMO_FILES, partName, SourceIcon, useMixedConversation } from "@/components/MixedConversation";
 import { LoadingSteps } from "@/components/LoadingSteps";
+import { NO_DETAILS, NOT_A_REQUEST, soundsLikeWork } from "@/lib/is-request";
 import { StoryTour } from "@/components/StoryTour";
 import { btnPrimary, btnSecondary, pageTitle } from "@/components/ui";
 import type { ConversationMessage } from "@/lib/conversation";
@@ -97,6 +98,12 @@ export function InputScreen({
       {capWarning.title}” (last changed {formatDay(capWarning.updatedAt)}). Delete briefs on My briefs to keep it.
     </p>
   );
+  /** The same words would get the same answer: back to the box, with the message selected. */
+  const editMessage = () => {
+    const box = document.getElementById("request") as HTMLTextAreaElement | null;
+    box?.focus();
+    box?.select();
+  };
   const problem = (message: string, retry?: ReactNode) => (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-out-line bg-out-card px-5 py-4 text-left text-out-fg">
       <span>{message}</span>
@@ -128,13 +135,16 @@ export function InputScreen({
             {notice}
             {capNote}
             {mixed.error && problem(mixed.error)}
-            {analyzing && <LoadingSteps what="message" />}
+            {analyzing && <LoadingSteps what="message" known={mixed.messages.some((m) => soundsLikeWork(m.text))} />}
+            {/* Not a project: the messages are right here to edit, and sending them again would say the same. */}
             {error && !analyzing &&
               problem(
                 error,
-                <button type="button" className={`${btnSecondary} min-h-11`} onClick={send}>
-                  Try again
-                </button>,
+                error === NOT_A_REQUEST ? undefined : (
+                  <button type="button" className={`${btnSecondary} min-h-11`} onClick={send}>
+                    Try again
+                  </button>
+                ),
               )}
           </>
         }
@@ -311,14 +321,23 @@ export function InputScreen({
               {OPENING_EXAMPLE_TEXT}
             </p>
           )}
-          {analyzing && <LoadingSteps what="message" />}
+          {analyzing && <LoadingSteps what="message" known={soundsLikeWork(text)} />}
           {mixed.error && problem(mixed.error)}
           {error &&
             problem(
               error,
-              <button type="button" className={`${btnSecondary} min-h-11`} onClick={onAnalyze} disabled={!canAnalyze}>
-                Try again
-              </button>,
+              <span className="flex flex-wrap gap-2">
+                {(error === NOT_A_REQUEST || error === NO_DETAILS) && (
+                  <button type="button" className={`${btnSecondary} min-h-11`} onClick={editMessage}>
+                    Edit message
+                  </button>
+                )}
+                {error !== NOT_A_REQUEST && (
+                  <button type="button" className={`${btnSecondary} min-h-11`} onClick={onAnalyze} disabled={!canAnalyze}>
+                    Try again
+                  </button>
+                )}
+              </span>,
             )}
           {capNote}
           <p className="text-[13px] leading-relaxed text-muted">

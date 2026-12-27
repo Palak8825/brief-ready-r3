@@ -734,7 +734,7 @@ function HistoryStep({ entry }: { entry: HistoryEntry }) {
   );
 }
 
-/** "Decision history · 6 changes": collapsed until opened; read-only. */
+/** "Decision history · 4 changes": collapsed until opened; read-only. */
 function DecisionHistorySection({ history }: { history: DecisionHistory }) {
   return (
     <details data-decision-history className="group/history mt-7 border-t border-line pt-3 print:hidden">

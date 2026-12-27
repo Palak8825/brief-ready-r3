@@ -26,6 +26,9 @@
 - The live site was tested: demos, live AI with the backup model, and a client reply through a real Upstash database.
 - Phone speed: only the English date rules are loaded, demos open without fetching the landing page, and the landing page draws its lower sections after the first screen. In Lighthouse the demo went from 72 to 85 and the landing page from 87 to 89, on the local build.
 - A link to a section, such as `/#faq`, now goes there on first load.
+- Using the live site turned up 14 problems, each now fixed with a test ([list](docs/r3-testing.md#found-by-using-the-deployed-site)). The worst: a change note with a reason in it ("make it 1 February, we have a family wedding") was split into three and left the launch date Unclear.
+- One decision is now one item. The model splits lists as it likes, so code joins the parts again, using only the client's exact words.
+- Small talk is recognised by code before any AI call. The rule is narrow on purpose: any word about work sends the message to the AI.
 - The docs said "Both" after "Cash or UPI?" stays Unclear. It gives "Cash and UPI", and they now say so.
 
 **Not done yet:** a repeat of the full trust run, uploads and a real phone on the deployed site, a chat exported from a real phone. See `docs/r3-testing.md`.
