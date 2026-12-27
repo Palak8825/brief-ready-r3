@@ -438,8 +438,8 @@ export async function matchReply(
   const sentences = replySentences(reply, firstSentence);
   let retries = 0;
   let usedFallback = false;
-  const raw = await callWithRetry(call, formatMatchInput(questions, sentences), MATCH_BUDGET_MS, (toFallback) => {
-    retries++;
+  const raw = await callWithRetry(call, formatMatchInput(questions, sentences), MATCH_BUDGET_MS, (toFallback, firstChoice) => {
+    if (!firstChoice) retries++;
     usedFallback = toFallback;
   }, fallback?.call);
   const output = parseMatchOutput(raw);

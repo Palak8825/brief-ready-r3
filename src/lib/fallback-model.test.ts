@@ -115,15 +115,15 @@ describe("callWithRetry with a fallback", () => {
     expect(fallback).toHaveBeenCalledTimes(1);
   });
 
-  it("budget: the fallback gets only what is left, with the same backoff", async () => {
+  it("budget: the fallback gets only what is left, at once: another model has its own quota", async () => {
     vi.spyOn(retryTiming, "random").mockReturnValue(0);
     vi.spyOn(performance, "now").mockReturnValueOnce(0).mockReturnValueOnce(2_000);
     const primary = fails(busy());
     const fallback = answers("ok");
     await callWithRetry(primary, "p", GEMINI_TIMEOUT_MS, undefined, fallback);
     expect(primary.mock.calls[0]).toEqual(["p"]);
-    expect(fallback.mock.calls[0]).toEqual(["p", GEMINI_TIMEOUT_MS - 2_000 - 1_000]);
-    expect(retryTiming.sleep).toHaveBeenCalledExactlyOnceWith(1_000);
+    expect(fallback.mock.calls[0]).toEqual(["p", GEMINI_TIMEOUT_MS - 2_000]);
+    expect(retryTiming.sleep).not.toHaveBeenCalled();
   });
 
   it("budget: a retry that can't fit is skipped, and the fallback is never called", async () => {

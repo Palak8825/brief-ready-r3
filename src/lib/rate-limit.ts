@@ -15,6 +15,7 @@ export const RATE_LIMITS = {
   "match-reply": 30,
   "read-screenshot": 10,
   transcribe: 10,
+  ask: 20,
 } as const;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;

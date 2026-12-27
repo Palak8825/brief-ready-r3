@@ -161,7 +161,7 @@ export const PRIVACY: { title: string; body: ReactNode }[] = [
         <a href={GEMINI_TERMS} target="_blank" rel="noopener noreferrer" className="underline decoration-line-strong underline-offset-2 hover:text-teal">
           Google may use it to improve its products and people may review it
         </a>
-        , so avoid pasting confidential or personal details.
+        , so avoid pasting confidential or personal details. Phone numbers and email addresses in the text are swapped for stand-ins before it leaves your browser and put back in your brief; the ones inside a screenshot or a voice note can’t be.
       </>
     ),
   },

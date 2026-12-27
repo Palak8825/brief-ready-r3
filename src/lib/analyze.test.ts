@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { analyzeRequest, AnalyzeError, toPublicError } from "./analyze";
 import { ModelCallError, retryTiming } from "./gemini";
+import { AI_BUSY } from "./rate-limit-message";
 
 const TEXT = "We need a modern website for our bakery ASAP. Maybe a blog later.";
 
@@ -95,7 +96,7 @@ describe("toPublicError", () => {
   it("maps model errors to user-safe messages", () => {
     expect(toPublicError(new ModelCallError("quota", 429))).toMatchObject({
       status: 429,
-      message: "Free AI quota reached for this minute. Try again in about a minute.",
+      message: AI_BUSY,
     });
     expect(toPublicError(new ModelCallError("timeout"))).toMatchObject({
       status: 504,
@@ -107,7 +108,7 @@ describe("toPublicError", () => {
     });
     expect(toPublicError(new ModelCallError("upstream", 503))).toMatchObject({
       status: 503,
-      message: "AI service is busy, try again shortly",
+      message: AI_BUSY,
     });
   });
 

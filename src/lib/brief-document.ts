@@ -20,8 +20,8 @@ export type Provenance = "Settled" | "Settled by you" | "Set by you" | "Added by
 export type DecisionStatus = Provenance | "Unclear" | "Missing";
 /** The summary's own tag, once you edit it. */
 export const SUMMARY_EDITED = "Edited by you";
-/** A decision nobody gave a value for: a dash, with the Missing chip beside it. */
-export const NO_VALUE = "—";
+/** A decision nobody gave a value for: said in words, with the Missing chip beside it. */
+export const NO_VALUE = "To be confirmed";
 
 /** Sections 1–7, in order on screen and in every export (0 is the header). */
 export const DOCUMENT_SECTIONS = [
@@ -224,7 +224,7 @@ export function decisionRows(analysis: AnalyzeResponse, edits: Pick<BriefEdits, 
   const fromChecklist = (row: ChecklistRow): BaseRow => {
     const items = row.itemIds.map((id) => byId.get(id)).filter((i): i is BriefItem => !!i);
     const evidence = row.state === "Settled" ? items.filter((i) => i.status !== "Unclear") : items;
-    // Missing needs no reason: the "—" and the Missing chip say it.
+    // Missing needs no reason: "To be confirmed" and the Missing chip say it.
     const reason = row.state === "Unclear" ? (primaryReason([...openCodes(items), ...(row.note ? [row.note] : [])]) ?? "Not stated clearly") : null;
     const status: DecisionStatus =
       row.state === "Settled" ? (row.note === "Not wanted" ? "Settled" : settledTag(evidence)) : row.state === "Unclear" ? "Unclear" : "Missing";
@@ -509,9 +509,7 @@ export function documentToMarkdown(d: BriefDocument): string {
   section("decisions");
   for (const r of d.decisions) {
     const src = sourceText(r.sources, r.replaces);
-    // "- Pages: — Missing": the dash is the value, so no second dash before the status.
-    const value = r.value === null ? NO_VALUE : `${r.value} —`;
-    out.push(`- ${r.name}: ${value} ${decisionDetail(r)}${src ? ` (${src})` : ""}`);
+    out.push(`- ${r.name}: ${r.value ?? NO_VALUE} — ${decisionDetail(r)}${src ? ` (${src})` : ""}`);
   }
   out.push(...none(d.decisions));
 

@@ -1,6 +1,7 @@
 import { callWithRetry, GEMINI_TIMEOUT_MS, MIN_RETRY_MS, ModelCallError, modelLabel, type Fallback, type ModelCall } from "./gemini";
 import { formatSentences } from "./prompt";
 import { assessItems, finishBrief } from "./brief";
+import { AI_BUSY } from "./rate-limit-message";
 import { modelOutputSchema, type ModelOutput } from "./schema";
 import {
   applyReview,
@@ -59,8 +60,8 @@ async function getValidOutput(
     const left = deadline - performance.now();
     if (attempt > 1 && left < MIN_RETRY_MS) break;
     let usedFallback = false;
-    const raw = await callWithRetry(call, prompt, left, (toFallback) => {
-      retries.count++;
+    const raw = await callWithRetry(call, prompt, left, (toFallback, firstChoice) => {
+      if (!firstChoice) retries.count++;
       usedFallback = toFallback;
     }, fallback);
     const output = parseModelOutput(raw);
@@ -111,8 +112,8 @@ async function runReview(
     answeredBy: answered ? (usedFallback ? "fallback" : "primary") : null,
   });
   try {
-    const raw = await callWithRetry(review, formatReviewInput(sentences, toReview), budget, (toFallback) => {
-      retries.count++;
+    const raw = await callWithRetry(review, formatReviewInput(sentences, toReview), budget, (toFallback, firstChoice) => {
+      if (!firstChoice) retries.count++;
       usedFallback = toFallback;
     }, fallback);
     const parsed = parseReviewOutput(raw);
@@ -186,7 +187,7 @@ export function toPublicError(error: unknown): AnalyzeError {
   if (error instanceof ModelCallError) {
     switch (error.kind) {
       case "quota":
-        return new AnalyzeError(429, "Free AI quota reached for this minute. Try again in about a minute.");
+        return new AnalyzeError(429, AI_BUSY);
       case "timeout":
         return new AnalyzeError(504, "AI took too long, try again");
       case "upstream":
@@ -194,7 +195,7 @@ export function toPublicError(error: unknown): AnalyzeError {
           return new AnalyzeError(500, "Server not configured");
         }
         if (error.upstreamStatus === 503) {
-          return new AnalyzeError(503, "AI service is busy, try again shortly");
+          return new AnalyzeError(503, AI_BUSY);
         }
         return new AnalyzeError(502, "AI service error, try again");
     }

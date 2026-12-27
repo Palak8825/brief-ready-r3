@@ -35,7 +35,7 @@ export async function POST(request: Request): Promise<Response> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return errorResponse(500, "Server not configured");
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-  const spec = { systemInstruction: MATCH_INSTRUCTION, responseSchema: geminiMatchSchema };
+  const spec = { name: "reply match", systemInstruction: MATCH_INSTRUCTION, responseSchema: geminiMatchSchema };
   const call = createGeminiCall(apiKey, model, spec);
   // The one transient retry goes to this model instead.
   const fallbackModel = fallbackModelFor(model);

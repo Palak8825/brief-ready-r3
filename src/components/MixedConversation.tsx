@@ -15,6 +15,7 @@ import {
 } from "@/lib/conversation";
 import { CHAT_ACCEPT, EXPORT_ERRORS, exportedMessages, MAX_EXPORT_BYTES, parseWhatsAppExport, sentAt, type WhatsAppExport } from "@/lib/whatsapp-export";
 import { chatFromZip } from "@/lib/whatsapp-zip";
+import { CONTACTS_HIDDEN } from "@/lib/contact-mask";
 import { audioSeconds, readScreenshotBubbles, transcribeVoiceNote } from "@/lib/conversation-client";
 import { SCREENSHOT_TYPES } from "@/lib/screenshot-limits";
 import { AUDIO_ACCEPT, DEVANAGARI_FLAG, hasDevanagari, MAX_SCREENSHOTS } from "@/lib/transcribe-limits";
@@ -523,6 +524,7 @@ export function CheckConversation({
                     />
                   </label>
                 )}
+                <p className="order-last basis-full text-sm text-muted">{CONTACTS_HIDDEN} in this text.</p>
                 <button type="button" data-analyze-conversation className={btnPrimary} disabled={off || clientLines === 0} onClick={onAnalyze}>
                   Looks right · Analyze <span aria-hidden>→</span>
                 </button>

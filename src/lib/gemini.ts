@@ -47,14 +47,21 @@ export class ModelCallError extends Error {
  * Sends the prompt (numbered sentences, plus items for the review) and returns the raw JSON text.
  * `timeoutMs` is passed only when a time budget leaves less than GEMINI_TIMEOUT_MS.
  */
-export type ModelCall = (prompt: string, timeoutMs?: number) => Promise<string>;
+export interface ModelCall {
+  (prompt: string, timeoutMs?: number): Promise<string>;
+  /** "extraction · gemini-3.5-flash-lite": names the call in the server log and in `resting`. Scripted calls in tests have none. */
+  key?: string;
+}
 
 export interface CallSpec {
+  /** What the call is for, in the server log. */
+  name?: string;
   systemInstruction: string;
   responseSchema: Schema;
 }
 
 export const EXTRACTION_SPEC: CallSpec = {
+  name: "extraction",
   systemInstruction: SYSTEM_INSTRUCTION,
   responseSchema: geminiResponseSchema,
 };
@@ -63,7 +70,7 @@ export const EXTRACTION_SPEC: CallSpec = {
 export function createGeminiCall(apiKey: string, model: string, spec: CallSpec = EXTRACTION_SPEC): ModelCall {
   const ai = new GoogleGenAI({ apiKey });
 
-  return async (prompt, timeoutMs = GEMINI_TIMEOUT_MS) => {
+  const call: ModelCall = async (prompt, timeoutMs = GEMINI_TIMEOUT_MS) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, GEMINI_TIMEOUT_MS));
     try {
@@ -89,6 +96,8 @@ export function createGeminiCall(apiKey: string, model: string, spec: CallSpec =
       clearTimeout(timer);
     }
   };
+  call.key = `${spec.name ?? "call"} · ${model}`;
+  return call;
 }
 
 /** Busy (503), quota (429) and timeouts are worth one more try; other errors are not. */
@@ -108,35 +117,63 @@ export const retryTiming = {
   random: () => Math.random(),
 };
 
-function attempt(call: ModelCall, prompt: string, budgetMs: number): Promise<string> {
-  return budgetMs < GEMINI_TIMEOUT_MS ? call(prompt, Math.floor(budgetMs)) : call(prompt);
+/** Logs what failed, never the prompt, the answer or the key. */
+async function attempt(call: ModelCall, prompt: string, budgetMs: number): Promise<string> {
+  const startedAt = call.key ? performance.now() : 0;
+  try {
+    return await (budgetMs < GEMINI_TIMEOUT_MS ? call(prompt, Math.floor(budgetMs)) : call(prompt));
+  } catch (error) {
+    if (call.key) {
+      const what = error instanceof ModelCallError ? `${error.kind}${error.upstreamStatus ? ` ${error.upstreamStatus}` : ""}` : "unknown error";
+      console.warn(`model call failed: ${call.key} · ${what} · ${Math.round(performance.now() - startedAt)} ms`);
+    }
+    throw error;
+  }
 }
 
+/** How long a call that just failed is left alone when a fallback model can take its place. */
+export const REST_MS = 60_000;
+/** Call key → when it may be tried first again (per server instance). */
+export const resting = new Map<string, number>();
+const isResting = (call: ModelCall) => call.key !== undefined && (resting.get(call.key) ?? 0) > Date.now();
+
 /**
- * One call, plus one retry after 1–1.5s when the failure is transient and the
- * retry still fits in `budgetMs` (counted from the first attempt, backoff included).
- * The retry goes to `fallback` when one is given, else to `call` again.
- * `onRetry` is told when the retry starts, and whether it uses the fallback:
- * if this then resolves after `onRetry(true)`, the fallback answered.
+ * One call, plus one retry when the failure is transient and the retry still
+ * fits in `budgetMs` (counted from the first attempt, backoff included). The
+ * retry goes to `fallback` at once when one is given (another model has its own
+ * quota, so there is nothing to wait for), else to `call` again after 1–1.5s.
+ *
+ * A call that failed is then left alone for REST_MS: the next ones go straight
+ * to the fallback instead of paying for the same failure again. If the
+ * fallback fails meanwhile, the one retry goes back to `call`.
+ *
+ * `onRetry` is told when the model changes or a retry starts: whether the
+ * fallback is used now, and `true` as well when it was the first choice (no
+ * failed attempt in this request). If this resolves after `onRetry(true)`, the
+ * fallback answered.
  */
 export async function callWithRetry(
   call: ModelCall,
   prompt: string,
   budgetMs: number,
-  onRetry?: (usingFallback: boolean) => void,
+  onRetry?: (usingFallback: boolean, firstChoice?: true) => void,
   fallback?: ModelCall | null,
 ): Promise<string> {
   const startedAt = performance.now();
+  const skipping = Boolean(fallback) && isResting(call);
+  const [first, second] = skipping ? [fallback!, call] : [call, fallback ?? call];
+  if (skipping) onRetry?.(true, true);
   try {
-    return await attempt(call, prompt, budgetMs);
+    return await attempt(first, prompt, budgetMs);
   } catch (error) {
     if (!isTransient(error)) throw error;
-    const delay = RETRY_BACKOFF_MS + Math.round(retryTiming.random() * RETRY_JITTER_MS);
+    if (!skipping && fallback && call.key) resting.set(call.key, Date.now() + REST_MS);
+    const delay = first === second ? RETRY_BACKOFF_MS + Math.round(retryTiming.random() * RETRY_JITTER_MS) : 0;
     const left = budgetMs - (performance.now() - startedAt) - delay;
     if (left < MIN_RETRY_MS) throw error;
-    onRetry?.(Boolean(fallback));
-    await retryTiming.sleep(delay);
-    return attempt(fallback ?? call, prompt, left);
+    onRetry?.(second === fallback);
+    if (delay > 0) await retryTiming.sleep(delay);
+    return attempt(second, prompt, left);
   }
 }
 
@@ -147,7 +184,7 @@ export async function callWithRetry(
 export function createGeminiImageCall(apiKey: string, model: string, image: { data: string; mimeType: string }, spec: CallSpec): ModelCall {
   const ai = new GoogleGenAI({ apiKey });
 
-  return async (prompt, timeoutMs = GEMINI_TIMEOUT_MS) => {
+  const call: ModelCall = async (prompt, timeoutMs = GEMINI_TIMEOUT_MS) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, GEMINI_TIMEOUT_MS));
     try {
@@ -173,4 +210,6 @@ export function createGeminiImageCall(apiKey: string, model: string, image: { da
       clearTimeout(timer);
     }
   };
+  call.key = `${spec.name ?? "call"} · ${model}`;
+  return call;
 }

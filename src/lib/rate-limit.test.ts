@@ -13,8 +13,8 @@ function clocked(windowMs = 1_000, maxKeys = 100) {
 const req = (ip?: string) => new Request("http://localhost/api/analyze", { method: "POST", headers: ip === undefined ? {} : { "x-forwarded-for": ip } });
 
 describe("RATE_LIMITS", () => {
-  it("analyze 20, match-reply 30, read-screenshot 10, transcribe 10, per 10 minutes", () => {
-    expect(RATE_LIMITS).toEqual({ analyze: 20, "match-reply": 30, "read-screenshot": 10, transcribe: 10 });
+  it("analyze 20, match-reply 30, read-screenshot 10, transcribe 10, ask 20, per 10 minutes", () => {
+    expect(RATE_LIMITS).toEqual({ analyze: 20, "match-reply": 30, "read-screenshot": 10, transcribe: 10, ask: 20 });
     expect(RATE_WINDOW_MS).toBe(600_000);
   });
 });
@@ -136,7 +136,7 @@ describe("the error banner's message", () => {
   });
 
   it("other errors keep the server's message, so the AI-quota \"busy\" wording stays distinct", () => {
-    const quota = "Free AI quota reached for this minute. Try again in about a minute.";
+    const quota = "Our AI provider is busy, try again in a minute";
     expect(apiErrorMessage({ error: quota }, 429)).toBe(quota);
     expect(apiErrorMessage({ error: "rate_limited", retryAfterSec: 120 }, 429)).toBe("Too many requests from this network. Try again in 2 minutes.");
     expect(apiErrorMessage(null, 502)).toBe("Request failed (502), try again");

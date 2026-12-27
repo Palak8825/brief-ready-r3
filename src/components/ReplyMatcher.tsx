@@ -5,6 +5,9 @@ import { proposalCardId } from "@/components/ClientMessage";
 import { SourceButton } from "@/components/SourceHighlight";
 import { useRelabel, useSourceLabel } from "@/components/SourceLabels";
 import { btnMuted, btnPrimary, btnSecondary, monoLabel, Pill, type Tone } from "@/components/ui";
+import { NO_VALUE } from "@/lib/brief-document";
+import { CONTACTS_HIDDEN } from "@/lib/contact-mask";
+import { plainError } from "@/lib/errors";
 import { decisionName, formatIsoDate, primaryReason, reasonLabel, reasonLabels } from "@/lib/copy";
 import {
   findContradictions,
@@ -79,7 +82,7 @@ function afterText(effective: AnalyzeResponse, p: Proposal): { headline: string;
     }
     const followUp = followUpFor(p);
     return {
-      headline: `Still to be confirmed · ${p.label} · ${earlier} stays as it is`,
+      headline: `To be confirmed · ${p.label} · ${earlier} stays as it is`,
       ...(followUp && { detail: `Follow-up question: ${followUp}` }),
     };
   }
@@ -90,7 +93,7 @@ function afterText(effective: AnalyzeResponse, p: Proposal): { headline: string;
   }
   if (p.kind === "refines") {
     return {
-      headline: `New item${p.status === "Clear" ? "" : ", still to be confirmed"} · ${p.label}`,
+      headline: `New item${p.status === "Clear" ? "" : " · To be confirmed"} · ${p.label}`,
       detail: "Added beside the existing item, which stays as it is.",
     };
   }
@@ -98,13 +101,13 @@ function afterText(effective: AnalyzeResponse, p: Proposal): { headline: string;
   const followUp = followUpFor(p);
   if (parts.length > 0 && p.status === "Partial") {
     return {
-      headline: parts.map((o) => `${PART_NAMES[o.part]}: ${o.status === "Clear" ? "settled" : "still to be confirmed"}`).join(" · "),
+      headline: parts.map((o) => `${PART_NAMES[o.part]}: ${o.status === "Clear" ? "settled" : NO_VALUE}`).join(" · "),
       ...(followUp && { detail: `Follow-up question: ${followUp}` }),
     };
   }
   if (p.status === "Partial") {
     return {
-      headline: `${missing ? "New entry, still to be confirmed" : "Still to be confirmed"} · gains this reply as evidence`,
+      headline: `${missing ? `New entry · ${NO_VALUE}` : NO_VALUE} · gains this reply as evidence`,
       ...(followUp && { detail: `Follow-up question: ${followUp}` }),
     };
   }
@@ -431,7 +434,7 @@ export function ReplyMatcher({
       await onMatch(input);
       setText("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong, try again");
+      setError(plainError(e));
     } finally {
       matching.current = false;
       setLoading(false);
@@ -519,7 +522,7 @@ export function ReplyMatcher({
           </div>
         )}
         <p className="text-sm text-muted">
-          The reply is sent to Google Gemini, like the original request. Don’t paste confidential details.
+          The reply is sent to Google Gemini, like the original request. Don’t paste confidential details. {CONTACTS_HIDDEN}.
         </p>
       </div>
 
