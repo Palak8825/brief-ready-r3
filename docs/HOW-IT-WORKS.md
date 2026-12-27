@@ -41,6 +41,8 @@ In use: paste a request and click Analyze. There are four tabs. **Review** shows
 
 From 1024 px, a rail on the left holds everything. *This brief*: the stages, Suggestions, Ask your brief and Decision history. *Workspace*: All briefs, New brief, Trust report, For judges, and Settings & backup (your name, export, import, delete all). The Workspace links are on My briefs too. Below 1024 px the stages are a row under the header, and Ask your brief is a floating button.
 
+From 1280 px, Ask your brief is docked at the right and stays open as you move between the tabs; the page makes room for it, in one column where two would be cramped. On a narrower screen it covers part of the page, and closes when you open one of its sources.
+
 From 1280 px the Brief has a panel beside it: the agreement record, Copy, PDF and .md, what is still open before a quote with "Ask the client", and every decision, one click from its row. On a narrower screen the same buttons are above the document.
 
 On Client reply, with a mouse and a keyboard: J and K move between the waiting updates, A accepts (or uses the reply), R rejects (or keeps the original), U undoes, and ? lists the keys. Each key presses the card's own button. With no update picked, A and R only go to the first one. They are off while you type, in a dialog and during the tour.

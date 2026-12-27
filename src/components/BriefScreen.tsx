@@ -68,6 +68,8 @@ function Tag({ label }: { label: keyof typeof TAG_TONE }) {
 }
 
 export interface BriefScreenProps {
+  /** "Ask your brief" is docked at the right: less room here. */
+  docked?: boolean;
   /** The analysis with accepted reply answers applied. */
   result: AnalyzeResponse;
   doc: BriefDoc;
@@ -793,7 +795,7 @@ export function BriefScreen(props: BriefScreenProps) {
   const agreed = agreement?.stage === "Agreed" && !d.agreement.includes(EDITED_AFTER);
   const verdict = readiness(props.result, props.edits);
   const changed = changedTimelines(d.timelines);
-  const room = useSideRoom();
+  const room = useSideRoom(props.docked ?? false);
   const [side, setSide] = useState<HTMLElement | null>(null);
   const record = (
     <AgreementRecordLines

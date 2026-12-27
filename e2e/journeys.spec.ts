@@ -392,3 +392,33 @@ test("a file dropped anywhere on the landing page is added, and the page stays",
   await expect(page.getByRole("list", { name: "Added" })).toContainText("2 messages");
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("Ask your brief: docked beside the brief on a wide screen, a sheet on a phone", async ({ page }) => {
+  const wide = page.viewportSize()!.width >= 1280;
+  await page.goto("/?example&notour");
+  await tab(page, /^Review/).click();
+  await page.locator("[data-ask-open]").click();
+  const panel = page.locator("[data-ask-panel]");
+  await panel.getByLabel("Your question").fill("payment");
+  await panel.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(panel.locator("[data-ask-entry]")).toContainText("online payments");
+  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (wide) {
+    // It stays open from tab to tab, and never covers the work.
+    for (const [name, seen] of [
+      [/^Client reply/, "#client-reply"],
+      [/^Brief/, "[data-print-brief]"],
+      [/^Review/, "[data-sentence]"],
+    ] as const) {
+      await tab(page, name).click();
+      const work = (await page.locator(seen).first().boundingBox())!;
+      expect(work.x + work.width).toBeLessThanOrEqual((await panel.boundingBox())!.x);
+      expect(await sideways()).toBeLessThanOrEqual(0);
+    }
+  }
+  // A source shows the client's line: beside the panel, or with the sheet out of the way.
+  await panel.locator('[data-ask-source="S4"]').first().click();
+  await expect(page.locator('[data-sentence="S4"]').first()).toBeInViewport();
+  await expect(panel).toHaveCount(wide ? 1 : 0);
+  expect(await sideways()).toBeLessThanOrEqual(0);
+});

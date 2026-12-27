@@ -1054,7 +1054,7 @@ export function ReviewScreen({
           <p data-detected className="-mb-1 px-1 text-sm text-muted">
             <DetectedLine result={result} />
           </p>
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,760px)_340px] xl:grid-rows-[auto_1fr] xl:gap-x-5">
+          <div className="grid grid-cols-1 items-start gap-4 roomy:grid-cols-[minmax(0,760px)_340px] roomy:grid-rows-[auto_1fr] roomy:gap-x-5">
             <div className="flex min-w-0 flex-col gap-4">
               <section aria-label="Summary" data-readiness={verdict.ready ? "ready" : "blocked"} className={`${card} flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-l-4 px-[18px] py-3 ${verdict.ready ? "border-l-ok-dot" : "border-l-out-dot"}`}>
                 <Verdict verdict={verdict} />
@@ -1108,7 +1108,7 @@ export function ReviewScreen({
               />
               <SortedList result={result} />
             </div>
-            <div className="flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+            <div className="flex min-w-0 flex-col gap-4 roomy:col-start-2 roomy:row-span-2 roomy:row-start-1">
               <Conflicts result={result} proposals={proposals ?? []} dispatch={dispatch} onReplyAction={onReplyAction} />
               <Selected doc={doc} result={result} dispatch={dispatch} fallback={initial?.targets[0]} chosen={edits.chosen} />
               {next}

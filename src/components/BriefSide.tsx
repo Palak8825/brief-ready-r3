@@ -5,14 +5,18 @@ import { btnSecondary, card, monoLabel, TONE_ICONS } from "@/components/ui";
 import type { BriefDocument, DecisionStatus } from "@/lib/brief-document";
 import type { Blocker } from "@/lib/readiness";
 
+/** The same widths as the "roomy" variant in globals.css. */
 const ROOM = "(min-width: 1280px)";
+const ROOM_DOCKED = "(min-width: 1660px)";
 const subscribe = (changed: () => void) => {
-  const media = window.matchMedia(ROOM);
-  media.addEventListener("change", changed);
-  return () => media.removeEventListener("change", changed);
+  const all = [ROOM, ROOM_DOCKED].map((q) => window.matchMedia(q));
+  for (const media of all) media.addEventListener("change", changed);
+  return () => {
+    for (const media of all) media.removeEventListener("change", changed);
+  };
 };
-/** Room for a panel beside the document. */
-export const useSideRoom = () => useSyncExternalStore(subscribe, () => window.matchMedia(ROOM).matches, () => false);
+/** Room for a panel beside the document, also with "Ask your brief" docked. */
+export const useSideRoom = (docked: boolean) => useSyncExternalStore(subscribe, () => window.matchMedia(docked ? ROOM_DOCKED : ROOM).matches, () => false);
 
 const toneOf = (status: DecisionStatus) => (status === "Missing" ? "missing" : status === "Unclear" ? "unclear" : "confirmed");
 const TEXT = { missing: "text-muted", unclear: "text-unclear-fg", confirmed: "text-ok-fg" };
