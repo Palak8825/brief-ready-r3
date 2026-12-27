@@ -31,11 +31,14 @@
 - Using the live site turned up 14 problems, each now fixed with a test ([list](docs/r3-testing.md#found-by-using-the-deployed-site)). The worst: a change note with a reason in it ("make it 1 February, we have a family wedding") was split into three and left the launch date Unclear.
 - One decision is now one item. The model splits lists as it likes, so code joins the parts again, using only the client's exact words.
 - Small talk is recognised by code before any AI call. The rule is narrow on purpose: any word about work sends the message to the AI.
+- One layout for a brief, with no change to the rules. From 1024 px: a 220 px rail with the stages, their state and counts, "All briefs" and "New brief", and a header with the brief's name (editable), its status and the one main action for that stage. Below that: a slim stage bar and the main action along the bottom. The main button exists once and only CSS moves it. Text columns are at most 760 px; Review and Client reply keep their side panel beside it.
+- README rewritten to be read in three minutes and followed by someone new; everything else it held is now in `docs/FEATURES.md`.
+- The mixed demo could open scrolled past its heading on a slow phone: the landing page was still scrolling when the conversation replaced it. It now jumps there at once.
 - Polish, with no change to the rules: a stage rail on desktop, one set of icons, grey shapes instead of "Loading", a logo mark, and helper text behind (i). Before and after pictures are in `docs/screenshots/polish/`.
 - Sign-off demo opened on Review and the tour pulled it back; now opens on Client reply. The tour is offered there in a link.
 - The docs said "Both" after "Cash or UPI?" stays Unclear. It gives "Cash and UPI", and they now say so.
 
-**Not done yet:** a repeat of the full trust run, uploads and a real phone on the deployed site, a chat exported from a real phone. See `docs/r3-testing.md`.
+**Not done yet:** a repeat of the full trust run, a real phone on the deployed site, a chat exported from a real phone. See `docs/r3-testing.md`.
 
 ## 2026-12-22: Fallback model for the transient retry
 

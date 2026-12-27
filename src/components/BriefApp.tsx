@@ -5,10 +5,10 @@ import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState 
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { AskBrief } from "@/components/AskBrief";
-import { ReviewScreen } from "@/components/ReviewScreen";
+import { ReviewScreen, unclearCount } from "@/components/ReviewScreen";
 import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
 import { nextStep } from "@/components/NextStep";
-import { RailNextStep, StageRail, useWide } from "@/components/StageRail";
+import { StageBar, StageRail, useWide } from "@/components/StageRail";
 import { ExampleBanner } from "@/components/ExampleBanner";
 import { hideTourStep, loadTour } from "@/components/tour-later";
 import { askPart, inputPart, TAB_PARTS } from "@/components/app-parts";
@@ -30,7 +30,7 @@ import { buildBriefDocument } from "@/lib/brief-document";
 import { suggestTitle, UNTITLED } from "@/lib/brief-title";
 import { plainError } from "@/lib/errors";
 import { carriesRequest, clearlySmallTalk, NO_DETAILS, NOT_A_REQUEST } from "@/lib/is-request";
-import { Pill, PrecomputedNote, STAGE_ICONS, STAGE_TONE } from "@/components/ui";
+import { btnPrimary, Pill, PrecomputedNote, STAGE_ICONS, STAGE_TONE } from "@/components/ui";
 import { readiness } from "@/lib/readiness";
 import { TitleOffer } from "@/components/TitleOffer";
 import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction } from "@/lib/brief-doc";
@@ -436,9 +436,8 @@ export default function BriefApp() {
     return askBook(buildBriefDocument({ title: "", date: new Date(), analysis: effective!, doc: doc!, edits, replies, history }), effective!, replies, doc!.questions, times?.createdAt);
   }, [effective, doc, edits, replies, confirmation, times]);
 
-  // A wide screen: the stage rail, and the place in it for Review's Next step card.
+  // A wide screen: the stage rail beside the page.
   const wide = useWide();
-  const [nextStepSlot, setNextStepSlot] = useState<HTMLElement | null>(null);
 
   // A second click before React re-renders the disabled button must not send a second request.
   const analyzing = useRef(false);
@@ -488,7 +487,8 @@ export default function BriefApp() {
     if (demo === "mixed") {
       if (result) startOver();
       setMixedDemo((n) => n + 1);
-      setTimeout(() => document.getElementById("mixed")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+      // At once: a scroll still moving when the conversation opens would carry that page down with it.
+      setTimeout(() => document.getElementById("mixed")?.scrollIntoView({ block: "start", behavior: "instant" }), 50);
     } else if (demo === "bakery") openExample();
     else if (demo === "cafe") {
       setText(CAFE_LOGO_REQUEST);
@@ -903,16 +903,11 @@ export default function BriefApp() {
 
   /** The questions, on Review. */
   const openQuestions = () => setView("review", () => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("client-questions")?.scrollIntoView({ block: "start" }))));
-  /** "Share for confirmation", on the Brief tab. */
-  const openShare = () =>
-    setView("brief", () =>
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          window.scrollTo({ top: 0 });
-          document.querySelector<HTMLElement>("[data-share-start]")?.focus();
-        }),
-      ),
-    );
+  /** The paste box, on Client reply, ready to type in. */
+  const openReplyBox = () => {
+    setReplyOpen(true);
+    setView("reply", () => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("reply")?.focus())));
+  };
 
   // Reply words on the Review tab: open the Client reply tab at that proposal (unfolding "Reviewed" if it is there).
   const openProposal = (id: string) => {
@@ -923,6 +918,36 @@ export default function BriefApp() {
         }),
       ),
     );
+  };
+
+  /** The main action where the screen has no button of its own for it. Review and the Brief bring theirs. */
+  function mainAction(): [label: string, go: () => void] | null {
+    if (view === "review" || view === "brief") return null;
+    const firstPending = replies.proposals.find((p) => p.state === "pending");
+    if (firstPending) return [`Review ${pending} update${pending === 1 ? "" : "s"}`, () => openProposal(firstPending.id)];
+    if (view === "reply") {
+      if (replies.texts.length > 0) return ["Open the final brief", () => setView("brief")];
+      return [waitingForReply ? "Paste a reply instead" : "Paste the client’s reply", openReplyBox];
+    }
+    const step = nextStep({ questions, pendingReplies: pending, messageCopied });
+    if (step === "send") return ["Go to the questions", openQuestions];
+    return step === "reply" ? ["Paste the client’s reply", openReplyBox] : ["Open the final brief", () => setView("brief")];
+  }
+  const action = mainAction();
+  const stages = {
+    view,
+    status: {
+      unclear: unclearCount(effective),
+      questions,
+      sent: messageCopied || confirmation.shares.length > 0,
+      ready: readiness(effective, edits).ready,
+      replies: replies.texts.length,
+      pending,
+      agreed: agreement.stage === "Agreed",
+      suggestions: suggestionCount(effective, edits),
+    },
+    onView: (next: View) => setView(next),
+    onSend: openQuestions,
   };
 
   /** A source in "Ask your brief": the line, on Review, outlined for a moment. */
@@ -938,21 +963,35 @@ export default function BriefApp() {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
-      <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={setView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} openSuggestions={suggestionCount(effective, edits)} checklist={view === "review" && <ChecklistBar result={effective} onChange={changeProjectType} />} tabs={!wide} agreement={wide && <Pill tone={STAGE_TONE[agreement.stage]} icon={STAGE_ICONS[agreement.stage]}>{agreement.stage}</Pill>} onShare={wide && view !== "brief" ? openShare : undefined} />
+    // --bar: how much of the screen's bottom the main action and Ask your brief take, for the toasts above them.
+    <div className="flex flex-1 flex-col [--bar:7rem] lg:[--bar:0rem]">
+      <AppHeader
+        project={headerTitle(currentId, briefTitle, doc)}
+        onRename={renameOpenBrief}
+        onNewRequest={startOver}
+        onHowItWorks={requestTour}
+        briefCount={briefCount}
+        checklist={view === "review" && <ChecklistBar result={effective} onChange={changeProjectType} />}
+        wide={wide}
+        agreement={
+          wide && (
+            <Pill tone={STAGE_TONE[agreement.stage]} icon={STAGE_ICONS[agreement.stage]}>
+              {agreement.stage}
+            </Pill>
+          )
+        }
+        action={
+          action && (
+            <button type="button" className={btnPrimary} onClick={action[1]}>
+              {action[0]} <span aria-hidden>→</span>
+            </button>
+          )
+        }
+      />
+      {!wide && <StageBar {...stages} />}
       <div className={wide ? "mx-auto flex w-full max-w-[1440px] items-start gap-5 px-6 pt-3 print:block print:p-0" : "contents"}>
-      {wide && (
-        <StageRail
-          view={view}
-          status={{ questions, sent: messageCopied || confirmation.shares.length > 0, ready: readiness(effective, edits).ready, replies: replies.texts.length, pending, agreed: agreement.stage === "Agreed", suggestions: suggestionCount(effective, edits) }}
-          onView={setView}
-          onSend={openQuestions}
-          slotRef={setNextStepSlot}
-        >
-          {view !== "review" && <RailNextStep step={nextStep({ questions, pendingReplies: pending, messageCopied })} view={view} onView={setView} onSend={openQuestions} />}
-        </StageRail>
-      )}
-      <div className={wide ? "flex min-w-0 flex-1 flex-col pb-40 break-words print:p-0" : "mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-40 break-words print:p-0"}>
+      {wide && <StageRail {...stages} onNewBrief={startOver} briefCount={briefCount} />}
+      <div className={wide ? "flex max-w-[1120px] min-w-0 flex-1 flex-col pb-40 break-words print:p-0" : "mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-40 break-words print:p-0"}>
         {saveNotice}
         {tabFailed && (
           <p role="alert" data-tab-failed className="mt-6 self-start rounded-xl border border-out-line bg-out-card px-4 py-3 text-out-fg print:hidden">
@@ -1016,7 +1055,6 @@ export default function BriefApp() {
               onReplyAction={replyAction}
               pendingReplies={pending}
               messageCopied={messageCopied}
-              nextStepSlot={wide ? nextStepSlot : null}
               onOpenReply={() => {
                 setView("reply");
                 setReplyOpen(pending === 0);

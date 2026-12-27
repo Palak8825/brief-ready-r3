@@ -13,7 +13,7 @@ export interface AskBriefProps {
   onOpenLine: (id: string) => void;
   onOpenReview: () => void;
   onAddQuestion: (text: string) => void;
-  /** The Undo toast is up: the button moves above it on a phone. */
+  /** The Undo toast is up: the button moves above it below 1024 px. */
   raised?: boolean;
 }
 
@@ -41,7 +41,7 @@ export function AskBrief({ raised = false, book: makeBook, ...props }: AskBriefP
           if (askPart.ready()) show();
           else askPart.load().then(show, () => setFailed(true));
         }}
-        className={`fixed right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-ink bg-ink px-4 text-[15px] font-semibold text-white shadow-lg hover:bg-ink-soft sm:bottom-5 print:hidden ${raised ? "bottom-20" : "bottom-4"}`}
+        className={`fixed right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-ink bg-ink px-4 text-[15px] font-semibold text-white shadow-lg hover:bg-ink-soft lg:bottom-5 print:hidden ${raised ? "bottom-36" : "bottom-20"}`}
       >
         <MessageCircleQuestionMark aria-hidden className="size-4 shrink-0" />
         {failed ? "Couldn’t load. Try again" : "Ask your brief"}

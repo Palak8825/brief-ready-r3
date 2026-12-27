@@ -17,9 +17,9 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | New screens | `src/lib/r3-ui.test.ts` | 22 |
 | First fixes | `src/lib/r3-0-basics.test.ts` | 12 |
 | Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 61 |
-| Stage rail, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 15 |
+| Stages and header, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 15 |
 
-`npm run test:e2e` (Playwright): **18 of 18 pass**. Nine journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **20 of 20 pass**. Ten journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
@@ -29,6 +29,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)" |
 | Sign-off demo, first visit | Client reply is open with the sample reply in view, the tour starts only when asked, and a refresh stays there |
 | Demo links | The bakery and logo demos open on Review, the mixed one on its conversation |
+| The stages | The current one is marked, the next one opens, a refresh stays there, and the main button is there once: in the header on a desktop, along the bottom on a phone |
 | Refresh and Back | The tab and the brief are kept |
 | Pages that don't exist, a brief that isn't here, a cut link | Each says so |
 | Judges' page and trust report | Every live check on the Proof tab passes |
@@ -263,6 +264,6 @@ Most of the demo's gain is one change: it now opens straight on Client reply, wi
 
 ## Not tested yet
 
-- **On the deployed site:** uploading a voice note or screenshots, a real phone, and the link preview in WhatsApp.
+- **On the deployed site:** a real phone, and the link preview in WhatsApp. (Uploads were tried there on 27 December with the made-up sample files: the voice note was written out by Sarvam in 1.7 s, and the screenshot came back with every bubble on the right side.)
 - **A chat exported from a real phone**, and real client voice notes. The demo files are made up.
 - **A real person** using it without help.

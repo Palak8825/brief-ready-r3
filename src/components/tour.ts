@@ -21,8 +21,9 @@ function scrollForStep(element: Element | undefined, smooth: boolean): void {
   // Floating steps get driver.js's centred placeholder: nothing to scroll to.
   if (!element || element.id === "driver-dummy-element") return;
   const r = element.getBoundingClientRect();
-  const header = document.querySelector("header");
-  const bar = header && getComputedStyle(header).position === "sticky" && !element.closest("[data-stage-rail]") ? header.offsetHeight : 0;
+  // What stays at the top while the page scrolls: the header on a wide screen, the stage bar on a narrow one.
+  const stuck = [...document.querySelectorAll<HTMLElement>("header, [data-stage-bar]")].find((e) => getComputedStyle(e).position === "sticky");
+  const bar = stuck && !element.closest("[data-stage-rail], [data-stage-bar]") ? stuck.offsetHeight : 0;
   const top = tourScrollTop({
     top: r.top,
     height: r.height,

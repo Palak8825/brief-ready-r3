@@ -3,7 +3,7 @@ import { RATE_LIMITED, type RateLimitedResponse } from "./rate-limit-message";
 /**
  * Server-only. Per-IP sliding-window limits for the AI routes and the confirmation replies, held in
  * memory per server instance: a soft guard against one network burning the
- * Gemini quota, not a hard quota (see README, Known limitations).
+ * Gemini quota, not a hard quota (see docs/FEATURES.md, Limitations).
  * Nothing here is logged: no IP, no request text.
  */
 

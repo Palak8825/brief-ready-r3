@@ -246,10 +246,9 @@ describe("a decision's value never repeats its own name", () => {
   });
 });
 
-describe("the tabs", () => {
-  it("Suggestions sits between Review and Client reply; the message never calls a brief signed off", () => {
-    const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: "Salon", view: "review", onView: () => {}, onNewRequest: () => {} })));
-    expect(header).toMatch(/Review Suggestions Client reply Brief/);
+describe("the header and Review", () => {
+  it("each screen names itself in the browser tab; the message never calls a brief signed off", () => {
+    const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: "Salon", onNewRequest: () => {} })));
     expect(viewTitle("reply", "Salon")).toBe("Client reply · Salon");
     const review = textOf(renderToStaticMarkup(createElement(ReviewScreen, { result: example, doc: buildBriefDoc(example, EMPTY_EDITS), dispatch: () => {} })));
     expect(`${header} ${review}`).not.toMatch(/signed off by the client|legally binding/i);

@@ -2,40 +2,43 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AppHeader } from "@/components/AppHeader";
-import { RailNextStep, StageRail, stagesOf, type StageStatus } from "@/components/StageRail";
+import { StageRail, stagesOf, type StageStatus } from "@/components/StageRail";
 
 const noop = () => {};
-const at = (s: Partial<StageStatus> = {}): StageStatus => ({ questions: 0, sent: false, ready: false, replies: 0, pending: 0, agreed: false, suggestions: 0, ...s });
+const at = (s: Partial<StageStatus> = {}): StageStatus => ({ unclear: 0, questions: 0, sent: false, ready: false, replies: 0, pending: 0, agreed: false, suggestions: 0, ...s });
 
 describe("the stage rail (1024 px and wider)", () => {
   const row = (s: Partial<StageStatus>) => stagesOf(at(s)).map((x) => `${x.label}${x.done ? " ✓" : ""}${x.count ? ` ${x.count}` : ""}`).join(" | ");
 
   it.each([
-    ["a new brief", { questions: 5 }, "Review | Send 5 | Client reply | Brief"],
-    ["questions sent", { questions: 5, sent: true }, "Review ✓ | Send ✓ | Client reply | Brief"],
+    ["a new brief", { unclear: 3, questions: 5 }, "Review 3 | Send 5 | Client reply | Brief"],
+    ["questions sent", { unclear: 3, questions: 5, sent: true }, "Review ✓ | Send ✓ | Client reply | Brief"],
     ["a reply with one update waiting", { sent: true, replies: 1, pending: 1 }, "Review ✓ | Send ✓ | Client reply 1 | Brief"],
     ["everything agreed", { sent: true, ready: true, replies: 1, agreed: true }, "Review ✓ | Send ✓ | Client reply ✓ | Brief ✓"],
   ])("%s", (_, status, expected) => expect(row(status)).toBe(expected));
 
+  const props = { onView: noop, onSend: noop, onNewBrief: noop };
+  const rail = (status: Partial<StageStatus>, view: "review" | "suggestions" = "review") => renderToStaticMarkup(createElement(StageRail, { ...props, view, status: at(status), briefCount: 3 }));
+
   it("no stage is ever disabled, and a finished one says so to a screen reader", () => {
-    const html = renderToStaticMarkup(createElement(StageRail, { view: "review", status: at({ sent: true }), onView: noop, onSend: noop, slotRef: () => {} }));
-    expect(html).not.toContain("disabled");
-    expect(html).toContain("· done");
+    expect(rail({ sent: true })).not.toContain("disabled");
+    expect(rail({ sent: true })).toContain("· done");
   });
 
-  it("the next step has a button only on the other tabs", () => {
-    const next = (view: "reply" | "brief") => renderToStaticMarkup(createElement(RailNextStep, { step: "updates", view, onView: noop, onSend: noop }));
-    expect(next("brief")).toContain("Review the updates</button>");
-    expect(next("reply")).not.toContain("<button");
+  it("one stage is the current one, and all briefs and a new one are under the stages", () => {
+    expect(rail({}).match(/aria-current/g)).toHaveLength(1);
+    expect(rail({})).toMatch(/aria-current="step" data-stage="review"/);
+    expect(rail({}, "suggestions").match(/aria-current/g)).toHaveLength(1);
+    expect(rail({})).toMatch(/<\/nav>.*href="\/briefs".*All briefs.*3.*New brief/);
   });
 });
 
-describe("top bar", () => {
-  const bar = (tabs: boolean) => renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "review", onView: noop, onNewRequest: noop, tabs, agreement: "Draft", onShare: tabs ? undefined : noop }));
+describe("the header", () => {
+  const bar = (wide: boolean) => renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", onRename: noop, onNewRequest: noop, wide, agreement: "Draft", action: "Go" }));
 
-  it("wide: the name, the agreement and Share, with no tabs; a phone keeps its tabs", () => {
-    expect(bar(false)).toMatch(/Bakery.*Draft.*Share with client/);
-    expect(bar(false)).not.toContain('aria-label="View"');
-    expect(bar(true)).toContain('aria-label="View"');
+  it("wide: the name with Edit, the status, then the main action; the briefs are in the rail, on a phone in the header", () => {
+    expect(bar(true)).toMatch(/Bakery.*Edit.*Draft.*data-main-action="true".*Go/);
+    expect(bar(true)).not.toMatch(/My briefs|New request/);
+    expect(bar(false)).toMatch(/My briefs.*New request.*data-main-action="true".*Go/);
   });
 });

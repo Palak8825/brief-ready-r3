@@ -2,7 +2,6 @@
 
 import { CircleAlert, Clock } from "@/components/icons";
 import { Fragment, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { ClientMessage, itemRowId } from "@/components/ClientMessage";
 import { ConflictCard } from "@/components/ConflictCard";
 import { MessageToneToggle, useMessageTone } from "@/components/MessageTone";
@@ -60,6 +59,8 @@ export function statusTip(name: string): string | undefined {
 
 /** The client agreed to it, for a later phase: shown as Later, not as something left to clear up. */
 const isLater = (item: BriefItem) => parkedKind(item) === "deferred";
+/** Unclear on Review: without what was put off until later. */
+export const unclearCount = (result: { items: BriefItem[] }) => result.items.filter((i) => i.status === "Unclear" && !isLater(i)).length;
 
 /** "Visual style: \"modern\"" → "Visual style" when the reasons already name the vague word. */
 function unclearTitle(item: BriefItem): string {
@@ -983,7 +984,6 @@ export function ReviewScreen({
   messageCopied = false,
   onOpenReply,
   onOpenBrief,
-  nextStepSlot = null,
 }: {
   result: AnalyzeResponse;
   /** The brief's title, for the email's subject. Default: the project's name. */
@@ -1013,14 +1013,12 @@ export function ReviewScreen({
   messageCopied?: boolean;
   onOpenReply?: () => void;
   onOpenBrief?: () => void;
-  /** On a wide screen, the place in the stage rail for the Next step card. */
-  nextStepSlot?: HTMLElement | null;
 }) {
   const count = (status: BriefItem["status"]) => result.items.filter((i) => i.status === status).length;
   const laterCount = result.items.filter(isLater).length;
   const counts: Record<string, number> = {
     Confirmed: count("Confirmed"),
-    Unclear: count("Unclear") - laterCount,
+    Unclear: unclearCount(result),
     Later: laterCount,
     Missing: result.checklist.filter((r) => r.state === "Missing").length,
     "Out of scope": count("OutOfScope"),
@@ -1056,7 +1054,7 @@ export function ReviewScreen({
           <p data-detected className="-mb-1 px-1 text-sm text-muted">
             <DetectedLine result={result} />
           </p>
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_1fr] xl:gap-x-5">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,760px)_340px] xl:grid-rows-[auto_1fr] xl:gap-x-5">
             <div className="flex min-w-0 flex-col gap-4">
               <section aria-label="Summary" data-readiness={verdict.ready ? "ready" : "blocked"} className={`${card} flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-l-4 px-[18px] py-3 ${verdict.ready ? "border-l-ok-dot" : "border-l-out-dot"}`}>
                 <Verdict verdict={verdict} />
@@ -1113,7 +1111,7 @@ export function ReviewScreen({
             <div className="flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
               <Conflicts result={result} proposals={proposals ?? []} dispatch={dispatch} onReplyAction={onReplyAction} />
               <Selected doc={doc} result={result} dispatch={dispatch} fallback={initial?.targets[0]} chosen={edits.chosen} />
-              {nextStepSlot ? createPortal(next, nextStepSlot) : next}
+              {next}
               <SendToClient doc={doc} result={result} dispatch={dispatch} />
             </div>
             {onOpenSuggestions && <SuggestedBlock result={result} edits={edits} dispatch={dispatch} onOpen={onOpenSuggestions} />}
