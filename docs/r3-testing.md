@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,213 tests pass** (65 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,214 tests pass** (65 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -16,7 +16,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Dates, budgets, repeats, off-topic, backup | `src/lib/r3-reliability.test.ts` | 39 |
 | New screens | `src/lib/r3-ui.test.ts` | 22 |
 | First fixes | `src/lib/r3-0-basics.test.ts` | 12 |
-| Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 46 |
+| Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 47 |
 
 `npm run test:e2e` (Playwright): **12 of 12 pass**. Six journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
 
@@ -151,7 +151,7 @@ The plain answers were read by Claude Code, not yet by a person, with doubtful c
 
 ### Found by using the deployed site
 
-Each has an automated test. The fixes were then checked in a browser on the local production build.
+Each has an automated test. The sign-off fixes, the small talk check and the judges' numbers were then checked again on the deployed site; the rest on the local production build.
 
 | Problem | Now |
 |---|---|
@@ -211,6 +211,7 @@ https://brief-ready-r3.vercel.app, tested on 27 December 2026, before the fixes 
 | Stop sharing | "This link was turned off by Asha" |
 | Our own text: a flower shop website (live AI, desktop only) | 3.5 s: 4 Confirmed, 1 Unclear, 6 Missing |
 | Main AI model out of requests | The backup model answered, in 2.6 s |
+| After those fixes: a salon's message (live AI, 4.0 s), and the client asks on the link for "1 February, we have a family wedding" | One change card for the launch date; the reply arrived in about 17 s. Accepted: 1 February 2027, Settled, "3 of 4 points agreed, 1 changed". Then the link was turned off |
 | Home, client's page, My briefs, For judges, Trust report | All open. An unknown address gives a not-found page |
 
 No sideways scrolling and no console errors in the demos.
