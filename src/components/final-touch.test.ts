@@ -72,6 +72,11 @@ describe("From chat to brief: plays by itself only where it can", () => {
     expect(css).toMatch(/\.walk-progress \{/);
     expect(css.match(/@keyframes walk[\w-]* \{[\s\S]*?\n\}/)![0]).toMatch(/transform: scaleX\(/);
   });
+
+  it("the steps still to come are grey by colour, never faded: faded text drops below 4.5:1", () => {
+    const src = readFileSync(new URL("./LandingStory.tsx", import.meta.url), "utf8");
+    expect(src).not.toMatch(/\bopacity-\d|transition-opacity|animate-/);
+  });
 });
 
 describe("a hedged item shows its reason in the sorted list", () => {
