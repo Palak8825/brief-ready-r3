@@ -9,6 +9,7 @@ import { Busy, CheckConversation, DEMO_FILES, partName, SourceIcon, useMixedConv
 import { LoadingSteps } from "@/components/LoadingSteps";
 import { NO_DETAILS, NOT_A_REQUEST, soundsLikeWork } from "@/lib/is-request";
 import { StoryTour } from "@/components/StoryTour";
+import { useFileDrop } from "@/components/useFileDrop";
 import { btnPrimary, btnSecondary, pageTitle } from "@/components/ui";
 import type { ConversationMessage } from "@/lib/conversation";
 import { MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/lib/limits";
@@ -85,6 +86,7 @@ export function InputScreen({
   const mixed = useMixedConversation({ text, autoExample: mixedExample });
   // While the example opens or a file is read, the box and buttons wait like during an analysis.
   const loading = analyzing || openingExample || mixed.busy !== null;
+  const dropping = useFileDrop((files) => void mixed.add(files), !loading && !mixed.checking);
   const length = text.trim().length;
   const attached = mixed.parts.length > 0;
   const hasChat = mixed.parts.some((p) => p.part.kind === "whatsapp");
@@ -166,7 +168,13 @@ export function InputScreen({
         <LandingHeadline />
 
         <div className="mt-8 flex w-full max-w-[720px] flex-col gap-3">
-          <div id="mixed" className="scroll-mt-6 rounded-xl border border-line bg-white p-3.5 text-left shadow-lg focus-within:border-line-strong">
+          <div id="mixed" className="relative scroll-mt-6 rounded-xl border border-line bg-white p-3.5 text-left shadow-lg focus-within:border-line-strong">
+            {dropping && (
+              <div data-drop className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink bg-white/95 text-center">
+                <span className="text-lg font-semibold text-ink">Drop to add</span>
+                <span className="text-sm text-muted">Screenshots, a voice note or a WhatsApp export (.zip or .txt)</span>
+              </div>
+            )}
             <label htmlFor="request" className="sr-only">
               Client request
             </label>

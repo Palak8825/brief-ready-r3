@@ -334,3 +334,61 @@ test("the Brief's side panel: what is open, a jump to each decision, and one set
   await side.getByRole("button", { name: "Ask the client" }).click();
   await expect(page.locator("#client-questions")).toBeInViewport();
 });
+
+test("keys on Client reply: move, accept, reject and undo, never while typing", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 1024, "keys are for a keyboard");
+  await page.goto("/?example&notour");
+  await tab(page, /^Client reply/).click();
+  await page.getByRole("button", { name: "Try a sample reply" }).click();
+  await page.getByRole("button", { name: /^Match/ }).click();
+  const cards = page.locator("#client-reply [data-update]");
+  await expect(cards.first()).toBeVisible();
+  await expect(page.locator("[data-reply-keys]")).toContainText("accept");
+  const all = await cards.count();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  // With no card picked, A only goes to the first one: nothing is accepted unseen.
+  await page.keyboard.press("a");
+  await expect(cards.first()).toBeFocused();
+  await expect(cards).toHaveCount(all);
+  await page.keyboard.press("j");
+  await expect(cards.nth(1)).toBeFocused();
+  await page.keyboard.press("k");
+  await expect(cards.first()).toBeFocused();
+
+  await page.keyboard.press("a");
+  await expect(cards).toHaveCount(all - 1);
+  await expect(cards.first()).toBeFocused();
+  await page.keyboard.press("u");
+  await expect(cards).toHaveCount(all);
+  await page.keyboard.press("j");
+  await page.keyboard.press("r");
+  await expect(cards).toHaveCount(all - 1);
+  await page.keyboard.press("?");
+  await expect(page.locator("[data-reply-keys]")).toContainText("next or previous update");
+
+  // In the reply box they are letters.
+  await page.locator("#reply").click();
+  await page.keyboard.type("kar aur jaldi");
+  await expect(cards).toHaveCount(all - 1);
+  await expect(page.locator("#reply")).toHaveValue("kar aur jaldi");
+});
+
+test("a file dropped anywhere on the landing page is added, and the page stays", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#request")).toBeEnabled();
+  const drag = (type: string) =>
+    page.evaluate((name) => {
+      const data = new DataTransfer();
+      data.items.add(new File(["27/12/2026, 10:00 - Riya: Need a website for my bakery\n27/12/2026, 10:01 - Riya: Launch by 15 January\n"], "WhatsApp Chat with Riya.txt", { type: "text/plain" }));
+      document.querySelector("h1")!.dispatchEvent(new DragEvent(name, { dataTransfer: data, bubbles: true, cancelable: true }));
+    }, type);
+  await expect(async () => {
+    await drag("dragenter");
+    await expect(page.locator("[data-drop]")).toContainText("Drop to add", { timeout: 500 });
+  }).toPass();
+  await drag("drop");
+  await expect(page.locator("[data-drop]")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Added" })).toContainText("2 messages");
+  await expect(page).toHaveURL(/\/$/);
+});

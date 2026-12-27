@@ -7,6 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { plainError } from "@/lib/errors";
 import { proposalCardId } from "@/components/ClientMessage";
 import { DecideForm } from "@/components/DecideForm";
+import { ReplyKeys } from "@/components/ReplyKeys";
 import { ReplyMedia, useReplyMedia } from "@/components/ReplyMedia";
 import { SourceButton } from "@/components/SourceHighlight";
 import { useRelabel, useSourceLabel } from "@/components/SourceLabels";
@@ -364,10 +365,10 @@ function ProposalCard({
               <Side title="After" items={evidence} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={btnPrimary} aria-label={ask("Use the reply")} onClick={() => onAction({ type: conflict ? "useReply" : "accept", id: p.id })}>
+              <button type="button" className={btnPrimary} data-key="a" aria-label={ask("Use the reply")} onClick={() => onAction({ type: conflict ? "useReply" : "accept", id: p.id })}>
                 Use the reply
               </button>
-              <button type="button" className={btnSecondary} aria-label={ask("Keep the original")} onClick={() => onAction({ type: conflict ? "keepOriginal" : "reject", id: p.id })}>
+              <button type="button" className={btnSecondary} data-key="r" aria-label={ask("Keep the original")} onClick={() => onAction({ type: conflict ? "keepOriginal" : "reject", id: p.id })}>
                 Keep the original
               </button>
               <span className="text-sm text-muted">You choose. The AI never picks.</span>
@@ -422,7 +423,7 @@ function ProposalCard({
                   <button type="button" className={btnSecondary} aria-label={ask("Ask instead")} title="Keep their words, still to be confirmed, and add the follow-up question" onClick={() => onAction({ type: "accept", id: p.id })}>
                     Ask instead
                   </button>
-                  <button type="button" className={btnMuted} aria-label={ask("Reject")} onClick={() => onAction({ type: "reject", id: p.id })}>
+                  <button type="button" className={btnMuted} data-key="r" aria-label={ask("Reject")} onClick={() => onAction({ type: "reject", id: p.id })}>
                     Reject
                   </button>
                 </div>
@@ -444,16 +445,16 @@ function ProposalCard({
                 <button type="button" className={btnSecondary} aria-label={ask("Ask again")} title="Keep their words, still to be confirmed, and add the follow-up question" onClick={() => onAction({ type: "accept", id: p.id })}>
                   Ask again
                 </button>
-                <button type="button" className={btnMuted} aria-label={ask("Reject")} onClick={() => onAction({ type: "reject", id: p.id })}>
+                <button type="button" className={btnMuted} data-key="r" aria-label={ask("Reject")} onClick={() => onAction({ type: "reject", id: p.id })}>
                   Reject
                 </button>
               </div>
             ) : (
               <div data-tour="decide" className="flex flex-wrap items-center gap-1">
-                <button type="button" className={btnSecondary} aria-label={ask("Accept")} data-tour="accept" onClick={() => onAction({ type: "accept", id: p.id })}>
+                <button type="button" className={btnSecondary} data-key="a" aria-label={ask("Accept")} data-tour="accept" onClick={() => onAction({ type: "accept", id: p.id })}>
                   Accept
                 </button>
-                <button type="button" className={btnMuted} aria-label={ask("Reject")} onClick={() => onAction({ type: "reject", id: p.id })}>
+                <button type="button" className={btnMuted} data-key="r" aria-label={ask("Reject")} onClick={() => onAction({ type: "reject", id: p.id })}>
                   Reject
                 </button>
                 {p.status === "Partial" && (
@@ -775,6 +776,7 @@ export function ReplyMatcher({
                 ))}
               </ul>
             )}
+            <ReplyKeys pending={pending} />
             {(link?.unsure ?? []).length > 0 && (
               <section data-client-unsure className={`${card} flex flex-col gap-1.5 px-[18px] py-4`}>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

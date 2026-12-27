@@ -20,7 +20,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Stages and header, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 16 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **25 of 25 pass**. Twelve journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), and one for the wide screen's rail, with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **28 of 28 pass**. 13 journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), and two for the wide screen only (the rail and the keys), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
@@ -31,6 +31,8 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | The rail (wide screen) | Every item opens what it names. The name is kept, and a deleted brief comes back from the backup |
 | Both sides at once | The client's reply reaches the brief beside it within 8 seconds, and "Start again" clears it. On a phone: a link to each side |
 | The Brief's side panel | It jumps to a decision, "Ask the client" opens the questions, and there is only one set of export buttons |
+| Keys on Client reply (wide screen) | J and K move, A accepts, R rejects, U undoes. With no update picked, A changes nothing, and in the reply box the keys are letters |
+| Dropping a file | Dropped anywhere on the landing page, a chat export is added and the page stays |
 | Sign-off demo, first visit | Client reply is open with the sample reply in view, the tour starts only when asked, and a refresh stays there |
 | Demo links | The bakery and logo demos open on Review, the mixed one on its conversation |
 | The stages | The current one is marked, the next one opens, a refresh stays there, and the main button is there once: in the header on a desktop, along the bottom on a phone |
