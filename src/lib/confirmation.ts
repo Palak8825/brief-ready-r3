@@ -465,13 +465,13 @@ export type AgreementStage = "Draft" | "Sent to client" | "Client replied" | "Ag
 
 export interface Agreement {
   stage: AgreementStage;
-  /** "5 of 6 confirmed, 1 change requested". */
+  /** "5 of 6 confirmed, 1 change requested"; "1 change accepted" once agreed. */
   detail: string | null;
 }
 
 /**
  * Draft → Sent to client → Client replied (updates waiting for you) →
- * Agreed (every item marked correct) / Partially agreed. From the latest reply.
+ * Agreed (every item marked correct, or changed and the change accepted) / Partially agreed. From the latest reply.
  */
 export function agreementOf(state: ConfirmationState | undefined, replies: Pick<ReplyState, "proposals">): Agreement {
   if (!state || state.shares.length === 0) return { stage: "Draft", detail: null };
@@ -486,6 +486,11 @@ export function agreementOf(state: ConfirmationState | undefined, replies: Pick<
   if (last.unsure?.length) parts.push(`${last.unsure.length} not sure`);
   const detail = parts.join(", ");
   if (pending) return { stage: "Client replied", detail };
+  // Every point was marked correct, or changed by the client and accepted by you: both sides now say the same.
+  const own = replies.proposals.filter((p: Proposal) => p.round === last.round && p.confirmation?.action === "change");
+  const changes = new Set(last.changes).size;
+  if (changes > 0 && !last.unsure?.length && new Set(own.map((p) => p.confirmation!.line)).size === changes && own.every((p) => p.state === "accepted") && last.confirmed.length + changes === last.total)
+    return { stage: "Agreed", detail: `${changes} change${changes === 1 ? "" : "s"} accepted` };
   const agreed = last.total > 0 && last.confirmed.length === last.total && last.changes.length === 0;
   return { stage: agreed ? "Agreed" : "Partially agreed", detail };
 }

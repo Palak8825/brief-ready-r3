@@ -307,7 +307,7 @@ function BriefCard({
         {brief.lastReplyAt && <> · Last reply {formatDay(brief.lastReplyAt)}</>}
       </p>
       <p className="font-mono text-[13px] text-body">
-        {settled.num} of {settled.den} settled
+        {settled.num} of {settled.den} decisions settled
       </p>
       {confirming ? (
         <div role="group" aria-label="Confirm delete" className="flex flex-wrap items-center gap-2 rounded-lg border border-out-line bg-out-card px-3 py-2 text-sm text-out-fg">

@@ -497,8 +497,8 @@ export default function BriefApp() {
       // The box keeps what was typed until the conversation's brief opens: a failed try can be checked and sent again.
       if (spans) setText(input);
       // Each analysis is a new saved brief, and the open one.
-      // The example always reuses its one brief (reset to a fresh run); any other request gets a new one.
-      const id = briefIdFor(input);
+      // The example and the demos reuse their one brief (reset to a fresh run); any other request gets a new one.
+      const id = briefIdFor(input, raw.meta.precomputed ? (input === CAFE_LOGO_REQUEST ? "cafe" : "mixed") : null);
       persist((s) => createBrief(s, { request: input, analysis }, new Date(), id).store);
       setCurrentId(id);
       setBriefTitle(defaultTitle(input, analysis));
@@ -896,7 +896,7 @@ export default function BriefApp() {
   return (
     <div className="flex flex-1 flex-col">
       <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={setView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} openSuggestions={suggestionCount(effective, edits)} checklist={view === "review" && <ChecklistBar result={effective} onChange={changeProjectType} />} />
-      <div className="mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-24 break-words print:p-0">
+      <div className="mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-40 break-words print:p-0">
         {saveNotice}
         {tabFailed && (
           <p role="alert" data-tab-failed className="mt-6 self-start rounded-xl border border-out-line bg-out-card px-4 py-3 text-out-fg print:hidden">

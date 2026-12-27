@@ -25,6 +25,7 @@ import {
   type ConfirmStatus,
   type Mark,
 } from "@/lib/confirm-link";
+import { noteSampleAnswered } from "@/lib/sample-link";
 
 /**
  * /confirm#<payload>.<link id>: the client's side of the confirmation link.
@@ -489,6 +490,7 @@ export default function ConfirmPage() {
     busy.current = false;
     // Turned off while the page was open: nothing was stored, and the page says why.
     if (!result.ok && result.off) return setLoad({ state: "off", title: payload.title, ...(payload.from && { from: payload.from }) });
+    if (result.ok) noteSampleAnswered(linkId);
     setSending(result.ok ? "sent" : "copy");
   }
 

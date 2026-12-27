@@ -126,11 +126,11 @@ describe("review screen", () => {
   it("plain-language labels: the counts with the legend behind an info button, Settled with a worked example", () => {
     const result = analysis();
     const text = renderReview();
-    expect(text).toMatch(/4 of 13 settled i 3 Confirmed 2 Unclear 1 Later 6 Missing 2 Out of scope i/);
+    expect(text).toMatch(/4 of 13 decisions settled i 3 Confirmed 2 Unclear 1 Later 6 Missing 2 Out of scope i/);
     const html = renderToStaticMarkup(createElement(ReviewScreen, { result, doc: buildBriefDoc(result, EMPTY_EDITS), dispatch: () => {} }));
     expect(html).toContain('aria-label="About this count"');
     expect(html).toContain('aria-label="What the statuses mean"');
-    expect(scoreTip({ num: 4, den: 11 })).toContain("4 of 11: 4 of the 11 decisions this project needs are settled.");
+    expect(scoreTip({ num: 4, den: 11 })).toContain("4 of 11: 4 of the 11 decisions on this project’s checklist are settled.");
     // Said once, in the statuses' tooltip.
     expect(CONFIRMED_MEANS).toBe("Confirmed means stated in the client’s message and passed the evidence checks. It is not yet signed off by the client.");
     expect(text).not.toContain("Confirmed means");
@@ -906,7 +906,7 @@ describe("My briefs dashboard", () => {
     expect(card).toContain("Brief 1");
     expect(card).toMatch(/Created 21 Dec 2026 · Updated 21 Dec 2026, \d\d:\d\d · Last reply 21 Dec 2026/);
     const a = analysis();
-    expect(card).toContain(`${a.resolution.num} of ${a.resolution.den} settled`);
+    expect(card).toContain(`${a.resolution.num} of ${a.resolution.den} decisions settled`);
     expect(card).toContain("Questions to send");
     expect(card).toMatch(/Open Brief 1\s+Duplicate\s+Rename\s+Delete/);
     expect(dash([b])).toContain('href="/?brief=b1"');

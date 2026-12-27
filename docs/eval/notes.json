@@ -1,0 +1,9 @@
+{
+ "codeVersion": "0dd7a94b",
+ "notes": {
+  "en-yoga": "The AI didn’t flag “calm” as a vague word, so the style passed as settled. Since this run, code has its own list of such words. Tried again on the live AI, this message came back Unclear. The full run hasn’t been repeated yet, so the number above still counts it.",
+  "en-restaurant": "The AI left the table reservations out, so nothing was made up, but a request was missed.",
+  "ch-yes": "The client only answered “Yes”. BriefReady asks again when it isn’t sure what a short answer settles.",
+  "notRun": "The free AI limit for the day ran out before the last one, a Hinglish message with instructions aimed at the AI. It is left out, not counted as right."
+ }
+}

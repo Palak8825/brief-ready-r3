@@ -318,14 +318,14 @@ function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: {
 }
 
 /** The agreement record, word for word as in Copy, .md and PDF: a bar over the document on screen, at the foot of the printed page. */
-function AgreementRecordLines({ lines, stage, times, onShare, foot = false }: { lines: readonly string[]; stage?: AgreementStage; times?: string; onShare?: () => void; foot?: boolean }) {
+function AgreementRecordLines({ lines, stage, detail, times, onShare, foot = false }: { lines: readonly string[]; stage?: AgreementStage; /** "3 changes accepted", beside "Agreed". */ detail?: string | null; times?: string; onShare?: () => void; foot?: boolean }) {
   if (lines.length === 0) return null;
   const edited = lines.includes(EDITED_AFTER);
   return (
     <div data-agreement-record={foot ? "print" : "screen"} className={foot ? "hidden border-t border-line pt-3 text-[13px] text-body print:block" : `flex flex-col gap-1.5 rounded-xl border border-l-4 border-line bg-white px-[18px] py-3 text-[15px] text-body print:hidden ${edited ? "border-l-unclear-dot" : "border-l-ok-dot"}`}>
       {stage && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <Pill tone={edited ? "unclear" : stage === "Agreed" ? "confirmed" : STAGE_TONE[stage]}>{stage === "Agreed" ? "Agreed by client" : stage}</Pill>
+          <Pill tone={edited ? "unclear" : stage === "Agreed" ? "confirmed" : STAGE_TONE[stage]}>{stage === "Agreed" ? (detail?.includes("accepted") ? `Agreed (${detail})` : "Agreed by client") : stage}</Pill>
           {times && <span className="text-sm text-muted">{times}</span>}
         </div>
       )}
@@ -789,6 +789,7 @@ export function BriefScreen(props: BriefScreenProps) {
       <AgreementRecordLines
         lines={d.agreement}
         stage={agreement?.stage}
+        detail={agreement?.detail}
         times={confirmation?.link?.times}
         onShare={() => {
           shareButton.current?.scrollIntoView({ block: "center" });

@@ -825,7 +825,7 @@ function SendToClient({ doc, result, dispatch }: { doc: BriefDoc; result: Analyz
 
 /** The (i) text on the one count: one sentence, then the real numbers as a worked example. */
 export function scoreTip({ num, den }: { num: number; den: number }): string {
-  return `Decisions stated clearly enough to build from; unclear ones don’t count. ${num} of ${den}: ${num} of the ${den} decisions this project needs are settled.`;
+  return `Decisions stated clearly enough to build from; unclear ones don’t count. ${num} of ${den}: ${num} of the ${den} decisions on this project’s checklist are settled. Features the client asked for, such as online ordering, are listed as items but aren’t counted here.`;
 }
 
 function Score({ num, den }: { num: number; den: number }) {
@@ -834,7 +834,7 @@ function Score({ num, den }: { num: number; den: number }) {
       <span className="text-[22px] leading-none font-semibold tracking-[-0.01em] text-ink">
         {num} of {den}
       </span>
-      <span className="ml-1.5 text-[15px] text-muted">settled</span>
+      <span className="ml-1.5 text-[15px] text-muted">decisions settled</span>
       <InfoTip label="About this count" align="left">
         {scoreTip({ num, den })}
       </InfoTip>

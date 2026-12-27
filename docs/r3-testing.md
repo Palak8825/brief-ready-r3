@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,214 tests pass** (65 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,228 tests pass** (65 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -16,15 +16,16 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Dates, budgets, repeats, off-topic, backup | `src/lib/r3-reliability.test.ts` | 39 |
 | New screens | `src/lib/r3-ui.test.ts` | 22 |
 | First fixes | `src/lib/r3-0-basics.test.ts` | 12 |
-| Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 47 |
+| Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 61 |
 
-`npm run test:e2e` (Playwright): **12 of 12 pass**. Six journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **14 of 14 pass**. Seven journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
 | Paste → review → questions → link → client replies → accept → export | The client answers in a separate browser. The reply arrives by itself, changes nothing until accepted, and the client's name is in the record |
 | Conversation Builder | The mixed example opens with no AI call, and the later message wins |
 | Project Checklists | Changing the checklist changes the questions, not the client's words, with no new AI call |
+| A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)" |
 | Refresh and Back | The tab and the brief are kept |
 | Pages that don't exist, a brief that isn't here, a cut link | Each says so |
 | Judges' page and trust report | Every live check on the Proof tab passes |
@@ -168,6 +169,13 @@ Each has an automated test. The sign-off fixes, the small talk check and the jud
 | After a refresh: "Restored your last draft" with a finished brief open | "Restored your brief" |
 | Decision history counted updates nobody had accepted | It counts what was accepted, and your own choices |
 | "Sent 11:41" when the link had only been made | "Link made 11:41" |
+| An accepted change showed as the raw sentence, "Actually we want both cash and UPI at the counter" | "Cash and UPI at the counter", with the full quote beside it |
+| "Partially agreed" after every change was accepted | "Agreed (3 changes accepted)" |
+| "4 of 11 settled" beside 5 Confirmed | "4 of 11 decisions settled". A feature, such as online ordering, is an item but not one of the checklist's decisions, and the info button says so |
+| Every click on a demo added another brief | One brief for each demo, started afresh |
+| The judges' sample link could come back with an earlier reply | Once it is answered, "Open as the client" makes a new link |
+| The trust report's misses were folded away | "What it got wrong" is on the page, with the reasons and why one message is missing |
+| "Accepted · Undo" covered buttons, the source was repeated on every sentence, and the message scrolled inside the page | All three fixed |
 
 ## Budget, dates and contacts, with the live AI
 

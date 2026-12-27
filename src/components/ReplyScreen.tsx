@@ -67,14 +67,15 @@ function Words({ sentences, spans, struck, marks }: { sentences: readonly Senten
     firstLit.current = el;
   };
 
-  return sentences.map((s) => {
+  return sentences.map((s, n) => {
     const own = isFreelancerLine(s);
     const segments = segmentToned(s, own ? [] : spans, lit);
     const first = s.id === firstId ? segments.findIndex((x) => x.active) : -1;
     return (
       <li key={s.id} data-line={s.id} className={struck ? "inline" : undefined}>
         <span className="mr-1.5 text-[11px] text-muted select-none">
-          {s.source ?? s.id}
+          {/* "SS1·L1" once for each chat line, not before each of its sentences. */}
+          {(!s.source || s.source !== sentences[n - 1]?.source) && (s.source ?? s.id)}
           {own && " You:"}
         </span>
         {marks?.has(s.id) && <span className="mr-1.5 text-muted">{marks.get(s.id)} ·</span>}

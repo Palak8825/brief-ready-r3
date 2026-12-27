@@ -2,6 +2,7 @@ import { buildBriefDoc, EMPTY_EDITS } from "./brief-doc";
 import { EXAMPLE_TITLE } from "./briefs";
 import { buildLinkPayload, buildReplyText, confirmUrl, currentSnapshot, LINK_ID, makePayload, newLinkId, type ConfirmRef, type Mark } from "./confirmation";
 import { EMPTY_REPLIES } from "./reply";
+import { SAMPLE_ANSWERED_KEY, SAMPLE_LINK_KEY } from "./sample-link";
 import { TEST_COUNT } from "./test-count";
 import type { AnalyzeResponse } from "./types";
 
@@ -41,17 +42,16 @@ export function confirmationDemo(analysis: AnalyzeResponse): ConfirmationDemo {
 }
 
 /** The bakery example's confirmation link, for the panel's "Open a sample confirmation link". */
-export async function confirmationDemoLink(analysis: AnalyzeResponse, origin: string): Promise<string> {
+export async function confirmationDemoLink(analysis: AnalyzeResponse, origin: string, id: string = sampleLinkId()): Promise<string> {
   const doc = buildBriefDoc(analysis, EMPTY_EDITS);
   const snapshot = currentSnapshot({ title: EXAMPLE_TITLE, analysis, doc, edits: EMPTY_EDITS, replies: EMPTY_REPLIES });
   const { fragment } = await buildLinkPayload(EXAMPLE_TITLE, snapshot.items, DEMO_FROM);
-  return confirmUrl(origin, fragment, sampleLinkId());
+  return confirmUrl(origin, fragment, id);
 }
 
 /** An invented freelancer, for the sample link. */
 export const DEMO_FROM = "Asha · freelance designer";
 
-const SAMPLE_LINK_KEY = "briefready:sample-link";
 /**
  * The sample link's id, one per browser: a reply sent from the sample page
  * arrives in the bakery brief opened with /?demo=confirmation in the same browser.
@@ -65,6 +65,30 @@ export function sampleLinkId(): string {
     return id;
   } catch {
     return newLinkId();
+  }
+}
+
+/** True once this sample link was answered in this browser (the client page notes it: sample-link.ts). */
+function answered(id: string): boolean {
+  try {
+    return localStorage.getItem(SAMPLE_ANSWERED_KEY) === id;
+  } catch {
+    return false;
+  }
+}
+
+/** The id "Open as the client" should carry: a link already answered is never opened again, so the next visit starts unanswered. */
+export function nextSampleLinkId(): string {
+  const id = sampleLinkId();
+  return answered(id) ? newLinkId() : id;
+}
+
+/** "Open as the client" was pressed: its link is the sample link now, and the freelancer's side waits for that reply. */
+export function keepSampleLinkId(id: string): void {
+  try {
+    localStorage.setItem(SAMPLE_LINK_KEY, id);
+  } catch {
+    // Storage blocked: the link still opens; the sample reply button shows the rest.
   }
 }
 

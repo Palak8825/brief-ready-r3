@@ -2,6 +2,8 @@
 
 ## 2026-12-27: Round 3 in this repository
 
+**History:** the Round 2 commits (20 to 23 December, up to `f9e3e42`) were carried over. The Round 3 commits start at `95fb33c`.
+
 **In the repository now**
 - The three improvements: Conversation Builder, Project Checklists, Client Sign-off Link. One page each in `docs/`.
 - Decision Timeline, Ask your brief, trust report, judges' page with saved demos, quick check when the AI is down, "u decide", easier questions, Hinglish messages, backup of My briefs, and a new design for every screen.

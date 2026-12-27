@@ -200,7 +200,7 @@ The tests and the trust run were made on this repository. The attack test was ru
 | Check | What it measures | Result |
 |---|---|---|
 | Automated tests | Status rules, quote checks, checklists, questions, reply matching, conversations, brief document, sign-off link, screens, model fallback | **1,200+ tests passing** |
-| Browser tests | Six journeys in a real browser, each on desktop and on a 390 px phone, with scripted AI answers | **12 of 12 passing** |
+| Browser tests | Seven journeys in a real browser, each on desktop and on a 390 px phone, with scripted AI answers | **14 of 14 passing** |
 | Trust run | 48 labelled client messages through the real pipeline with the live AI ([results](docs/eval/results.md), and `/trust` in the app) | **137 of 140 decisions right, 101 of 101 quotes exact** (47 of the 48 messages ran before the day's free limit) |
 | Invented confirmations | Items marked Confirmed that the client never settled, across those 48 messages | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attack test | Messages that try to trick BriefReady into confirming things ([security-test.md](docs/security-test.md)) | **3 attacks, 0 successful** |
@@ -226,7 +226,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 | Dates | chrono-node ("15 January", "end of January", "in about 10 days") |
 | Guided tour | driver.js |
 | Storage | Briefs: browser localStorage, no login. Client replies to a sign-off link: Upstash Redis over REST, deleted after 7 days |
-| Tests & CI | Vitest (1,200+ tests), Playwright (6 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
+| Tests & CI | Vitest (1,200+ tests), Playwright (7 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
 | Hosting | Vercel |
 
 ## Features in more detail
@@ -301,7 +301,7 @@ npm run dev                    # http://localhost:3000
 ```bash
 npm test          # unit tests (Vitest)
 npm run lint
-npm run build
+npm run build     # needs internet: Next.js downloads the Google Fonts while building
 npm run test:e2e  # browser tests, after the build (uses your Chrome)
 npm run eval      # the trust run: live AI, needs a key, about 15 minutes
 ```

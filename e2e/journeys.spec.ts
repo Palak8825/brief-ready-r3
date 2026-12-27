@@ -89,6 +89,23 @@ test("Project Checklists: a café logo, then another checklist without a new AI 
   expect(calls).toEqual([]);
 });
 
+test("a demo opened twice is one brief, and an accepted change ends in Agreed", async ({ page }) => {
+  for (let i = 0; i < 2; i++) {
+    await page.goto("/?demo=cafe&notour");
+    await expect(page.locator("[data-readiness]")).toContainText(/2 of 12\s*decisions settled/);
+  }
+  await page.goto("/briefs");
+  await expect(page.getByRole("heading", { name: /Logo for café/ })).toHaveCount(1);
+
+  await page.goto("/?demo=confirmation&notour");
+  await page.getByRole("button", { name: /Try a sample reply/ }).click();
+  await page.getByRole("button", { name: /^Match/ }).click();
+  await page.getByRole("button", { name: /^(Accept|Use the reply)/ }).first().click();
+  await expect(page.locator("[data-undo]")).toBeVisible();
+  await tab(page, /^Brief/).click();
+  await expect(page.locator('[data-agreement-record="screen"]')).toContainText("Agreed (1 change accepted)");
+});
+
 test("a refresh keeps the tab and the brief; Back leaves nothing broken", async ({ page }) => {
   await page.goto("/?example&notour");
   await expect(page.locator("[data-readiness]")).toBeVisible();

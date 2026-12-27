@@ -360,7 +360,7 @@ describe("the open count is explained in every export", () => {
 describe("Download PDF: no blank last page", () => {
   it("the page wrapper drops its trailing padding in print, and html/body lose their screen height", () => {
     const app = readFileSync(new URL("../components/BriefApp.tsx", import.meta.url), "utf8");
-    expect(app).toMatch(/px-\[3%\] pb-24 break-words print:p-0"/);
+    expect(app).toMatch(/px-\[3%\] pb-40 break-words print:p-0"/);
     expect(app).toMatch(/"flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"/);
     const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
     const print = css.slice(css.indexOf("@media print"));

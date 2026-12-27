@@ -180,6 +180,18 @@ const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const unique = <T,>(xs: readonly T[]) => [...new Set(xs)];
 
+/** "Actually we want both cash and UPI at the counter" → "Cash and UPI at the counter": the client's own words without the lead-in. The full quote stays beside it as evidence. */
+export function plainValue(said: string): string {
+  const text = said
+    .replace(/^(?:(?:oh|hi|hello|sorry|actually|hmm+|no wait|no(?=[,.!])|wait|okay|ok|yes|also|and|but|so|well|please|then)\b[\s,.!:-]*)+(?=\S)/i, "")
+    .replace(/^(?:(?:we|i)(?:['’]d| would)?(?: (?:really|now|just|also|still))? (?:want|need|like|prefer)|(?:please )?(?:make|change|switch) (?:it|this|that)(?: to)?|it should be)(?: to have)?\s+(?=\S)(?!to\b)/i, "")
+    .replace(/^both\s+(?=.+\sand\s)/i, "")
+    .replace(/[\s,]+(?:please|thanks|thank you)[.!]*$/i, "")
+    .trim();
+  if (text.length < 2 || text === said) return said;
+  return text[0].toLocaleUpperCase() + text.slice(1);
+}
+
 /** Labels the AI writes that only name the decision in other words: they say nothing about what the client wants. */
 const ONLY_NAMES: Partial<Record<string, RegExp>> = { content_owner: /^content provider$/i, order_handling: /^orders? (?:notifications?|handling|management)$/i };
 
@@ -188,7 +200,7 @@ const ONLY_NAMES: Partial<Record<string, RegExp>> = { content_owner: /^content p
  * names the decision ("Pages"); else its label without the decision's name
  * ('Visual style: "modern"' → modern).
  */
-export function itemValue(i: Pick<BriefItem, "label" | "quote" | "parsedDate" | "decision" | "launch" | "decidedValue">): string {
+export function itemValue(i: Pick<BriefItem, "label" | "quote" | "parsedDate" | "decision" | "launch" | "decidedValue" | "fromReply">): string {
   if (i.decidedValue) return i.decidedValue;
   if (i.parsedDate) return [limitWord(i.parsedDate, i.launch), formatIsoDate(i.parsedDate)].filter(Boolean).join(" ");
   const name = i.decision in DECISION_LABELS ? DECISION_LABELS[i.decision as ChecklistDecision] : null;
@@ -196,7 +208,7 @@ export function itemValue(i: Pick<BriefItem, "label" | "quote" | "parsedDate" | 
   const bare = (text: string) =>
     (name && text.toLowerCase().startsWith(`${name.toLowerCase()}:`) ? text.slice(name.length + 1) : text).trim().replace(/^["“](.*)["”]$/, "$1").replace(/(?<!\.)\.$/, "");
   const namesOnly = name !== null && (norm(i.label) === norm(name) || (ONLY_NAMES[i.decision]?.test(i.label.trim()) ?? false));
-  return (namesOnly ? "" : bare(i.label)) || bare(i.quote) || i.quote;
+  return (namesOnly ? "" : bare(i.label)) || (i.fromReply ? plainValue(bare(i.quote)) : bare(i.quote)) || i.quote;
 }
 
 function decisionName(key: ChecklistDecision | "fulfilment", items: readonly BriefItem[], type: ProjectType = "website"): string {
