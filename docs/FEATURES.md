@@ -201,7 +201,7 @@ PageSpeed Insights on the live site, 27 December 2026, mobile (emulated Moto G P
 | Dates | chrono-node ("15 January", "end of January", "in about 10 days") |
 | Guided tour | driver.js |
 | Storage | Briefs: browser localStorage, no login. Client replies to a sign-off link: Upstash Redis over REST, deleted after 7 days |
-| Tests & CI | Vitest (1,200+ tests), Playwright (10 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
+| Tests & CI | Vitest (1,200+ tests), Playwright (11 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
 | Hosting | Vercel |
 
 ## Features in more detail
@@ -222,7 +222,7 @@ PageSpeed Insights on the live site, 27 December 2026, mobile (emulated Moto G P
 
 **Your brief, your edits.** The Brief tab is one editable document. Values you set ("Set by you") and items you add ("Added by you") sit in their own block; the client's row keeps the client's words. Copy, PDF and Markdown all export the same content.
 
-**My briefs.** Every brief is saved in your browser with its replies and edits. Open, duplicate, rename or delete them, with status chips like "Questions to send" or "2 updates to review".
+**My briefs.** Every brief is saved in your browser with its replies and edits. Open, duplicate, rename or delete them, with status chips like "Questions to send" or "2 updates to review", and the last thing that happened ("Meera replied · 2 h ago"). Filter by Waiting on client, Updates to review or Agreed.
 
 **Instant demo.** "Try an example", "Try a sample reply" and the For judges demos use a saved run of the real pipeline, so the demo is instant and never hits the AI quota. It's labelled "Example (precomputed)" in the app.
 

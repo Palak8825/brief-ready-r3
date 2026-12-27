@@ -746,7 +746,7 @@ function HistoryStep({ entry }: { entry: HistoryEntry }) {
 /** "Decision history · 4 changes": collapsed until opened; read-only. */
 function DecisionHistorySection({ history }: { history: DecisionHistory }) {
   return (
-    <details data-decision-history className="group/history mt-7 border-t border-line pt-3 print:hidden">
+    <details data-decision-history className="scroll-mt-20 group/history mt-7 border-t border-line pt-3 print:hidden">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[15px] text-body hover:text-ink [&::-webkit-details-marker]:hidden">
         <span aria-hidden className="text-[10px] transition-transform group-open/history:rotate-90 motion-reduce:transition-none">
           ▶

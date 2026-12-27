@@ -83,9 +83,6 @@ export function AppHeader({
               New request
             </button>
           )}
-          <Link href="/judges" className={`${quiet} max-xl:hidden`}>
-            For judges
-          </Link>
           <MainActionSlot>{action}</MainActionSlot>
         </div>
       </div>

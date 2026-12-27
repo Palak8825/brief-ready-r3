@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { AskBrief } from "@/components/AskBrief";
+import { AskBrief, openAsk, type AskState } from "@/components/AskBrief";
 import { ReviewScreen, unclearCount } from "@/components/ReviewScreen";
 import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
 import { nextStep } from "@/components/NextStep";
@@ -35,6 +35,7 @@ import { readiness } from "@/lib/readiness";
 import { TitleOffer } from "@/components/TitleOffer";
 import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction } from "@/lib/brief-doc";
 import { browserStorage } from "@/lib/draft";
+import { readName, writeName } from "@/lib/my-name";
 import { briefIdFor, capVictim, createBrief, defaultTitle, headerTitle, renameBrief, openingState, startNewRequest, readStore, SAVE_ERROR, updateBrief, updateStore, type SaveResult } from "@/lib/briefs";
 import { EXAMPLE_REQUEST, isExampleRequest, SAMPLE_REPLY } from "@/lib/example";
 import { conversationText, labelSentences, type ConversationMessage } from "@/lib/conversation";
@@ -131,7 +132,6 @@ const timesOf = (b: HistoryBrief): HistoryBrief => ({
 });
 
 /** The freelancer's name on their links ("Palak · freelance designer"), remembered in this browser. */
-const NAME_KEY = "briefready:my-name";
 
 const ANALYZING_KEY = "briefready:analyzing";
 export const INTERRUPTED = "The analysis was interrupted before it finished. Your text is still here: press Analyze to run it again.";
@@ -196,7 +196,11 @@ export default function BriefApp() {
   // Confirmation links made for this brief, and the replies read from them (saved with the brief).
   const [confirmation, setConfirmation] = useState<ConfirmationState>(initial?.confirmation ?? EMPTY_CONFIRMATION);
   // Null until asked, the first time a brief is shared; "" when skipped.
-  const [myName, setMyName] = useState(() => browserStorage()?.getItem(NAME_KEY) ?? null);
+  const [myName, setMyName] = useState(readName);
+  // Bumped when Settings changes the name, so an open Brief picks it up.
+  const [nameSet, setNameSet] = useState(0);
+  /** The Ask panel, for the brief it was opened on. */
+  const [ask, setAsk] = useState<{ brief: string | null; state: AskState }>({ brief: null, state: "closed" });
   const [restored, setRestored] = useState(opening.restored);
   // A link to a brief this browser doesn't have: said until a brief is opened or made.
   const [missing, setMissing] = useState(opening.missing);
@@ -639,11 +643,7 @@ export default function BriefApp() {
   function saveName(name: string) {
     if (name === myName) return;
     setMyName(name);
-    try {
-      browserStorage()?.setItem(NAME_KEY, name);
-    } catch {
-      // Storage full or blocked: the name is only asked again next time.
-    }
+    writeName(name);
   }
 
   /** Share for confirmation: a new link (the brief in its fragment), remembered with its item refs. */
@@ -935,6 +935,21 @@ export default function BriefApp() {
     if (step === "send") return ["Go to the questions", openQuestions];
     return step === "reply" ? ["Paste the client’s reply", openReplyBox] : ["Open the final brief", () => setView("brief")];
   }
+  /** The Decision history, open, at the foot of the Brief. */
+  const openHistory = () =>
+    setView("brief", () =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const history = document.querySelector<HTMLDetailsElement>("[data-decision-history]");
+          if (!history) return;
+          history.open = true;
+          history.scrollIntoView({ block: "start" });
+          history.querySelector("summary")?.focus({ preventScroll: true });
+        }),
+      ),
+    );
+  const askState = ask.brief === currentId ? ask.state : "closed";
+  const setAskState = (state: AskState) => setAsk({ brief: currentId, state });
   const action = mainAction();
   const stages = {
     view,
@@ -992,7 +1007,20 @@ export default function BriefApp() {
       />
       {!wide && <StageBar {...stages} />}
       <div className={wide ? "mx-auto flex w-full max-w-[1440px] items-start gap-5 px-6 pt-3 print:block print:p-0" : "contents"}>
-      {wide && <StageRail {...stages} onNewBrief={startOver} briefCount={briefCount} />}
+      {wide && (
+        <StageRail
+          {...stages}
+          onNewBrief={startOver}
+          briefCount={briefCount}
+          ask={askState}
+          onAsk={() => openAsk(setAskState)}
+          onHistory={times ? openHistory : undefined}
+          onName={(name) => {
+            setMyName(name);
+            setNameSet((n) => n + 1);
+          }}
+        />
+      )}
       <div className={wide ? "flex max-w-[1120px] min-w-0 flex-1 flex-col pb-40 break-words print:p-0" : "mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-40 break-words print:p-0"}>
         {saveNotice}
         {tabFailed && (
@@ -1084,6 +1112,7 @@ export default function BriefApp() {
           )}
           {view === "brief" && (
             <BriefScreen
+              key={nameSet}
               result={effective}
               doc={doc}
               edits={edits}
@@ -1129,6 +1158,9 @@ export default function BriefApp() {
       </div>
       <AskBrief
         key={`ask-${currentId}`}
+        state={askState}
+        onState={setAskState}
+        floating={!wide}
         book={readBook}
         onOpenLine={openLine}
         onOpenReview={() => setView("review")}

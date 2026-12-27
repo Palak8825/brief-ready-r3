@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,258 tests pass** (69 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,267 tests pass** (70 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -17,16 +17,18 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | New screens | `src/lib/r3-ui.test.ts` | 22 |
 | First fixes | `src/lib/r3-0-basics.test.ts` | 12 |
 | Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 61 |
-| Stages and header, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 15 |
+| Stages and header, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 16 |
+| My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **20 of 20 pass**. Ten journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **21 of 21 pass**. Ten journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), and one for the wide screen's rail, with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
 | Paste → review → questions → link → client replies → accept → export | The client answers in a separate browser. The reply arrives by itself, changes nothing until accepted, and the client's name is in the record |
 | Conversation Builder | The mixed example opens with no AI call, and the later message wins |
 | Project Checklists | Changing the checklist changes the questions, not the client's words, with no new AI call |
-| A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)" |
+| A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)". The filters on My briefs show the right ones |
+| The rail (wide screen) | Every item opens what it names. The name is kept, and a deleted brief comes back from the backup |
 | Sign-off demo, first visit | Client reply is open with the sample reply in view, the tour starts only when asked, and a refresh stays there |
 | Demo links | The bakery and logo demos open on Review, the mixed one on its conversation |
 | The stages | The current one is marked, the next one opens, a refresh stays there, and the main button is there once: in the header on a desktop, along the bottom on a phone |

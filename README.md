@@ -88,7 +88,7 @@ Everything here works in the [live app](https://brief-ready-r3.vercel.app). **[R
 - One editable brief; your edits labelled as yours
 - Copy, PDF and Markdown export
 - Ask your brief: every client line on a topic, or an AI answer checked by code [R3]
-- My briefs, in your browser: rename, duplicate, delete, back up and restore [R3: backup]
+- My briefs, in your browser: filter by who is waiting, rename, duplicate, delete, back up and restore [R3: filters, backup]
 - Demos that need no AI, and a quick check by rules when the AI is down [R3]
 - A guided tour, the For judges page [R3] and the Trust report at `/trust` [R3]
 
@@ -179,7 +179,7 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,258 passing** |
+| Unit tests | **1,267 passing** |
 | Browser tests: ten journeys, each on a desktop and a 390 px phone | **20 of 20 passing** |
 | Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **137 of 140** decisions right, **101 of 101** quotes exact. 47 of the 48 messages ran before the day's free limit |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |

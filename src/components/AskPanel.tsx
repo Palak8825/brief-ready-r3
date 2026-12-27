@@ -22,7 +22,7 @@ export interface Entry {
   ai?: Ai;
 }
 
-export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpenReview, onAddQuestion }: Omit<AskBriefProps, "raised" | "book"> & { book: AskBook; entries: Entry[]; setEntries: (change: (all: Entry[]) => Entry[]) => void; onClose: () => void }) {
+export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpenReview, onAddQuestion }: Pick<AskBriefProps, "onOpenLine" | "onOpenReview" | "onAddQuestion"> & { book: AskBook; entries: Entry[]; setEntries: (change: (all: Entry[]) => Entry[]) => void; onClose: () => void }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement | null>(null);
   const last = useRef<HTMLLIElement | null>(null);
