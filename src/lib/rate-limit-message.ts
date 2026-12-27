@@ -2,6 +2,9 @@
 
 export const RATE_LIMITED = "rate_limited";
 
+/** Gemini or Sarvam is out of quota (429) or overloaded (503). The input stays where it was. */
+export const AI_BUSY = "Our AI provider is busy, try again in a minute";
+
 /** The body of a 429 from the rate limit (not from the AI quota). */
 export interface RateLimitedResponse {
   error: typeof RATE_LIMITED;

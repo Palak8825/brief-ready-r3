@@ -1,5 +1,6 @@
 import * as chrono from "chrono-node";
-import { parseLaunch, parseRelativeLaunch } from "./launch";
+import { launchDay, parseLaunch, parseRelativeLaunch } from "./launch";
+import { spokenDays } from "./spoken-dates";
 import { compareLaunch, isWholeMonth, type LaunchRange } from "./launch-range";
 import {
   detectSignals,
@@ -29,7 +30,7 @@ import {
 import { titleFor } from "./copy";
 import type { Decision, Modality, VagueTerm } from "./schema";
 import type { Sentence } from "./sentences";
-import { isBareAnswer, nextInMessage, precedingQuestion } from "./speakers";
+import { isBareAnswer, isBothAnswer, nextInMessage, precedingQuestion, questionOptions } from "./speakers";
 import type { RejectedCandidate, VerifiedCandidate } from "./verifyQuote";
 
 /**
@@ -99,6 +100,12 @@ export interface BriefItem {
    * Confirmed; asked again with "Just to confirm: …?".
    */
   shortAnswer?: { questionSentenceId: string; question: string };
+  /**
+   * "Both" / "dono" / "either" answering your "A or B?" line: every
+   * option it offered. The evidence is the client's line; the question is
+   * shown beside it as context, never as the client's words.
+   */
+  answers?: { questionSentenceId: string; question: string; options: string[] };
   /** "We're deciding between Razorpay and Cashfree": the options, verbatim from the client. */
   options?: string[];
 }
@@ -130,6 +137,18 @@ export const isParked = (item: Pick<BriefItem, "status" | "reasons">) => parkedK
 
 /** A candidate that cites the freelancer's own chat line. */
 export const FREELANCER_LINE_REASON = "Your own line (context only)";
+
+const listOptions = (o: readonly string[]) => (o.length <= 2 ? o.join(" and ") : `${o.slice(0, -1).join(", ")} and ${o.at(-1)}`);
+const upperFirst = (t: string) => (t ? t[0].toLocaleUpperCase() + t.slice(1) : t);
+
+/** "Answered "Both" to your question (S1): Cash and UPI". */
+export const bothAnswerReason = (questionSentenceId: string, options: readonly string[]) =>
+  `both options of your question (${questionSentenceId}): ${listOptions(options)}`;
+
+/** "relative deadline: "before New Year" → before 2027-01-01". */
+export const NEW_YEAR_REASON = "relative deadline";
+/** "named day: Republic Day = 26 January". */
+export const NAMED_DAY_REASON = "named day";
 
 /** Why a short answer stays Unclear: "Short answer to your question (S6): couldn't confirm which option". */
 export const shortAnswerReason = (questionSentenceId: string) =>
@@ -219,7 +238,8 @@ function findTerm(text: string, term: string): Span[] {
 
 /** A date with a certain day (or weekday) and month, as YYYY-MM-DD. */
 export function parseConcreteDate(text: string, referenceDate: Date): string | null {
-  for (const result of chrono.parse(text, referenceDate, { forwardDate: true })) {
+  // "pandrah January", "fifteen January": a voice note says the day as a word.
+  for (const result of chrono.parse(spokenDays(text), referenceDate, { forwardDate: true })) {
     const c = result.start;
     if (!c.isCertain("month") && !c.isCertain("weekday")) continue;
     if (!c.isCertain("day") && !c.isCertain("weekday")) continue;
@@ -312,6 +332,10 @@ export function evaluate(
   const relative = decision === "launch_date" ? parseRelativeLaunch(clause, referenceDate) : null;
   if (relative) vagueInQuote = vagueInQuote.filter((t) => !relative.phrase.toLowerCase().includes(t.toLowerCase()) && !t.toLowerCase().includes(relative.phrase.toLowerCase()));
 
+  // "by Republic Day": a day with a date, so its words are never a vague term either.
+  const named = decision === "launch_date" && !relative ? launchDay(clause, referenceDate, (t) => parseConcreteDate(t, referenceDate)) : null;
+  if (named) vagueInQuote = vagueInQuote.filter((t) => !named.phrase.toLowerCase().includes(t.toLowerCase()) && !t.toLowerCase().includes(named.phrase.toLowerCase()));
+
   // Reason de-dup: a vague word inside a hedge already named (Tentative ("I guess")) is not
   // listed again as Vague: "guess". It still lowers the status, so nothing else changes.
   const tentativeListed = reasons.some(isTentativeReason);
@@ -338,6 +362,11 @@ export function evaluate(
     // "by the end of January", "mid June", "28 January": an interval to build to. "soon", "ASAP": none.
     launch = parseLaunch(clause, referenceDate, (t) => parseConcreteDate(t, referenceDate)) ?? undefined;
     parsedDate = launch?.target ?? parseConcreteDate(clause, referenceDate) ?? undefined;
+    // "before New Year", "by Republic Day": the day's date, with the reason shown.
+    if (named) {
+      parsedDate = named.date;
+      reasons.push(named.latest < named.date ? `${NEW_YEAR_REASON}: "${named.phrase}" → before ${named.date}` : `${NAMED_DAY_REASON}: ${named.means}`);
+    }
     // A whole month ("sometime in January", "next month") is still no date to plan for; it keeps its interval,
     // so "28 January" can refine it. A deadline or a part of a month ("mid June") is.
     if (!parsedDate && !(launch && !isWholeMonth(launch))) lower("no concrete date");
@@ -422,7 +451,16 @@ function markConflicts(items: BriefItem[]): void {
   }
 }
 
-const CORRECTION_MARKER = /\b(actually|instead|scratch that|on second thought|change of plan|rather)\b/i;
+const CORRECTION_MARKER =
+  /\b(actually|instead|scratch that|on second thought|change of plan|rather|let(?:'|’)?s\s+start\s+with|let\s+us\s+start\s+with|start\s+with\s+just|abhi\s+ke\s+liye|filhaal|for\s+now|no\s+wait)\b/i;
+
+/**
+ * Cues that name what to do first or instead ("let's start with COD",
+ * "abhi ke liye cash only", "for now", "no wait"). With one of these, a later
+ * request with a different value replaces the earlier one; "actually" alone
+ * still needs a real disagreement ("Actually, a gallery too" adds).
+ */
+const REPLACING_MARKER = /^(?:instead|let(?:'|’)?s\s+start\s+with|let\s+us\s+start\s+with|start\s+with\s+just|abhi\s+ke\s+liye|filhaal|for\s+now|no\s+wait)$/i;
 
 /** The correction marker in a sentence, as written, or null. */
 export function correctionMarker(sentence: string): string | null {
@@ -437,11 +475,24 @@ export function isAdditive(text: string): boolean {
   return ADDITIVE.test(text);
 }
 
+/** "Cash on delivery only", "sirf cash", "cash hi": this and nothing else. */
+const ONLY = /\b(?:only|sirf|just|solely|bas|hi)\b/i;
+/** "Not only cash", "cards only above 500", "only for wholesale": narrows when a choice applies, not which choices there are. */
+const ONLY_SOMETIMES = /\bnot\s+(?:only|just)\b|\b(?:only|sirf|just)\s+(?:for(?!\s+now\b)|if|when|on\s+orders?|in|after|as)\b|\b(?:above|over|below|under|more\s+than|less\s+than|if|when|unless|advance|deposit|se\s+upar|se\s+zyada)\b|%/i;
+
+/** A payment choice that leaves no room for the earlier one. */
+function onlyThisPayment(later: BriefItem): boolean {
+  const words = later.clause ?? later.quote;
+  return later.decision === "payment" && ONLY.test(words) && !ONLY_SOMETIMES.test(words);
+}
+
 /** Do two items on the same decision say different things? */
 export function disagree(earlier: BriefItem, later: BriefItem, marker: string): boolean {
   const earlierPositive = isPositiveRequest(earlier);
   const laterPositive = isPositiveRequest(later);
   if (earlierPositive && later.status === "OutOfScope") return true;
+  // "Maybe a blog later … blog nahi chahiye actually": a hedged or postponed mention, then ruled out. The later line wins.
+  if (later.status === "OutOfScope" && earlier.status !== "OutOfScope" && earlier.modality !== "excluded") return true;
   if (earlier.status === "OutOfScope" && laterPositive) return true;
   if (!earlierPositive || !laterPositive) return false;
   // "Actually, let's keep cash on delivery too": one more option, not a correction.
@@ -451,7 +502,16 @@ export function disagree(earlier: BriefItem, later: BriefItem, marker: string): 
   if (earlier.launch && later.launch) return compareLaunch(earlier.launch, later.launch) === "conflict";
   if (earlier.parsedDate && later.parsedDate) return earlier.parsedDate !== later.parsedDate;
   if (earlier.fulfilment && later.fulfilment) return earlier.fulfilment.join() !== later.fulfilment.join();
-  return marker.toLowerCase() === "instead";
+  // "Actually, cash on delivery only": the client's own "only" makes it a replacement. Without a correction cue, "only" decides nothing here.
+  if (marker && onlyThisPayment(later)) return true;
+  return REPLACING_MARKER.test(marker.replace(/\s+/g, " ").trim());
+}
+
+/** "Is 20 January ok?" "Ok, 20 January is fine": the client agrees to a new value, so it replaces their earlier one. */
+function agreedChange(sentence: Sentence, sentences: readonly Sentence[]): string | null {
+  const yes = /^\W*(ok(?:ay)?|yes|yeah|yep|sure|fine|done|haan|theek\s+hai|thik\s+hai)\b/i.exec(sentence.text)?.[1];
+  const numbers = yes ? (precedingQuestion(sentence, sentences)?.text.match(/\d+/g) ?? []) : [];
+  return yes && numbers.some((n) => new RegExp(`\\b${n}\\b`).test(sentence.text)) ? yes : null;
 }
 
 /**
@@ -464,7 +524,8 @@ function applyCorrections(items: BriefItem[], sentences: readonly Sentence[]): v
   const live = (i: BriefItem) => i.status !== "Rejected" && i.status !== "Superseded" && !i.derivedFrom;
   for (const later of items) {
     if (!live(later)) continue;
-    const marker = correctionMarker(sentences.find((s) => s.id === later.sentenceId)?.text ?? "");
+    const sentence = sentences.find((s) => s.id === later.sentenceId);
+    const marker = correctionMarker(sentence?.text ?? "") ?? (sentence ? agreedChange(sentence, sentences) : null);
     if (!marker) continue;
     for (const earlier of items) {
       if (!live(earlier) || earlier.decision !== later.decision) continue;
@@ -607,6 +668,19 @@ function guardShortAnswers(items: BriefItem[], sentences: readonly Sentence[]): 
     if (!sentence || !question) continue;
     if (isBareAnswer(sentence.text) && stated(nextInMessage(sentence, sentences)?.id, item.decision)) {
       items.splice(k, 1);
+      continue;
+    }
+    const options = isBothAnswer(sentence.text) ? questionOptions(question.text) : null;
+    if (options) {
+      item.status = "Confirmed";
+      item.label = upperFirst(listOptions(options));
+      item.reasons = [bothAnswerReason(question.id, options)];
+      item.answers = { questionSentenceId: question.id, question: question.text, options };
+      if (item.decision === "online_ordering" || item.decision === "fulfilment") {
+        const modes = fulfilmentModes(options.join(" "));
+        if (modes.length > 0) item.fulfilment = modes;
+      }
+      delete item.hedgeOffsets;
       continue;
     }
     item.status = "Unclear";

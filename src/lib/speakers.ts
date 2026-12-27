@@ -146,16 +146,50 @@ export function splitRequest(text: string, you: string | null = null): { sentenc
 
 /** Answer words that mean nothing without the question before them. */
 const ANSWER =
-  /^(?:yes(?: please)?|yeah|yep|no(?: thanks)?|nope|ok|okay|sure|both|neither|none|either|(?:the )?(?:first|second|third|last|other) one|that one|this one)$/;
+  /^(?:yes(?: please)?|yeah|yep|no(?: thanks)?|nope|ok|okay|sure|both|neither|none|either|(?:the )?(?:first|second|third|last|other) one|that one|this one|both (?:are )?(?:fine|ok|okay)|either (?:is )?(?:fine|ok|okay)|either one|dono|dono (?:chalega|chahiye|theek hai|thik hai|chalenge))$/;
 
-/** Only an answer word or phrase ("Both.", "Yes!", "the first one"): case and punctuation ignored. */
-export function isBareAnswer(text: string): boolean {
-  const words = text
+/** "Both", "dono", "either (is fine)": every option the question offered. */
+const BOTH = /^(?:both|either|both (?:are )?(?:fine|ok|okay)|either (?:is )?(?:fine|ok|okay)|either one|dono|dono (?:chalega|chahiye|theek hai|thik hai|chalenge))$/;
+
+const plainWords = (text: string) =>
+  text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
-  return ANSWER.test(words);
+
+/** An answer that takes every option offered ("Both", "dono", "either is fine"). */
+export function isBothAnswer(text: string): boolean {
+  return BOTH.test(plainWords(text));
+}
+
+/** Words before the options: "Do you want", "Should customers pay by", "Aapko … chahiye". */
+const LEAD_IN =
+  /^(?:.*\b(?:want|like|prefer|offer|take|accept|have|be|use|need|choose|pick|go\s+with|pay\s+(?:by|with|via|through)|by|with|via|through|for)\s+)/i;
+const OPTION_WORDS = /^[\p{L}\p{N}][\p{L}\p{N}&+'’-]*(?:\s[\p{L}\p{N}&+'’-]+){0,2}$/u;
+
+/**
+ * The options an "A or B?" question offers, as written: "Cash or UPI?" →
+ * ["Cash", "UPI"]; "Do you want pickup or delivery?" → ["pickup", "delivery"];
+ * "Cash, UPI or cards?" → three. Null when the question has no clear options
+ * (no "or" / "ya", or an option longer than three words).
+ */
+export function questionOptions(question: string): string[] | null {
+  const q = question
+    .trim()
+    .replace(/[?？\s"')\]”’»\p{Extended_Pictographic}\u200d\ufe0f]+$/u, "")
+    .replace(/\s+(?:chahiye|chaiye|chalega|hoga|karenge|lenge)$/i, "");
+  const parts = q.split(/\s*,\s*(?:or\s+|ya\s+)?|\s+or\s+|\s+ya\s+|\s+\/\s+/i).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2 || !/\s(?:or|ya)\s|\s\/\s/i.test(q)) return null;
+  parts[0] = parts[0].replace(LEAD_IN, "").trim();
+  const options = parts.map((p) => p.replace(/^(?:the|a|an)\s+/i, ""));
+  if (options.some((o) => !OPTION_WORDS.test(o))) return null;
+  return options;
+}
+
+/** Only an answer word or phrase ("Both.", "Yes!", "the first one"): case and punctuation ignored. */
+export function isBareAnswer(text: string): boolean {
+  return ANSWER.test(plainWords(text));
 }
 
 /** Ends in a question mark, ignoring closing quotes, brackets and emoji. */

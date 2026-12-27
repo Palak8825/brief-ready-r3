@@ -124,7 +124,7 @@ export interface ToneSpan extends Span {
   link?: SpanLink;
 }
 
-/** Reply view only: an original quote an accepted reply replaced (greyed, struck, "replaced by R1"). */
+/** Also: a quote the client later replaced (greyed, struck, "replaced by R1"). */
 export type MessageTone = SpanTone | "replaced";
 
 /** A click on a span: an item row, a proposal on the Client reply tab, or the line that replaced it. */
@@ -209,7 +209,7 @@ type ToneProposal = {
  * - a reply line matched to a proposal still pending or kept open: Unclear amber, linked to the proposal;
  * - a reply line that confirms an existing decision: Confirmed green, linked to that item's row
  *   (or the proposal, when the item isn't found);
- * - an original quote an accepted reply replaced: greyed and struck, linked to the replacing line.
+ * - a quote the client later replaced, in an accepted reply or further down the request: greyed and struck, linked to the replacing line.
  * Exact offsets only, as toneSpans; lines matched to nothing get no span.
  */
 export function replyToneSpans(
@@ -236,7 +236,7 @@ export function replyToneSpans(
   const byId = new Map(items.map((i) => [i.id, i]));
   for (const i of items) {
     const by = i.status === "Superseded" ? byId.get(i.supersededBy ?? "") : undefined;
-    if (!by?.fromReply || !by.offsets || !i.offsets || !exact(i.offsets, i.quote)) continue;
+    if (!by?.offsets || !i.offsets || !exact(i.offsets, i.quote)) continue;
     out.push({ ...i.offsets, tone: "replaced", itemId: i.id, link: { kind: "line", span: by.offsets, sentenceId: by.sentenceId } });
   }
   return out;

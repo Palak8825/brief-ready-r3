@@ -30,7 +30,7 @@ export interface HistoryItem {
   /** The decision's name ("Launch date"); for "other", the update's own label. */
   decision: string;
   /** The client's words in the reply, each with its sentence id (R1…). */
-  quotes: { sentenceId: string; quote: string }[];
+  quotes: { sentenceId: string; /** "V2", "SS1·L2": shown instead of the sentence number. */ source?: string; quote: string }[];
   /** A resolved conflict: which side you kept. */
   side?: "used the reply" | "kept the original";
 }
@@ -87,12 +87,12 @@ function quotesOf(p: Proposal, sentences: ReplyState["sentences"]): HistoryItem[
   for (const x of passagesOf(p)) bySentence.set(x.sentenceId, [...(bySentence.get(x.sentenceId) ?? []), x]);
   return [...bySentence].map(([sentenceId, xs]) => {
     const s = sentences.find((y) => y.id === sentenceId);
-    if (xs.length === 1 || !s) return { sentenceId, quote: xs[0].quote };
+    if (xs.length === 1 || !s) return { sentenceId, ...(s?.source && { source: s.source }), quote: xs[0].quote };
     const start = Math.min(...xs.map((x) => x.offsets.start));
     const end = Math.max(...xs.map((x) => x.offsets.end));
     const span = s.text.slice(start - s.start, end - s.start);
     // Offsets outside the sentence (should not happen): the first passage's own words.
-    return { sentenceId, quote: start >= s.start && end <= s.end && span ? span : xs[0].quote };
+    return { sentenceId, ...(s.source && { source: s.source }), quote: start >= s.start && end <= s.end && span ? span : xs[0].quote };
   });
 }
 

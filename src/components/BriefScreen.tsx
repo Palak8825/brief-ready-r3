@@ -257,9 +257,10 @@ function OriginalRequest({ d }: { d: BriefDocument }) {
   const [open, setOpen] = useState(false);
   const block = (rows: { id: string; text: string }[]) => (
     <ol className="flex flex-col gap-1">
-      {rows.map((s) => (
-        <li key={s.id} className="flex gap-3 text-[15px] leading-relaxed text-body">
-          <span className="w-8 shrink-0 font-mono text-[13px] text-muted">{s.id}</span>
+      {rows.map((s, i) => (
+        // By position: a voice note's sentences share its source ("V1").
+        <li key={i} className="flex gap-3 text-[15px] leading-relaxed text-body">
+          <span className="min-w-8 shrink-0 font-mono text-[13px] text-muted">{s.id}</span>
           <span className="min-w-0">{s.text}</span>
         </li>
       ))}
@@ -321,7 +322,7 @@ function HistoryStep({ entry }: { entry: HistoryEntry }) {
                           {" · “"}
                           {q.quote}
                           {"” "}
-                          <span className="font-mono text-[13px] text-teal">({q.sentenceId})</span>
+                          <span className="font-mono text-[13px] text-teal">({q.source ?? q.sentenceId})</span>
                         </span>
                       ))}
                       {it.side && <span className="text-muted"> · {it.side}</span>}
@@ -462,8 +463,8 @@ export function BriefScreen(props: BriefScreenProps) {
             <div className="flex flex-col gap-1">
               <h3 className={`${monoLabel} text-muted`}>Client asked you to</h3>
               <ul>
-                {d.scope.askedYou.map((n) => (
-                  <li key={n.id} className={rowClass}>
+                {d.scope.askedYou.map((n, i) => (
+                  <li key={i} className={rowClass}>
                     <span className="text-body">“{n.text}”</span> <Sources sources={[n.id]} />
                   </li>
                 ))}

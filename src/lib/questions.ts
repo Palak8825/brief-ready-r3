@@ -1,5 +1,6 @@
 import { FULFILMENT_NOT_STATED, type ChecklistDecision, type ChecklistRow } from "./checklist";
 import type { Sentence } from "./sentences";
+import { movingFestival } from "./holidays";
 import { confirmQuestion } from "./speakers";
 import { isApproximateDateReason, isDelegatedReason, isTentativeReason, isUnknownReason } from "./clause";
 import { decisionName } from "./copy";
@@ -398,6 +399,9 @@ function questionFor(
   // Several vague words on one decision (S1 "modern", S5 "minimal"): one question names them all.
   const vague = vagueTermsOf(own);
   if (decision === "launch_date") {
+    // "by Diwali": a day that moves every year. Named in the question, never given a date by us.
+    const festival = own.filter((i) => i.status === "Unclear" && i.reasons.includes("no concrete date")).map((i) => movingFestival(i.quote)).find(Boolean);
+    if (festival) return { ...base, kind: "launch_vague", priority: "High", text: `You said “${festival}”. Which exact date should we plan for?` };
     const soft = vague.length === 0 ? lockInCandidate(own) : undefined;
     if (soft) return lockIn(decision, soft);
     if (vague.length === 1) {

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ReplyMatcher } from "@/components/ReplyMatcher";
 import { SourcePanel, SourceProvider, useHasHighlight } from "@/components/SourceHighlight";
+import { SourceLabels } from "@/components/SourceLabels";
 import { btnSecondary } from "@/components/ui";
 import { wavySpans } from "@/lib/highlight";
 import type { ReplyTourCommand } from "@/lib/guided-tour";
@@ -64,6 +65,7 @@ function ReplySource({ result, replies }: { result: AnalyzeResponse; replies: Re
 export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply: ReplyProps }) {
   return (
     <SourceProvider>
+      <SourceLabels sentences={[...result.sentences, ...reply.replies.sentences]}>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-8">
         <ReplyMatcher
           effective={result}
@@ -79,6 +81,7 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
         />
         <ReplySource result={result} replies={reply.replies} />
       </div>
+      </SourceLabels>
     </SourceProvider>
   );
 }

@@ -13,8 +13,8 @@ function clocked(windowMs = 1_000, maxKeys = 100) {
 const req = (ip?: string) => new Request("http://localhost/api/analyze", { method: "POST", headers: ip === undefined ? {} : { "x-forwarded-for": ip } });
 
 describe("RATE_LIMITS", () => {
-  it("analyze 20, match-reply 30, read-screenshot 10, per 10 minutes", () => {
-    expect(RATE_LIMITS).toEqual({ analyze: 20, "match-reply": 30, "read-screenshot": 10 });
+  it("analyze 20, match-reply 30, read-screenshot 10, transcribe 10, per 10 minutes", () => {
+    expect(RATE_LIMITS).toEqual({ analyze: 20, "match-reply": 30, "read-screenshot": 10, transcribe: 10 });
     expect(RATE_WINDOW_MS).toBe(600_000);
   });
 });

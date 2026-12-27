@@ -103,19 +103,26 @@ function senderOf(m: ScreenshotMessage): string {
   return m.side === "right" ? "You" : m.side === "left" ? "Client" : "";
 }
 
-/** "Priya: Hi" lines, cut at a line so the request box limit holds. */
+/** Right-hand bubbles are the phone owner's (you); with no sides, a "You"/"Me" name. */
+function speakerOf(m: ScreenshotMessage): "client" | "you" {
+  if (m.side === "right") return "you";
+  if (m.side === "left") return "client";
+  return /^(?:you|me)$/i.test(m.sender.trim()) ? "you" : "client";
+}
+
+/** "Priya: Hi" lines, cut at a line so the request box limit holds; the same messages as bubbles. */
 export function toRequestText(messages: readonly ScreenshotMessage[]): ScreenshotResponse {
-  const lines = messages
-    .map((m) => ({ sender: senderOf(m), text: bubbleText(m) }))
-    .filter((m) => m.text)
-    .map((m) => (m.sender ? `${m.sender}: ${m.text}` : m.text));
+  const rows = messages.map((m) => ({ sender: senderOf(m), text: bubbleText(m), speaker: speakerOf(m) })).filter((m) => m.text);
   let text = "";
-  for (const line of lines) {
+  const bubbles: NonNullable<ScreenshotResponse["bubbles"]> = [];
+  for (const row of rows) {
+    const line = row.sender ? `${row.sender}: ${row.text}` : row.text;
     const next = text ? `${text}\n${line}` : line;
-    if (next.length > MAX_REQUEST_CHARS) return { text, truncated: true };
+    if (next.length > MAX_REQUEST_CHARS) return { text, truncated: true, bubbles };
     text = next;
+    bubbles.push({ speaker: row.speaker, text: row.text });
   }
-  return { text, truncated: false };
+  return { text, truncated: false, bubbles };
 }
 
 /**

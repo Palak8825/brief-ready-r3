@@ -29,7 +29,7 @@ describe("POST /api/read-screenshot", () => {
     const create = vi.spyOn(imageCall, "create").mockReturnValue(async () => JSON.stringify({ status: "chat", messages: [{ sender: "Priya", text: "Hi" }] }));
     const res = await POST(post([png()]));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ text: "Priya: Hi", truncated: false });
+    expect(await res.json()).toEqual({ text: "Priya: Hi", truncated: false, bubbles: [{ speaker: "client", text: "Hi" }] });
     expect(create.mock.calls[0][2]).toEqual({ data: Buffer.from(PNG).toString("base64"), mimeType: "image/png" });
   });
 

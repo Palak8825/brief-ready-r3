@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRelabel } from "@/components/SourceLabels";
 import { monoLabel } from "@/components/ui";
 import type { Span } from "@/lib/clause";
 import { segmentMarked, sentenceHit } from "@/lib/highlight";
@@ -92,6 +93,8 @@ export function SourceButton({
   compact?: boolean;
 }) {
   const { active, toggle } = useHighlight();
+  // A voice note or screenshot line shows its source ("V1", "SS2·L3") instead of the S-number, each once.
+  const shown = [...new Set(useRelabel()(label).split(", "))].join(", ");
   const pressed = active?.key === sourceKey;
   const what = describe ? ` for ${describe}` : "";
   return (
@@ -99,13 +102,13 @@ export function SourceButton({
       type="button"
       data-source-trigger
       aria-pressed={pressed}
-      aria-label={spans.length ? `Show the client's words${what} (${label})` : `No client sentence${what}`}
+      aria-label={spans.length ? `Show the client's words${what} (${shown})` : `No client sentence${what}`}
       className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-2 font-mono text-[13px] font-medium ${compact ? "pointer-fine:min-h-7 pointer-fine:min-w-8 pointer-fine:px-1.5" : ""} ${
         pressed ? "bg-teal text-white" : "text-teal hover:bg-source-active"
       }`}
       onClick={() => toggle({ key: sourceKey, spans, targets })}
     >
-      {label}
+      {shown}
     </button>
   );
 }
@@ -148,7 +151,7 @@ export function SourcePanel({
             className={`flex gap-3 rounded-lg px-3 leading-relaxed break-words ${compact ? "py-2 text-[15px]" : "py-3.5 text-[16px]"} ${hit ? "bg-source-active" : ""} ${own ? "text-muted" : ""}`}
           >
             <span className={`shrink-0 font-mono text-[13px] leading-7 ${hit ? "font-medium text-teal" : "text-muted"}`}>
-              {s.id}
+              {s.source ?? s.id}
               {own && (
                 <span className="ml-1.5 font-sans text-[12px] tracking-normal" title="Your own line: context only, never a requirement">
                   You
