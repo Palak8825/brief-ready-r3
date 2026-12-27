@@ -17,6 +17,7 @@ import type { ChecklistRow } from "@/lib/checklist";
 import { decisionName, formatIsoDate, fulfilmentLabel, REVIEW_STATUS_NAMES, reasonLabel, reasonLabels } from "@/lib/copy";
 import { openConflicts } from "@/lib/conflicts";
 import { evidenceCheck, type CheckPart } from "@/lib/evidence-check";
+import { wordsOf } from "@/lib/one-item";
 import { readiness, type Readiness } from "@/lib/readiness";
 import { emailSubject } from "@/lib/confirmation";
 import { PRECOMPUTED_LABEL } from "@/lib/precomputed-label";
@@ -173,7 +174,7 @@ function ItemRow({
             {note && ` · ${note}`}
           </span>
         </span>
-        {item?.quote ? <span className="truncate text-muted max-sm:col-start-2 max-sm:row-start-2 max-sm:text-sm">“{item.quote}”</span> : <span className="max-sm:hidden" />}
+        {item?.quote ? <span className="truncate text-muted max-sm:col-start-2 max-sm:row-start-2 max-sm:text-sm">“{wordsOf([item])}”</span> : <span className="max-sm:hidden" />}
         {item && <span className="text-xs text-muted max-sm:col-start-3 max-sm:row-start-1">{item.offsets ? itemSources(item).map(source).join(", ") : "No source"}</span>}
         {item && review && <EvidenceLine parts={evidenceCheck(item, review)} />}
       </button>
@@ -481,7 +482,7 @@ function detailOf(target: string | undefined, result: AnalyzeResponse): Detail |
   if (!target) return null;
   const item = result.items.find((i) => i.id === target);
   if (item) {
-    const base = { quote: item.quote, sources: item.offsets ? itemSources(item) : undefined, item };
+    const base = { quote: wordsOf([item]), sources: item.offsets ? itemSources(item) : undefined, item };
     switch (item.status) {
       case "Confirmed":
         if (item.settledByYou && !item.fromReply) {
@@ -928,9 +929,6 @@ function SuggestedBlock({ result, edits, dispatch, onOpen }: { result: AnalyzeRe
         <h2 id="suggested-heading" className="text-[15px] font-semibold text-ink">
           Suggested by BriefReady · not client requirements <span className="font-normal text-muted">{count}</span>
         </h2>
-        <span className="text-sm text-muted">
-          <DetectedLine result={result} />
-        </span>
       </div>
       {shown.map((s) => (
         <div key={s.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -1034,6 +1032,10 @@ export function ReviewScreen({
     <SourceProvider key={`${typeOf(result)}:${result.chat?.you ?? ""}`} sticky initial={initial}>
       <SourceLabels sentences={[...result.sentences, ...replySentences]}>
         <div className="flex flex-col gap-4">
+          {/* Why this checklist, under the bar at every width: the bar itself has no room for it below about 1600px. */}
+          <p data-detected className="-mb-1 px-1 text-sm text-muted">
+            <DetectedLine result={result} />
+          </p>
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-5">
             <div className="flex min-w-0 flex-col gap-4">
               <section aria-label="Summary" data-readiness={verdict.ready ? "ready" : "blocked"} className={`${card} flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-l-4 px-[18px] py-3 ${verdict.ready ? "border-l-ok-dot" : "border-l-out-dot"}`}>

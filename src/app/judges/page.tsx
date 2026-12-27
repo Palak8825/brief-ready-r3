@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import JudgesPage from "@/components/JudgesPage";
+import { judgeProof } from "@/lib/judge-proof";
 
 export const metadata: Metadata = {
   title: "Judges · BriefReady",
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function Judges() {
-  return <JudgesPage />;
+  return <JudgesPage proof={judgeProof()} />;
 }

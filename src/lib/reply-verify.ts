@@ -37,10 +37,13 @@ import {
 import type { Decision, Modality } from "./schema";
 import type { Sentence } from "./sentences";
 import {
+  BUDGET_AMOUNT_MISSING,
   DISTINCT_FEATURE_REASON,
   distinctFeature,
   evaluate,
   fulfilmentModes,
+  parseConcreteDate,
+  PAYMENT_METHOD_MISSING,
   PROJECT_VAGUE_DECISIONS,
   type Evaluated,
   shiftSpans,
@@ -180,6 +183,44 @@ function checkPassages(
   });
 }
 
+/** Open only because these words don't hold the answer ("Sorry", "we have a family wedding"). */
+const NO_ANSWER = new Set(["no concrete date", PAYMENT_METHOD_MISSING, BUDGET_AMOUNT_MISSING]);
+const withoutAnswer = (x: Passage) => {
+  const open = x.reasons.filter((r) => !r.startsWith("stated as "));
+  return open.length > 0 && open.every((r) => NO_ANSWER.has(r));
+};
+
+/** "Move it from 25 January to 1 February", "25 January won't work": the date they are leaving. Blanked, so offsets stay. */
+const DAY = String.raw`(?:\d{1,2}(?:st|nd|rd|th)?(?:\s+of)?\s+[a-z]{3,9}\b|[a-z]{3,9}\s+\d{1,2}(?:st|nd|rd|th)?\b|\d{1,2}(?:st|nd|rd|th)?\b)(?:,?\s+20\d\d\b)?`;
+const LEAVING = String.raw`(?:from|instead\s+of|rather\s+than|not(?:\s+(?:on|by))?|(?:can|won|don)['’]?t\s+(?:do|make|manage|want|keep)|cannot\s+(?:do|make|manage|keep))`;
+const TOO_SOON = String.raw`(?:(?:won|doesn|can)['’]?t\s+work|(?:is\s+not|isn['’]?t|not)\s+possible|is\s+(?:too\s+(?:early|soon)|not\s+ok(?:ay)?))`;
+const OLD_DATE = new RegExp(`\\b${LEAVING}\\s+(?:the\\s+)?${DAY}|\\b${DAY}\\s+${TOO_SOON}\\b`, "gi");
+export function withoutOldDate(note: string, hasDate: (text: string) => boolean): string {
+  const rest = note.replace(OLD_DATE, (m) => " ".repeat(m.length));
+  return rest !== note && hasDate(rest) ? rest : note;
+}
+
+/**
+ * A sign-off link note is one answer to one item, so it is one quote: "Sorry,
+ * make it 1 February, we have a family wedding". Its clauses are still checked
+ * one by one, but one that only surrounds the answer never lowers it. A real
+ * doubt ("not sure yet"), a condition and an exclusion beside something wanted
+ * still count, as in any reply.
+ */
+function wholeNote(passages: Passage[], reply: string, sentence: Sentence, decision: Decision): Passage[] {
+  const answers = passages.filter((x) => !withoutAnswer(x));
+  const dated = decision === "launch_date" ? passages.filter((x) => x.status === "Clear" && x.itemStatus === "Confirmed" && (x.launch || x.parsedDate)) : [];
+  // "We can't do 25 January, make it 1 February": what they turn down is the old date, not the new one.
+  const doubts = answers.filter((x) => !dated.includes(x) && x.itemStatus === "Unclear" && !x.reasons.includes("negation in clause"));
+  const kept = dated.length ? passages.filter((x) => dated.includes(x) || doubts.includes(x)) : answers.length ? answers : passages.slice(0, 1);
+  // "Cash only, no UPI": one part wanted, one ruled out. Both must stay in the brief.
+  const ruledOut = kept.filter((x) => x.itemStatus === "OutOfScope").length;
+  if (ruledOut > 0 && ruledOut < kept.length) return kept;
+  const span = { start: sentence.start, end: sentence.end };
+  const { hedgeOffsets, parsedDate, launch, fulfilment, ...sum } = summarise(kept);
+  return [{ sentenceId: sentence.id, quote: reply.slice(span.start, span.end), clause: reply.slice(span.start, span.end), offsets: span, clauseOffsets: span, ...sum, ...(hedgeOffsets && { hedgeOffsets }), ...(parsedDate && { parsedDate }), ...(launch && { launch }), ...(fulfilment && { fulfilment }) }];
+}
+
 /**
  * "4" ("Not sure: I'll suggest…") on the style question leaves the choice to
  * you, like "you decide": Partial, with the delegation as its reason. Wording
@@ -272,6 +313,8 @@ export function verifyMatches(
   output: MatchOutput,
   questions: readonly MatchQuestion[],
   referenceDate: Date,
+  /** Sign-off link notes: each sentence is one whole answer. */
+  { wholeNotes = false }: { wholeNotes?: boolean } = {},
 ): Pick<MatchResult, "proposals" | "unverified" | "unanswered" | "none"> {
   const byId = new Map(questions.map((q) => [q.id, q]));
   const proposals: ProposalDraft[] = [];
@@ -322,7 +365,13 @@ export function verifyMatches(
     ].filter((t) => style?.kind !== "option" || !isOptionWord(t)); // picking "Clean and minimal" is a choice, not a vague word
     // Domain and hosting are read by their words alone: the AI's own flag never colours one part with the other.
     const inParts = question.decision === "domain_hosting";
-    const checked = assignParts(question.decision, checkPassages(reply, sentence, c, question.decision, inParts ? (NOT_NEEDED.test(c.matchedText) ? "excluded" : "required") : m.modality, inParts ? vague.filter((t) => CODE_VAGUE_WORDS.includes(t)) : vague, referenceDate));
+    const hasDate = (t: string) => parseConcreteDate(t, referenceDate) !== null;
+    const noteText = wholeNotes && question.decision === "launch_date" ? withoutOldDate(sentence.text, hasDate) : sentence.text;
+    const read = noteText === sentence.text ? { reply, sentence } : { reply: reply.slice(0, sentence.start) + noteText + reply.slice(sentence.end), sentence: { ...sentence, text: noteText } };
+    // "25 January won't work, 1 February please": the "won't" went with the old date.
+    const noteModality = noteText !== sentence.text && (m.modality === "excluded" || m.modality === "weak_negative") ? "required" : m.modality;
+    const clauses = checkPassages(read.reply, read.sentence, c, question.decision, inParts ? (NOT_NEEDED.test(c.matchedText) ? "excluded" : "required") : noteModality, inParts ? vague.filter((t) => CODE_VAGUE_WORDS.includes(t)) : vague, referenceDate);
+    const checked = assignParts(question.decision, wholeNotes && !inParts ? wholeNote(clauses, reply, sentence, question.decision) : clauses);
     // "In about 10 days": code counted the day, so it is Partial (a day to lock in), never Ambiguous, whatever the model said.
     const approximateDay = checked.some((x) => x.reasons.some(isApproximateDateReason)) && checked.every((x) => x.status !== "Ambiguous");
     const modelStatus = approximateDay && STATUS[m.status] === "Ambiguous" ? "Partial" : STATUS[m.status];
@@ -339,7 +388,8 @@ export function verifyMatches(
       // "2" alone names the option it stands for.
       label: style?.kind === "option" && style.byNumber ? style.option : m.label.trim(),
       answer: style?.kind === "option" && style.byNumber ? style.option : m.answer.trim(),
-      modality: m.modality,
+      // "We can't do 25 January, make it 1 February" asks for a date: the "can't" isn't about it.
+      modality: wholeNotes && whole.itemStatus === "Confirmed" ? "required" : m.modality,
       ...whole,
       ...(feature && { reasons: [...whole.reasons, `${DISTINCT_FEATURE_REASON}: ${feature}`] }),
       modelStatus,

@@ -876,6 +876,8 @@ const answerValue = (p: Proposal) =>
 
 /** Beside the topic: the question it answers, or where an answer to no question landed. */
 function subtitle(p: Proposal): string {
+  // A change the client asked for on one item, whatever question about it was open.
+  if (p.confirmation?.action === "change") return `Change to ${p.confirmation.label ?? decisionName(p.decision, p.label)}`;
   if (p.kind === "later") return "Possible later";
   if (p.kind === "reopens") return "Reopens a settled decision";
   if (p.kind === "refines") return p.narrows?.length ? "Refines an earlier date" : p.extends?.length ? "Updates an earlier item" : "Refines";

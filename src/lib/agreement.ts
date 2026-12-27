@@ -70,7 +70,7 @@ export function agreementRecord(state: ConfirmationState, replies: Pick<ReplySta
 export interface LinkStatus {
   state: "live" | "off" | "expired";
   line: string;
-  /** "Sent 10:02 · Seen 10:14 · Replied 14:32": only what happened. */
+  /** "Link made 10:02 · Seen 10:14 · Replied 14:32": only what happened. */
   times: string;
   /** Out with the client and not answered yet. */
   waiting: boolean;
@@ -83,7 +83,7 @@ export function linkStatus(shares: readonly ConfirmShare[], now: number = Date.n
   const last = shares.at(-1);
   if (!last?.linkId) return null;
   const until = linkExpiry(last.sentAt);
-  const times = [`Sent ${shortTime(last.sentAt, new Date(now))}`, last.seenAt && `Seen ${shortTime(last.seenAt, new Date(now))}`, last.receivedAt && `Replied ${shortTime(last.receivedAt, new Date(now))}`].filter(Boolean).join(" · ");
+  const times = [`Link made ${shortTime(last.sentAt, new Date(now))}`, last.seenAt && `Seen ${shortTime(last.seenAt, new Date(now))}`, last.receivedAt && `Replied ${shortTime(last.receivedAt, new Date(now))}`].filter(Boolean).join(" · ");
   const base = { times, waiting: false };
   if (last.revokedAt) return { ...base, state: "off", line: `You turned the link off on ${formatDayTime(last.revokedAt)}. Share again to make a new one.`, canStop: false };
   if (now >= until) return { ...base, state: "expired", line: `The link expired on ${formatDay(new Date(until).toISOString())}. Share again to make a new one.`, canStop: false };

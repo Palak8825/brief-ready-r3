@@ -27,7 +27,7 @@ import { askBook } from "@/lib/ask";
 import { buildBriefDocument } from "@/lib/brief-document";
 import { suggestTitle, UNTITLED } from "@/lib/brief-title";
 import { plainError } from "@/lib/errors";
-import { carriesRequest, NOT_A_REQUEST } from "@/lib/is-request";
+import { carriesRequest, clearlySmallTalk, NO_DETAILS, NOT_A_REQUEST } from "@/lib/is-request";
 import { PrecomputedNote } from "@/components/ui";
 import { TitleOffer } from "@/components/TitleOffer";
 import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction } from "@/lib/brief-doc";
@@ -54,7 +54,7 @@ import {
 } from "@/lib/reply";
 import type { AnalyzeResponse } from "@/lib/types";
 import { labelReply, type ReplySource } from "@/lib/reply-media";
-import { analyzeText, ApiError, matchText } from "@/lib/api-client";
+import { analyzeText, ApiError, OFFLINE, matchText } from "@/lib/api-client";
 import { choicesMade, withChosen } from "@/lib/conflicts";
 import { QuickCheckNote } from "@/components/QuickCheckNote";
 import { UndoToast } from "@/components/UndoToast";
@@ -102,7 +102,7 @@ const later = (ms: number) => new Promise<"slow">((resolve) => setTimeout(() => 
 /**
  * The full analysis, or (the AI is down, or silent for 20 seconds) the quick
  * check: keyword and date rules in this browser, clearly labelled. When the
- * rules recognise nothing, the plain error is said instead.
+ * AI answers with "too slow" and the rules recognise nothing, both are said.
  */
 async function analyzeOrQuick(input: string, waitForAi: boolean): Promise<AnalyzeResponse> {
   // Loaded beside the call, so it is here even if the connection goes.
@@ -116,6 +116,7 @@ async function analyzeOrQuick(input: string, waitForAi: boolean): Promise<Analyz
   } catch (e) {
     const quick = e instanceof ApiError && e.aiDown ? (await rules)?.quickCheck(input) : null;
     if (quick) return quick;
+    if (e instanceof ApiError && e.aiDown && e.message !== OFFLINE && (await rules)) throw new Error(NO_DETAILS);
     throw e;
   }
 }
@@ -485,6 +486,8 @@ export default function BriefApp() {
     setError(null);
     sessionFlag(ANALYZING_KEY, true);
     try {
+      // "Hey bro, how was the match?": code can tell, so the answer is at once and no AI call is spent.
+      if (clearlySmallTalk(input)) throw new Error(NOT_A_REQUEST);
       // The example never calls Gemini: its committed precomputed analysis is used (live call if stale).
       const raw = await analyzeOrQuick(input, false);
       // Mixed conversation: evidence shows "V1" / "SS2·L3" instead of S-numbers.
@@ -808,7 +811,7 @@ export default function BriefApp() {
 
   const restoredNotice = restored && (
     <p role="status" className="mt-6 flex flex-wrap items-center gap-3 self-start rounded-xl print:hidden border border-line bg-white px-4 py-2 text-body">
-      Restored your last draft from this browser.
+      {result ? "Restored your brief from this browser." : "Restored your last draft from this browser."}
       <button type="button" className="min-h-11 px-2 font-medium text-ink underline-offset-4 hover:underline" onClick={() => setRestored(false)}>
         Dismiss
       </button>

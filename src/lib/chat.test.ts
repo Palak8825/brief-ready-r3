@@ -192,9 +192,7 @@ describe("golden chat N (online clothing store)", () => {
   it("UPI, cards and cash on delivery are Confirmed from the explicit sentence (S5)", () => {
     const pay = brief.items.filter((i) => i.decision === "payment" && i.status !== "Rejected");
     expect(pay.map((i) => [i.quote, i.sentenceId, i.status])).toEqual([
-      ["UPI", "S5", "Confirmed"],
-      ["cards", "S5", "Confirmed"],
-      ["cash on delivery", "S5", "Confirmed"],
+      ["UPI, cards and cash on delivery", "S5", "Confirmed"],
     ]);
   });
 
@@ -451,14 +449,9 @@ describe("golden chat S, continued (bakery): deferred, awaited and approximate a
   });
 
   it("A: \"around 5 pages. Home, About, Menu, Gallery and Contact\": each named page Confirmed, the count a note, no question", () => {
-    const pages = brief.items.filter((i) => i.sentenceId === "S9");
-    expect(pages.map((i) => [i.quote, i.status])).toEqual([
-      ["Home", "Confirmed"],
-      ["About", "Confirmed"],
-      ["Menu", "Confirmed"],
-      ["Gallery", "Confirmed"],
-      ["Contact", "Confirmed"],
-    ]);
+    // One Pages item, with "Customers should see our menu" (S3) and the list (S9).
+    const pages = brief.items.filter((i) => i.decision === "pages");
+    expect(pages.map((i) => [i.status, i.pages, i.also?.map((a) => [a.quote, a.sentenceId])])).toEqual([["Confirmed", ["Menu", "Home", "About", "Gallery", "Contact"], [["Home, About, Menu, Gallery and Contact", "S9"]]]]);
     expect(brief.items.filter((i) => i.sentenceId === "S8")).toEqual([]);
     expect(brief.notes).toEqual([expect.objectContaining({ text: "Total page count approximate ('around 5')", sentenceId: "S8" })]);
     expect(brief.checklist.find((r) => r.decision === "pages")?.state).toBe("Settled");

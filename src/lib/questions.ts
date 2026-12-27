@@ -294,8 +294,9 @@ function vagueTermsOf(own: readonly BriefItem[]): string[] {
   const terms: string[] = [];
   const ordered = [...own].sort((a, b) => (a.offsets?.start ?? 0) - (b.offsets?.start ?? 0));
   for (const item of ordered) {
-    const term = vagueTerm(item);
-    if (term !== null && !terms.some((t) => t.toLowerCase() === term.toLowerCase())) terms.push(term);
+    // One item can hold several ("modern but warm"): each is asked about.
+    const listed = item.derivedFrom ? [] : item.reasons.flatMap((r) => /^vague: "(.*)"$/.exec(r)?.[1] ?? []);
+    for (const term of listed.length ? listed : [vagueTerm(item)]) if (term !== null && !terms.some((t) => t.toLowerCase() === term.toLowerCase())) terms.push(term);
   }
   return terms;
 }

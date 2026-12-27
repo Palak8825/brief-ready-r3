@@ -18,6 +18,14 @@ export function changedItems(p: Proposal, items: readonly BriefItem[]): BriefIte
   return p.confirmation.targets.map((id) => items.find((i) => i.id === id)).filter((i): i is BriefItem => !!i && i.status !== "Superseded");
 }
 
+/** What the client did on the sign-off link, where a reply line holds the item's name and not their words: "✓ marked correct". */
+export function markedLines(proposals: readonly Pick<Proposal, "confirmation" | "sentenceId">[], unsure: readonly { sentenceId: string }[] = []): Map<string, string> {
+  return new Map([
+    ...proposals.filter((p) => p.confirmation?.action === "confirm").map((p) => [p.sentenceId, "✓ marked correct"] as const),
+    ...unsure.map((u) => [u.sentenceId, "? marked not sure"] as const),
+  ]);
+}
+
 /** Green: answers or confirms. Red: changes a decision. Amber: still vague. Null: you rejected it. */
 export function lineTone(p: Proposal, items: readonly BriefItem[]): MessageTone | null {
   if (p.state === "rejected") return null;

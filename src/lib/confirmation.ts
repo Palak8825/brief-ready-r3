@@ -7,6 +7,7 @@ import { verifyMatches, type MatchOutput } from "./reply-verify";
 import type { Modality } from "./schema";
 import type { Sentence } from "./sentences";
 import { easierOf } from "./easier";
+import { wordsOf } from "./one-item";
 import type { BriefItem } from "./status";
 import type { AnalyzeResponse } from "./types";
 import { type ConfirmStatus, STATUS_PREFIX, STATUS_ORDER, type ConfirmItem, type ConfirmRef, type ConfirmShare, type ConfirmReplyRecord, type ConfirmationState, cleanName, makePayload, type MarkKind, BY_LINE, oneLine, pick } from "./confirm-link";
@@ -73,7 +74,7 @@ function rowDraft(r: DecisionRow, analysis: AnalyzeResponse, document: BriefDocu
     }
     case "Unclear": {
       const open = items.filter((i) => i.status === "Unclear");
-      const quote = (open[0] ?? items[0])?.quote;
+      const quote = wordsOf(open.length ? open : items.slice(0, 1));
       const question = questionFor(document, analysis, decision);
       return { kind: "row", status: "Unclear", item: { label: r.name, ...(r.value && { value: r.value }), ...(quote && { quote }), ...(source && { source }), ...question }, ref: { decision: r.key, itemIds: open.map((i) => i.id) } };
     }
@@ -418,7 +419,7 @@ export function readConfirmationReply(parsed: ParsedReply, input: ReadInput): Co
         clauseOffsets: { start: sentence.start, end: sentence.end },
         aiContradiction: false,
         kind: "confirms",
-        confirmation: { line: line.id, action: "confirm", targets },
+        confirmation: { line: line.id, action: "confirm", targets, label: ref.label },
       });
       continue;
     }
@@ -440,7 +441,8 @@ export function readConfirmationReply(parsed: ParsedReply, input: ReadInput): Co
   }
   record.notMatched = notMatched.map((n) => n.id);
 
-  const verified = verifyMatches(reply, sentences, { matches }, questions, input.referenceDate ?? new Date());
+  // Each note is the client's whole answer to one item: read as one quote, never cut into pieces.
+  const verified = verifyMatches(reply, sentences, { matches }, questions, input.referenceDate ?? new Date(), { wholeNotes: true });
   const proposals: ProposalDraft[] = [...confirms];
   for (const p of verified.proposals) {
     const first = (p.passages ?? [p])[0].sentenceId;
@@ -448,7 +450,7 @@ export function readConfirmationReply(parsed: ParsedReply, input: ReadInput): Co
     if (!entry) continue;
     proposals.push({
       ...p,
-      confirmation: { line: entry.line.id, action: entry.line.kind === "change" ? "change" : "answer", targets: entry.line.kind === "change" ? entry.targets : [] },
+      confirmation: { line: entry.line.id, action: entry.line.kind === "change" ? "change" : "answer", targets: entry.line.kind === "change" ? entry.targets : [], label: entry.ref.label },
     });
   }
   const answered = new Set(parsed.lines.map((l) => l.id));

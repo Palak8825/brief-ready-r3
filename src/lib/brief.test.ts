@@ -592,7 +592,8 @@ describe("corrections v1", () => {
       ["Gallery", "pages", "required", "S1", "Add a gallery page"],
       ["Contact", "pages", "required", "S2", "also add a contact page"],
     ]);
-    expect(b.items.map((i) => i.status)).toEqual(["Confirmed", "Confirmed"]);
+    // Both stay: one Pages item with the words of each sentence.
+    expect(b.items.map((i) => [i.status, i.pages, i.quote, i.also?.[0].quote])).toEqual([["Confirmed", ["Gallery", "Contact"], "Add a gallery page", "also add a contact page"]]);
   });
 
   it('"instead" replaces an earlier positive item', () => {

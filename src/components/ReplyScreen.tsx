@@ -12,7 +12,7 @@ import type { ReplyTourCommand } from "@/lib/guided-tour";
 import { segmentToned, type ToneSpan } from "@/lib/highlight";
 import type { ReplyAction, ReplyState } from "@/lib/reply";
 import type { ReplySource } from "@/lib/reply-media";
-import { replacedSpans, replyLineSpans } from "@/lib/reply-lines";
+import { markedLines, replacedSpans, replyLineSpans } from "@/lib/reply-lines";
 import { isFreelancerLine, type Sentence } from "@/lib/sentences";
 import type { AnalyzeResponse } from "@/lib/types";
 
@@ -55,7 +55,7 @@ const DID: Record<ToneSpan["tone"], string> = {
  * click opens their card), the request's words a reply replaces struck. The
  * words a source chip points at get a ring.
  */
-function Words({ sentences, spans, struck }: { sentences: readonly Sentence[]; spans: readonly (ToneSpan & { by?: string })[]; struck?: boolean }) {
+function Words({ sentences, spans, struck, marks }: { sentences: readonly Sentence[]; spans: readonly (ToneSpan & { by?: string })[]; struck?: boolean; /** Lines that name an item the client marked. */ marks?: ReadonlyMap<string, string> }) {
   const active = useOptionalHighlight()?.active ?? null;
   const lit = active?.spans ?? [];
   const firstLit = useRef<HTMLElement | null>(null);
@@ -77,6 +77,7 @@ function Words({ sentences, spans, struck }: { sentences: readonly Sentence[]; s
           {s.source ?? s.id}
           {own && " You:"}
         </span>
+        {marks?.has(s.id) && <span className="mr-1.5 text-muted">{marks.get(s.id)} ·</span>}
         {segments.map((seg, i) => {
           const ref = i === first ? keep : undefined;
           const span = seg.itemId ? spans.find((x) => x.itemId === seg.itemId) : undefined;
@@ -163,7 +164,7 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
                   )}
                 </div>
                 <ol className="flex flex-col gap-2 text-[15px] leading-relaxed text-ink">
-                  <Words sentences={replies.sentences} spans={replyLineSpans(replies, result.items)} />
+                  <Words sentences={replies.sentences} spans={replyLineSpans(replies, result.items)} marks={markedLines(replies.proposals, replies.last?.confirmation?.unsure)} />
                 </ol>
               </section>
             )

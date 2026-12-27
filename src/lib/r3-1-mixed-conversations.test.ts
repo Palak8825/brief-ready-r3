@@ -143,7 +143,8 @@ describe("later corrections replace earlier requests", () => {
 
   it("\"Actually, cards too\" adds an option and replaces nothing", () => {
     const { brief } = analyse("UPI payments chahiye. Actually, cards too.", [["UPI payments chahiye", "UPI", "payment"], ["Actually, cards too", "Cards", "payment"]]);
-    expect(brief.items.map((i) => i.status)).toEqual(["Confirmed", "Confirmed"]);
+    // One payment item with both of the client's quotes.
+    expect(brief.items.map((i) => [i.status, i.quote, i.also?.map((a) => a.quote)])).toEqual([["Confirmed", "UPI payments chahiye", ["Actually, cards too"]]]);
   });
 
   it.each(["No wait", "Actually"])("“%s” alone is a cue, never an item of its own", (cue) => {

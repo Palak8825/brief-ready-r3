@@ -760,10 +760,8 @@ describe("live-test fixes: one proposal per question", () => {
     expect(result.proposals).toHaveLength(1);
     expect(result.proposals[0].status).toBe("Clear");
     const after = withReplies(BAKERY, act(state, { type: "accept", id: "P1" }));
-    expect(after.items.filter((i) => i.fromReply).map((i) => [i.sentenceId, i.status])).toEqual([
-      ["R1", "Confirmed"],
-      ["R2", "Confirmed"],
-    ]);
+    // One answer, one item, with the second quote kept beside the first.
+    expect(after.items.filter((i) => i.fromReply).map((i) => [i.sentenceId, i.status, i.also?.map((a) => a.sentenceId)])).toEqual([["R1", "Confirmed", ["R2"]]]);
   });
 
   it("the weakest status wins; Ambiguous with a settled part is Partial, Ambiguous alone stays Ambiguous", async () => {
@@ -1089,7 +1087,7 @@ describe("D6: accepted reply items cite only the reply, with a muted 'replaces S
     expect(line).toMatchObject({ sources: ["R1"], replaces: ["S4"], clarified: true });
     expect(doc.lines.filter((l) => l.clarified).flatMap((l) => l.sources).every((s) => s.startsWith("R"))).toBe(true);
     // Payment is a decision: its row cites R1 for online payments, and S4 only for cash at the counter (still the client's).
-    expect(briefMarkdown(after, doc)).toContain("- Payment: Cash payment at the counter, Online payments — Settled · “we'll take cash at the counter” (S4, R1)");
+    expect(briefMarkdown(after, doc)).toContain("- Payment: Cash payment at the counter, Online payments — Settled · “we'll take cash at the counter” + “Actually we do want online payments” (S4, R1)");
     expect(briefMarkdown(after, doc)).not.toContain("We don't want online payments” (S4)");
   });
 });

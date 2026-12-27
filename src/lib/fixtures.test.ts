@@ -684,7 +684,8 @@ describe("'Agrees with' lists only items the reply's words overlap", () => {
     ]);
     const p = state.proposals[0];
     expect(p.state).toBe("confirms");
-    expect(p.agreesWith?.map((e) => e.quote)).toEqual(["courses", "faculty profiles"]);
+    // One Pages item holds the whole list, so that is what they agree with.
+    expect(p.agreesWith?.map((e) => e.quote)).toEqual(["courses, faculty profiles and contact information"]);
   });
 });
 

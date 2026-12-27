@@ -4,6 +4,8 @@ import type { ChecklistDecision, ChecklistRow } from "./checklist";
 import { formatIsoDate, primaryReason } from "./copy";
 import { limitWord } from "./launch-range";
 import type { Sentence } from "./sentences";
+import { wordsOf } from "./one-item";
+import { markedLines } from "./reply-lines";
 import { itemSources, parkedKind, type BriefItem, type FulfilmentMode } from "./status";
 import type { AnalyzeResponse } from "./types";
 import { TYPE_CORE, typeDecisionName, typeOf, type ProjectType } from "./project-type";
@@ -229,8 +231,8 @@ function rowValue(
   return {
     value: (kept && not ? `${kept} (${not})` : kept || not) || null,
     settledValues: settled ? values : [],
-    // The client's words behind a settled value: the first quote (all sources are cited).
-    quote: settled ? ((confirmed[0] ?? items[0])?.quote ?? null) : null,
+    // All the client's words behind a settled value, not only the first piece.
+    quote: settled ? wordsOf(confirmed.length ? confirmed : items.slice(0, 1)) || null : null,
   };
 }
 
@@ -353,14 +355,14 @@ export function decisionRows(analysis: AnalyzeResponse, edits: Pick<BriefEdits, 
 
 /** The quote behind a line: its item's, or the one in its detail (a client note). */
 function lineQuote(line: DocLine, item: BriefItem | undefined): string | null {
-  return item?.quote ?? line.detail?.match(/^"(.*)"$/)?.[1] ?? null;
+  return (item && wordsOf([item])) ?? line.detail?.match(/^"(.*)"$/)?.[1] ?? null;
 }
 
 function documentLine(line: DocLine, byId: ReadonlyMap<string, BriefItem>, settled: boolean): DocumentLine {
   const item = byId.get(lineItemId(line.id));
   if (line.userAdded) return { line, tag: "Added by you", quote: null };
   if (line.edited) return { line, tag: "Set by you", quote: lineQuote(line, item) };
-  if (item?.settledByYou) return { line, tag: "Settled by you", quote: item.quote };
+  if (item?.settledByYou) return { line, tag: "Settled by you", quote: wordsOf([item]) };
   return { line, tag: settled ? "Settled" : null, quote: lineQuote(line, item) };
 }
 
@@ -446,7 +448,7 @@ export function generateSummary(analysis: AnalyzeResponse, decisions: readonly D
 }
 
 /** The client's request (S1…), then each reply (R1…), split back into the replies as pasted. */
-function originalText(analysis: AnalyzeResponse, replies: DocumentInput["replies"]): BriefDocument["original"] {
+function originalText(analysis: AnalyzeResponse, replies: DocumentInput["replies"], marks: ReadonlyMap<string, string>): BriefDocument["original"] {
   const request = analysis.sentences.map((s) => ({ id: s.id, text: s.text }));
   const grouped: OriginalText[][] = replies.texts.map(() => []);
   let reply = 0;
@@ -459,9 +461,17 @@ function originalText(analysis: AnalyzeResponse, replies: DocumentInput["replies
     }
     const at = replies.texts[reply]?.indexOf(s.text, cursor) ?? -1;
     if (at >= 0) cursor = at + s.text.length;
-    grouped[reply]?.push({ id: s.id, text: s.text });
+    // "✓ marked correct · Pages": the item's name is ours, the tick is the client's.
+    grouped[reply]?.push({ id: s.id, text: marks.has(s.id) ? `${marks.get(s.id)} · ${s.text}` : s.text });
   }
   return { request, replies: grouped };
+}
+
+/** What the client still owes an answer: every open decision, and a settled one only if you ticked a question about it. */
+function waitingOn(questions: readonly DocQuestion[], analysis: AnalyzeResponse): DocQuestion[] {
+  const settled = new Set<string>(analysis.checklist.filter((r) => r.state === "Settled").map((r) => r.decision));
+  const decisionOf = new Map(analysis.questions.map((q) => [q.id, q.decision]));
+  return questions.filter((q) => !q.answeredIn && (q.included || !settled.has(decisionOf.get(q.id) ?? "")));
 }
 
 /** The topics of the questions still open, each once, in question order; a question of your own by its words. */
@@ -526,14 +536,14 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
       outOfScope,
       later: scopeLines("later"),
       waiting: scopeLines("waiting"),
-      openTopics: openTopics(open, analysis),
+      openTopics: openTopics(waitingOn(doc.questions, analysis), analysis),
       context: scopeLines("notes"),
       askedYou: doc.notUsed.filter((n) => n.askedYou).map((n) => ({ id: n.sentenceId, text: n.text })),
     },
     questions,
     unticked: open.length - questions.length,
     notes: edits.notes ?? "",
-    original: originalText(analysis, input.replies),
+    original: originalText(analysis, input.replies, markedLines(input.history?.replies.proposals ?? [])),
     // Only lines this document would otherwise show.
     hidden: doc.lines.filter((l) => l.hidden && (l.section === "deliverables" || l.section === "outOfScope" || l.section === "later" || l.section === "waiting" || l.section === "notes")),
     ...(by && { by }),

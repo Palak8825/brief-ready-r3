@@ -59,7 +59,7 @@ describe("Decision history on the Brief tab", () => {
     const html = render({ ...props, history: buildDecisionHistory(TIMES, state) });
     const section = sectionOf(html);
     expect(section.slice(0, section.indexOf(">"))).not.toContain("open=");
-    expect(textOf(section)).toMatch(/^\s*▶ Decision history · 6 changes/);
+    expect(textOf(section)).toMatch(/^\s*▶ Decision history · 4 changes/);
     expect(section).not.toMatch(/<(input|textarea)\b/);
   });
 

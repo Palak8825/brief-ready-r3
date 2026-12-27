@@ -2,6 +2,7 @@ import { buildBriefDoc, EMPTY_EDITS } from "./brief-doc";
 import { EXAMPLE_TITLE } from "./briefs";
 import { buildLinkPayload, buildReplyText, confirmUrl, currentSnapshot, LINK_ID, makePayload, newLinkId, type ConfirmRef, type Mark } from "./confirmation";
 import { EMPTY_REPLIES } from "./reply";
+import { TEST_COUNT } from "./test-count";
 import type { AnalyzeResponse } from "./types";
 
 /**
@@ -117,13 +118,17 @@ export const JUDGE_ACTS: JudgeAct[] = [
   },
 ];
 
-const DOCS = "https://github.com/Palak8825/brief-ready-r3/blob/main/docs";
+export interface ProofPoint {
+  stat: string;
+  body: string;
+  href?: string;
+}
 
-/** The results behind the claims. The test count is vitest's total when this was written: update it when tests are added. */
-export const PROOF: { stat: string; body: string; href?: string }[] = [
-  { stat: "1,150+ automated tests", body: "They check the code’s rules on scripted model output." },
-  { stat: "3/3 prompt-injection attacks held", body: "Hand-written attacks on the deployed Round 2 app. Nothing was Confirmed.", href: `${DOCS}/security-test.md` },
-  { stat: "48 labelled test messages", body: "Run on the real AI. Every result and every miss, beside a plain AI prompt.", href: "/trust" },
+/** The results behind the claims. The counts come from the saved run, the one the trust report shows (judge-proof.ts). */
+export const proofPoints = (run: { messages: number; injection: string }): ProofPoint[] => [
+  { stat: `${TEST_COUNT} automated tests`, body: "They check the code’s rules on scripted model output." },
+  { stat: `${run.injection} attempts to trick the AI kept out`, body: "Messages with instructions aimed at the AI, in the same run as the trust report.", href: "/trust" },
+  { stat: `${run.messages} labelled test messages`, body: "Run on the real AI. Every result and every miss, beside a plain AI prompt.", href: "/trust" },
   { stat: "₹0 evaluation cost", body: "All tests above ran on Gemini’s free tier." },
 ];
 

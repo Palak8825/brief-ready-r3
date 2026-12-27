@@ -89,8 +89,10 @@ export interface BriefItem {
    * status, never from text; recomputed from the replies, so Undo clears it.
    */
   intoScope?: boolean;
-  /** The client said the same thing again in a later reply: more sources for this item, never a second item. */
-  also?: { sentenceId: string; quote: string; offsets: Span | null }[];
+  /** More of the client's words for this item, never a second item: the same thing said again, or (`adds`) another part of it ("add a gallery too"). */
+  also?: { sentenceId: string; quote: string; offsets: Span | null; adds?: boolean }[];
+  /** Several pages joined into one Pages item: their names, in the client's order (one-item.ts). */
+  pages?: string[];
   /** Accepted from a client reply: sentenceId is then a reply sentence (R…) and offsets are reply offsets. */
   fromReply?: boolean;
   /** "Accept anyway": you settled an Ambiguous or Partial answer yourself. Its quote stays the evidence. */

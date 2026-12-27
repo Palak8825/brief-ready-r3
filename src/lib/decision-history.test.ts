@@ -68,7 +68,7 @@ describe("buildDecisionHistory", () => {
       "  Confirms the brief: Payment",
       "  Still pending: Launch date, Order handling, Pages, Visual style, Payment",
     ]);
-    expect(h.decisions).toBe(6);
+    expect(h.decisions).toBe(0);
   });
 
   it("each item names the decision and quotes the client's reply words with their R id", () => {
@@ -156,7 +156,7 @@ describe("buildDecisionHistory", () => {
       "  Still pending: Visual style, Payment",
       `Reply 2 matched @${REPLIED}`,
     ]);
-    expect(h).toMatchObject({ replies: 2, decisions: 6 });
+    expect(h).toMatchObject({ replies: 2, decisions: 3 });
     const reply2 = h.entries.at(-1)!;
     expect(reply2.kind === "reply" && reply2.groups).toEqual([]);
   });

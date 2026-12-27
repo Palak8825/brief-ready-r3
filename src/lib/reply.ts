@@ -10,7 +10,7 @@ import { buildQuestions, followUpForItems, followUpQuestion, paymentMethodQuesti
 export { paymentMethodQuestion };
 import { normaliseMessage } from "./conversation";
 import { cleanDecided, decideItem, mostDelegated } from "./decide";
-import { pageNames } from "./pages";
+import { joinDecisions, joinPages, pagesOf, textIn } from "./one-item";
 import { suggestedValue } from "./suggestions";
 import type { Modality } from "./schema";
 import type { Sentence } from "./sentences";
@@ -123,7 +123,7 @@ export interface ProposalDraft {
    * Read by code from a confirmation-link reply (confirmation.ts), never by the model:
    * the line ("C3"), what the client did, and for a change the brief items it replaces.
    */
-  confirmation?: { line: string; action: "confirm" | "change" | "answer"; targets: string[] };
+  confirmation?: { line: string; action: "confirm" | "change" | "answer"; targets: string[]; /** The item as the link named it ("Launch date"). */ label?: string };
 }
 
 /** One clause of a reply answer, with its own wording checks. Offsets as on ProposalDraft. */
@@ -1392,7 +1392,7 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
   const easier = (questions: readonly Question[]) => withEasierQuestions(questions, state, typeOf(analysis), (d) => suggestedValue(analysis, d));
   if (accepted.length === 0) return state.proposals.some((p) => p.state === "kept_open") || state.unsure?.length ? { ...analysis, questions: easier(analysis.questions) } : analysis;
 
-  const items: BriefItem[] = analysis.items.map((i) => ({ ...i, reasons: [...i.reasons] }));
+  let items: BriefItem[] = analysis.items.map((i) => ({ ...i, reasons: [...i.reasons] }));
   const byId = new Map(items.map((i) => [i.id, i]));
   const answered = new Map<string, string>();
   const latest = new Map<ChecklistDecision, Proposal>();
@@ -1484,6 +1484,14 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
     latest.set(p.decision, p);
   }
 
+  // "Add a gallery too": part of the one Pages item, as on Review. A brief saved with a line per page keeps them.
+  const text = textIn([...analysis.sentences, ...state.sentences]);
+  const joinable = (d: string) => analysis.items.filter((i) => i.decision === d && i.status === "Confirmed").length <= 1 && accepted.some((p) => p.decision === d);
+  /** "Less corporate" on a settled style is a request with its own words; "cash on delivery too" is one more payment method. */
+  const refined = (d: string) => d !== "payment" && accepted.some((p) => p.decision === d && p.kind === "refines");
+  if (joinable("pages")) items = joinPages(items, text);
+  items = joinDecisions(items, text, (d) => joinable(d) && !refined(d));
+
   const { rows, coverage, resolution } = buildChecklist(items, typeOf(analysis));
   const fresh = buildQuestions(items, rows, analysis.sentences, typeOf(analysis), (d) => suggestedValue(analysis, d)).filter((q) => !q.decision || !deferred.has(q.decision) || latest.has(q.decision));
   const questions = recomputeQuestions(analysis, fresh, answered, latest);
@@ -1507,7 +1515,7 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
 /** What an answer says, for comparing two of them: its date, its pages, else its label (or its quote when the label only names the decision). */
 function answerKey(i: BriefItem): string {
   if (i.parsedDate || i.launch) return `date ${i.parsedDate ?? ""} ${i.launch?.earliest ?? ""} ${i.launch?.latest ?? ""}`;
-  const pages = i.decision === "pages" ? pageNames(i.quote) : [];
+  const pages = i.decision === "pages" ? pagesOf(i) : [];
   if (pages.length) return `pages ${[...pages].sort().join(" ")}`;
   const label = normaliseMessage(i.label);
   return label === normaliseMessage(decisionName(i.decision)) || label === normaliseMessage(i.decision) ? normaliseMessage(i.quote) : label;
