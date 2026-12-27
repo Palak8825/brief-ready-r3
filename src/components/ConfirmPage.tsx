@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleHelp, Pencil, type LucideIcon } from "lucide-react";
+import { Check, CircleHelp, Pencil, type Icon } from "@/components/icons";
 import { ConfirmSkeleton } from "@/components/Skeletons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 // prefetch={false} on every link here: a client on a phone shouldn't download the freelancer's app.
@@ -142,7 +142,7 @@ export function LinkClosed({ reason, from, title }: { reason: "off" | "expired";
 export function ItemCard({ item, mark, sender = "your freelancer", onMark }: { item: ConfirmItem; mark: Mark | undefined; sender?: string; onMark: (m: Mark | undefined) => void }) {
   const kind = mark?.kind;
   const border = kind === "confirm" ? "border-ok-dot/50" : kind === "change" ? "border-unclear-dot" : kind === "unsure" ? "border-missing" : "border-line";
-  const choice = (k: "confirm" | "change" | "unsure", Icon: LucideIcon, label: string, on: string) => (
+  const choice = (k: "confirm" | "change" | "unsure", Icon: Icon, label: string, on: string) => (
     <button
       type="button"
       aria-pressed={kind === k}

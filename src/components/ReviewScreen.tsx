@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Clock } from "lucide-react";
+import { CircleAlert, Clock } from "@/components/icons";
 import { Fragment, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ClientMessage, itemRowId } from "@/components/ClientMessage";

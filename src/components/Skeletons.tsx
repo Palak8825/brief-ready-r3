@@ -1,3 +1,4 @@
+import { Wordmark } from "@/components/Wordmark";
 import { card } from "@/components/ui-classes";
 
 /** Grey blocks in the shape of what is coming, instead of the word "Loading". The words are for screen readers. */
@@ -21,11 +22,12 @@ export function BriefSkeleton() {
   return (
     <div role="status" data-skeleton="brief" className="flex w-full flex-1 flex-col">
       <span className="sr-only">Opening the brief</span>
-      <div aria-hidden className={pulse}>
+      <div aria-hidden>
         <div className="flex h-14 items-center gap-4 border-b border-line bg-white px-6">
-          <Bars widths={["w-24", "w-40"]} />
+          <Wordmark size="md" />
+          <Bars widths={["w-40"]} />
         </div>
-        <div className="mx-auto flex w-full max-w-[1440px] items-start gap-5 px-6 pt-3">
+        <div className={`mx-auto flex w-full max-w-[1440px] items-start gap-5 px-6 pt-3 ${pulse}`}>
           <Block widths={["w-28", "w-20", "w-32", "w-24"]} className="hidden w-64 shrink-0 lg:flex" />
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             <Block widths={["w-2/5", "w-3/5"]} />

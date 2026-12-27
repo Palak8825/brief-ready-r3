@@ -55,6 +55,8 @@ export async function fetchLink(linkId: string, fetcher: typeof fetch = fetch): 
     const res = await fetcher(`/api/confirm-reply?linkId=${encodeURIComponent(linkId)}`, { cache: "no-store" });
     if (!res.ok) return { reply: null, seenAt: null };
     const body = (await res.json()) as { reply?: unknown; seenAt?: unknown };
+    // Nothing yet, the usual answer: no need to fetch the rules that check it.
+    if (body.reply == null && body.seenAt == null) return { reply: null, seenAt: null };
     const { seenAtSchema, storedSchema } = await import("./confirm-schema");
     return { reply: storedSchema.safeParse(body.reply).data ?? null, seenAt: seenAtSchema.safeParse(body.seenAt).data ?? null };
   } catch {

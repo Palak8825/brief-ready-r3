@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { FileText } from "lucide-react";
+import { FileText } from "@/components/icons";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";

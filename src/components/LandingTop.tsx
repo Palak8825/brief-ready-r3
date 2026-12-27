@@ -1,5 +1,5 @@
 import { BriefSkeleton } from "@/components/Skeletons";
-import { Wordmark } from "@/components/ui";
+import { Wordmark } from "@/components/Wordmark";
 import { pageTitle } from "@/components/ui-classes";
 import { DESCRIPTION, POSITIONING } from "@/lib/positioning";
 

@@ -1,39 +1,14 @@
 "use client";
 
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Check, CircleDashed, CircleHelp, Clock, Info, MessageCircle, PencilLine, Plus, Send, X, type LucideIcon } from "lucide-react";
+import { Check, CircleDashed, CircleHelp, Clock, Info, MessageCircle, PencilLine, Plus, Send, X, type Icon } from "@/components/icons";
 import type { AgreementStage } from "@/lib/confirmation";
 import { PRECOMPUTED_LABEL, PRECOMPUTED_NOTE } from "@/lib/precomputed-label";
 
 export { btnMuted, btnPrimary, btnQuiet, btnSecondary, card, monoLabel, pageTitle } from "@/components/ui-classes";
 import { btnQuiet, btnSecondary } from "@/components/ui-classes";
 
-/** The mark beside the wordmark: the same drawing as the browser tab's icon (app/icon.svg). */
-const LOGO_B = "M42 39h42c20 0 30 10 30 25 0 11-6 18-15 21 12 2 19 11 19 23 0 19-13 29-34 29H42zM62 54v25h17c9 0 15-4 15-13 0-8-5-12-14-12zM62 94v27h20c10 0 15-5 15-14 0-8-5-13-15-13z";
-function LogoMark({ dark }: { dark: boolean }) {
-  return (
-    <svg aria-hidden data-logo viewBox="0 0 180 180" className="size-[1.35em] shrink-0">
-      <rect width="180" height="180" rx="40" className={dark ? "fill-paper" : "fill-ink"} />
-      <path fillRule="evenodd" d={LOGO_B} className={dark ? "fill-ink" : "fill-white"} />
-      <circle cx="146" cy="124" r="15" fill={dark ? "#b91c1c" : "#f04438"} />
-    </svg>
-  );
-}
-
-export function Wordmark({ size = "lg", dark = false }: { size?: "lg" | "md"; dark?: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-2 font-semibold tracking-[-0.02em] whitespace-nowrap ${size === "lg" ? "text-[19px]" : "text-[17px]"} ${
-        dark ? "text-paper" : "text-ink"
-      }`}
-    >
-      <LogoMark dark={dark} />
-      <span>
-        BriefReady<span className="text-brand">.</span>
-      </span>
-    </span>
-  );
-}
+export { Wordmark } from "@/components/Wordmark";
 
 export type Tone = "confirmed" | "unclear" | "missing" | "out" | "dormant" | "added";
 
@@ -48,7 +23,7 @@ const TONES: Record<Tone, string> = {
 
 /** Where a brief stands with the client: the header's chip and the Brief tab. */
 /** Where the sign-off stands, as a picture. */
-export const STAGE_ICONS: Record<AgreementStage, LucideIcon> = { Draft: PencilLine, "Sent to client": Send, "Client replied": MessageCircle, "Partially agreed": CircleDashed, Agreed: Check };
+export const STAGE_ICONS: Record<AgreementStage, Icon> = { Draft: PencilLine, "Sent to client": Send, "Client replied": MessageCircle, "Partially agreed": CircleDashed, Agreed: Check };
 export const STAGE_TONE: Record<AgreementStage, Tone> = {
   Draft: "missing",
   "Sent to client": "unclear",
@@ -72,10 +47,10 @@ export function Dot({ tone }: { tone: Tone }) {
 }
 
 /** The status in a shape as well as a colour. */
-const TONE_ICONS: Record<Tone, LucideIcon> = { confirmed: Check, unclear: CircleHelp, missing: CircleDashed, out: X, dormant: Clock, added: Plus };
+const TONE_ICONS: Record<Tone, Icon> = { confirmed: Check, unclear: CircleHelp, missing: CircleDashed, out: X, dormant: Clock, added: Plus };
 
 /** `icon`: another picture where the colour's own would mislead, or false for a label that isn't a status. `wrap`: a long text (the agreement state) may break on a phone instead of running off the screen. */
-export function Pill({ tone, wrap = false, icon, children }: { tone: Tone; wrap?: boolean; icon?: false | LucideIcon; children: ReactNode }) {
+export function Pill({ tone, wrap = false, icon, children }: { tone: Tone; wrap?: boolean; icon?: false | Icon; children: ReactNode }) {
   const Icon = icon ?? TONE_ICONS[tone];
   return (
     <span className={`inline-flex items-center gap-1 border px-2.5 py-px text-[13px] font-medium ${wrap ? "rounded-xl" : "rounded-full whitespace-nowrap"} ${TONES[tone]}`}>
@@ -138,7 +113,7 @@ export function InfoTip({
 }
 
 /** Nothing here yet: an icon, one line, and the one thing to do. */
-export function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
+export function EmptyState({ icon: Icon, title, children }: { icon: Icon; title: string; children?: ReactNode }) {
   return (
     <div data-empty className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-line-strong px-5 py-10 text-center">
       <span aria-hidden className="inline-flex size-11 items-center justify-center rounded-full bg-selected text-muted">

@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,228 tests pass** (65 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,240 tests pass** (67 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -17,6 +17,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | New screens | `src/lib/r3-ui.test.ts` | 22 |
 | First fixes | `src/lib/r3-0-basics.test.ts` | 12 |
 | Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 61 |
+| Stage rail, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 15 |
 
 `npm run test:e2e` (Playwright): **14 of 14 pass**. Seven journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
 
@@ -244,6 +245,18 @@ Accessibility and best practices are 100 on every page. Desktop meets every targ
 The landing and demo phone scores are from after a speed fix: less code to download, and the parts below the first screen are drawn after it. The version before it, measured again right afterwards on the same computer, scored 87 (86 to 89) and 72 (71 to 77). The other rows are from before the fix.
 
 **On the deployed site**, phone, three runs each. Before the speed fix: landing **74** (66 to 78), bakery demo **75** (70 to 78), client's page 90 (82 to 91). After it: landing **89** (88 to 96), bakery demo **87** (85 to 89). Accessibility and best practices were 100 every time.
+
+**After the polish pass**, the sign-off demo and the landing page were measured against the version before it. Five Lighthouse phone runs each, in turn, on the same computer, which was busy, so compare the two columns with each other and not with the table above. Middle values:
+
+| | Landing, before → after | Sign-off demo, before → after |
+|---|---|---|
+| Score | 82 → 83 | 67 → 69 |
+| First paint | 917 → 766 ms | 913 → 764 ms |
+| Largest paint | 3,475 → 3,403 ms | 4,458 → 4,302 ms |
+| Blocking time | 404 → 372 ms | 404 → **511 ms** |
+| JavaScript | 321 → 309 KB | 386 → 366 KB |
+
+The demo's blocking time went up. The runs overlap (350 to 683 ms before, 463 to 653 ms after). In a separate timing with the processor slowed four times, the first thing on screen came sooner (1,228 → 288 ms), but the whole brief came later (1,628 → 1,883 ms).
 
 ## Not tested yet
 

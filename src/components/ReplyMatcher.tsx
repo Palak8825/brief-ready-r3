@@ -1,6 +1,6 @@
 "use client";
 
-import { Inbox } from "lucide-react";
+import { Inbox } from "@/components/icons";
 import { LoadingSteps } from "@/components/LoadingSteps";
 import { nextQuestion } from "@/lib/easier";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";

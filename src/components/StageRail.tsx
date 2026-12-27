@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { View } from "@/components/AppHeader";
 import type { Step } from "@/components/NextStep";

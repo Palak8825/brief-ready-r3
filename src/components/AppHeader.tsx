@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2 } from "lucide-react";
+import { Link2 } from "@/components/icons";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wordmark } from "@/components/ui";

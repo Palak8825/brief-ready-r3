@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Download, Link2 } from "lucide-react";
+import { CircleAlert, Download, Link2 } from "@/components/icons";
 import { Fragment, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";

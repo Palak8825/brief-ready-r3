@@ -219,7 +219,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 | Part | What we used |
 |---|---|
 | App | Next.js 16 (App Router), React 19, TypeScript |
-| Styling | Tailwind CSS 4 |
+| Styling | Tailwind CSS 4, Lucide icons |
 | AI | Google Gemini 3.5 Flash Lite via `@google/genai` (server only) |
 | Voice notes | Sarvam AI speech to text, with Gemini as fallback (server only) |
 | Validation | Zod (every model response and request body) |
@@ -282,7 +282,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 - **Free-tier AI:** if Gemini is busy or slow, the app switches at once to a second model, when `GEMINI_FALLBACK_MODEL` is set as in `.env.example` (`gemini-3.1-flash-lite`). The free limit on the main model is 500 requests a day. If that fails too, or nothing comes back in 20 seconds, you get a quick check made by keyword and date rules in your browser: clearly labelled, nothing Confirmed, with a button to run the full analysis again. The fallback model is safe (it held every rule in a side-by-side test) but can be slightly less complete on long chats. The rate limit is per server instance, so it's a soft guard.
 
 - **Not tested on a real phone export or with real client recordings.** The demo files are made up.
-- **Phone speed:** most pages, including the landing and demo pages, score below our target of 90 in Lighthouse on a simulated phone ([scores](docs/r3-testing.md#speed-and-accessibility)).
+- **Phone speed:** most pages, including the landing and demo pages, score below our target of 90 in Lighthouse on a simulated phone ([scores](docs/r3-testing.md#speed-and-accessibility)). After the last design pass the first paint is sooner, but on a slow phone a demo's whole brief can appear about a quarter of a second later.
 
 Measured examples from Round 2: [docs/live-results.md](docs/live-results.md). Full technical detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#known-limitations).
 

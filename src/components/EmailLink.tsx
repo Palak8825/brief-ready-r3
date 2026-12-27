@@ -1,6 +1,6 @@
 "use client";
 
-import { Mail } from "lucide-react";
+import { Mail } from "@/components/icons";
 import { useState } from "react";
 import { btnQuiet } from "@/components/ui";
 import { mailLink } from "@/lib/mail";

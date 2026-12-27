@@ -1,7 +1,8 @@
 import { laterPart } from "@/components/later-part";
 
-// An open brief shows Review; the landing page and the other tabs come on their own, so a phone has less to load first.
+// An open brief shows Review; the landing page, the other tabs and the Ask panel come on their own, so a phone has less to load first.
 export const inputPart = laterPart(() => import("@/components/InputScreen").then((m) => m.InputScreen));
+export const askPart = laterPart(() => import("@/components/AskPanel").then((m) => m.AskPanel));
 export const TAB_PARTS = {
   suggestions: laterPart(() => import("@/components/SuggestionsScreen").then((m) => m.SuggestionsScreen)),
   reply: laterPart(() => import("@/components/ReplyScreen").then((m) => m.ReplyScreen)),

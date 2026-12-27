@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignLeft, Image, MessagesSquare, Mic, type LucideIcon } from "lucide-react";
+import { AlignLeft, Image, MessagesSquare, Mic, type Icon } from "@/components/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChatChoice } from "@/components/ChatChoice";
 import { btnPrimary, btnQuiet, btnSecondary, card, monoLabel, pageTitle, PrecomputedNote, Wordmark } from "@/components/ui";
@@ -14,8 +14,8 @@ import {
   type ConversationMessage,
   type ConversationPart,
 } from "@/lib/conversation";
+import { OFFLINE } from "@/lib/api-client";
 import { CHAT_ACCEPT, EXPORT_ERRORS, exportedMessages, MAX_EXPORT_BYTES, parseWhatsAppExport, sentAt, type WhatsAppExport } from "@/lib/whatsapp-export";
-import { chatFromZip } from "@/lib/whatsapp-zip";
 import { audioSeconds, readScreenshotBubbles, transcribeVoiceNote } from "@/lib/conversation-client";
 import { CONTACTS_HIDDEN } from "@/lib/contact-mask";
 import { demoConversation } from "@/lib/demo-precomputed";
@@ -150,7 +150,13 @@ export function useMixedConversation({ text, autoExample = 0 }: {
     if (ofKind(list, "whatsapp").length > 0) return problem("second");
     let raw: string;
     if (/\.zip$/i.test(file.name)) {
-      const inside = await chatFromZip(file);
+      // Only for a .zip, so its reader isn't part of the page's first load.
+      const zip = await import("@/lib/whatsapp-zip").catch(() => null);
+      if (!zip) {
+        setError(OFFLINE);
+        return null;
+      }
+      const inside = await zip.chatFromZip(file);
       if ("error" in inside) return problem(inside.error);
       raw = inside.text;
     } else {
@@ -295,7 +301,7 @@ export function useMixedConversation({ text, autoExample = 0 }: {
 }
 
 /** A small line icon for a source (24px grid, currentColor). */
-const SOURCE_ICONS: Record<ConversationPart["kind"], LucideIcon> = { voice: Mic, screenshot: Image, whatsapp: MessagesSquare, text: AlignLeft };
+const SOURCE_ICONS: Record<ConversationPart["kind"], Icon> = { voice: Mic, screenshot: Image, whatsapp: MessagesSquare, text: AlignLeft };
 export function SourceIcon({ kind }: { kind: ConversationPart["kind"] }) {
   const Icon = SOURCE_ICONS[kind];
   return <Icon aria-hidden className="size-4 shrink-0" />;

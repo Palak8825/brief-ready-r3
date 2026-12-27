@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Search } from "lucide-react";
+import { FileText, Search } from "@/components/icons";
 import Link from "next/link";
 import { use, useEffect, useState, type FormEvent } from "react";
 import { browser } from "react-dom";

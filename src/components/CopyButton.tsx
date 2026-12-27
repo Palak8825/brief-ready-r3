@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy } from "lucide-react";
+import { Copy } from "@/components/icons";
 import { useRef, useState } from "react";
 import { btnPrimary, btnSecondary } from "@/components/ui";
 

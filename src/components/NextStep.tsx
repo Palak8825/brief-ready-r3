@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle } from "lucide-react";
+import { MessageCircle } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { EmailLink } from "@/components/EmailLink";

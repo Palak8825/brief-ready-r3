@@ -5,16 +5,15 @@ import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState 
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { AskBrief } from "@/components/AskBrief";
+import { ReviewScreen } from "@/components/ReviewScreen";
 import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
-import { BriefSkeleton } from "@/components/Skeletons";
 import { nextStep } from "@/components/NextStep";
 import { RailNextStep, StageRail, useWide } from "@/components/StageRail";
 import { ExampleBanner } from "@/components/ExampleBanner";
-import { hideTourStep, showHint, showTourStep } from "@/components/tour";
-import { inputPart, TAB_PARTS } from "@/components/app-parts";
-import { whenIdle } from "@/components/later-part";
+import { hideTourStep, loadTour } from "@/components/tour-later";
+import { askPart, inputPart, TAB_PARTS } from "@/components/app-parts";
+import { SETTLE_MS, whenIdle } from "@/components/later-part";
 import { ChecklistBar } from "@/components/ProjectChecklist";
-import { ReviewScreen } from "@/components/ReviewScreen";
 import { showProposalCard } from "@/components/ClientMessage";
 import { createAutoTourGate, HINT_TEXT, NOTOUR_PARAM, recordTourEnd, takeHint, tourSelector, type Hint } from "@/lib/tour";
 import {
@@ -220,6 +219,7 @@ export default function BriefApp() {
   }
   const [loading, setLoading] = useState(false);
   // A demo link, or "Try the example" on My briefs, opens a brief straight away: the landing page isn't fetched on the way.
+  const [shape] = useState(() => document.getElementById("brief-shell")?.innerHTML ?? "");
   const [demoOpening, setDemoOpening] = useState(intent.example || (intent.demo !== null && intent.demo !== "mixed"));
   // "Try an example": the example text shows in the box briefly before its brief opens.
   const [openingExample, setOpeningExample] = useState(false);
@@ -235,6 +235,8 @@ export default function BriefApp() {
   }, [currentId, view]);
   const [replyOpen, setReplyOpen] = useState(false);
   const [tabFailed, setTabFailed] = useState(false);
+  // A tab was switched: only then does the page fade in, never on the first load.
+  const [moved, setMoved] = useState(false);
   // The last tab asked for: one that arrives after you went elsewhere doesn't take over.
   const wanted = useRef<View>(view);
 
@@ -244,6 +246,7 @@ export default function BriefApp() {
     const show = () => {
       if (wanted.current !== next) return;
       setTabFailed(false);
+      setMoved(true);
       setShownView(next);
       then?.();
     };
@@ -251,8 +254,9 @@ export default function BriefApp() {
     if (!part || part.ready()) show();
     else part.load().then(show, () => wanted.current === next && setTabFailed(true));
   }
-  // The rest of the app, fetched quietly once this screen is up.
-  useEffect(() => whenIdle([TAB_PARTS.reply.load, TAB_PARTS.brief.load, TAB_PARTS.suggestions.load, inputPart.load]), []);
+  // The rest of the app, fetched quietly once this screen is up. On the landing page: at the first touch or key.
+  const hasBrief = result !== null;
+  useEffect(() => whenIdle([askPart.load, loadTour, TAB_PARTS.reply.load, TAB_PARTS.brief.load, TAB_PARTS.suggestions.load, inputPart.load], hasBrief ? SETTLE_MS : null), [hasBrief]);
 
   // One guided tour across the tabs: Review → Client reply → Brief. It starts by itself once per browser,
   // the first time a brief's Review tab is on screen; "How it works" runs it again from the current tab.
@@ -354,16 +358,22 @@ export default function BriefApp() {
     let inner = 0;
     const outer = requestAnimationFrame(() => {
       inner = requestAnimationFrame(() => {
-        if (cancelled) return;
-        shownTour.current = tour;
-        const action = step.action;
-        const shown = showTourStep(step, {
-          primary: action.kind === "next" ? "Next" : action.label,
-          onPrimary: () => onTourEvent({ type: "primary" }),
-          secondary: action.kind === "finish" ? action.closeLabel : undefined,
-          onClose: () => onTourEvent({ type: "close" }),
-        });
-        if (!shown) onTourEvent({ type: "missing" });
+        loadTour().then(
+          ({ showTourStep }) => {
+            if (cancelled) return;
+            shownTour.current = tour;
+            const action = step.action;
+            const shown = showTourStep(step, {
+              primary: action.kind === "next" ? "Next" : action.label,
+              onPrimary: () => onTourEvent({ type: "primary" }),
+              secondary: action.kind === "finish" ? action.closeLabel : undefined,
+              onClose: () => onTourEvent({ type: "close" }),
+            });
+            if (!shown) onTourEvent({ type: "missing" });
+          },
+          // No connection: no tour this time. The page works without it.
+          () => !cancelled && setTour(null),
+        );
       });
     });
     return () => {
@@ -388,7 +398,7 @@ export default function BriefApp() {
   function hintOnce(hint: Hint) {
     const { anchor, title, text: hintText } = HINT_TEXT[hint];
     if (!document.querySelector(tourSelector(anchor))) return;
-    if (takeHint(browserStorage(), hint)) showHint(anchor, title, hintText);
+    if (takeHint(browserStorage(), hint)) loadTour().then(({ showHint }) => showHint(anchor, title, hintText), () => {});
   }
 
   // After the first reply match: point at the first Accept button.
@@ -841,10 +851,8 @@ export default function BriefApp() {
     </p>
   );
 
-  if (!result && demoOpening && !error)
-    return (
-      <BriefSkeleton />
-    );
+  // The grey shape the page came with stays up: plain HTML, so a slow phone builds only the real page.
+  if (!result && demoOpening && !error) return <div className="flex w-full flex-1 flex-col" dangerouslySetInnerHTML={{ __html: shape }} />;
 
   if (!result || !effective || !doc) {
     return (
@@ -959,7 +967,7 @@ export default function BriefApp() {
             </button>
           )}
         </div>
-        <div key={view} className={`fade-in ${wide ? "flex flex-col gap-4 print:gap-0" : "flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"}`}>
+        <div key={view} className={`${moved ? "fade-in " : ""}${wide ? "flex flex-col gap-4 print:gap-0" : "flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"}`}>
           {view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
             <ExampleBanner
               onDismiss={() => {
