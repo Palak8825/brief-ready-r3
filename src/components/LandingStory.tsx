@@ -59,11 +59,14 @@ export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | 
   // null: every step shown at once.
   const step = picked ?? (motion ? 0 : null);
   const reached = (n: number) => step === null || step >= n;
-  /** Not reached yet: a faint picture of what comes, so the card is never a big empty box. */
+  /** Not reached yet: what comes, in plain grey, so the card is never a big empty box. */
   const ahead = (n: number) => (reached(n) ? {} : { "aria-hidden": true as const });
   const { analysis, counts, missing, questions, confirmation } = story;
+  // Grey by colour, never by opacity, and no fading: all text stays readable (4.5:1) in every frame.
+  const soon = "select-none [&_*]:bg-transparent! [&_*]:text-muted!";
+  const recolour = "[&_*]:transition-colors [&_*]:duration-300";
   // Later steps share one place in the card, so it keeps its height while it plays.
-  const panel = (n: number) => (step === null ? "" : `[grid-area:1/1] transition-opacity duration-300 ${step === n ? "" : step < n && n === 2 ? "opacity-25 select-none" : "invisible opacity-0"}`);
+  const panel = (n: number) => (step === null ? "" : `[grid-area:1/1] ${step === n ? recolour : step < n && n === 2 ? `${recolour} ${soon}` : "invisible"}`);
 
   return (
     <section ref={section} id="how-it-works" aria-labelledby="how-heading" data-walkthrough data-step={step === null ? "all" : step + 1} className="mx-auto w-full max-w-[1320px] scroll-mt-6 px-5 pt-20 pb-24">
@@ -129,7 +132,7 @@ export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | 
           <div className={`mt-2 sm:text-[17px] [&_mark]:transition-colors [&_mark]:duration-500 ${reached(1) ? "" : "[&_mark]:bg-transparent [&_mark]:text-ink [&_mark]:no-underline"}`}>
             <ClientMessage sentences={analysis.sentences} items={analysis.items} collapsible={false} />
           </div>
-          <div {...ahead(1)} className={`mt-4 transition-opacity duration-300 ${reached(1) ? "" : "opacity-25 select-none"}`}>
+          <div {...ahead(1)} className={`mt-4 ${recolour} ${reached(1) ? "" : soon}`}>
             <ul aria-label="Example result" className="flex flex-wrap gap-2">
               <li><Pill tone="confirmed">{counts.confirmed} Confirmed</Pill></li>
               <li><Pill tone="unclear">{counts.unclear} Unclear</Pill></li>

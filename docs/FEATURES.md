@@ -187,7 +187,9 @@ PageSpeed Insights on the live site, 27 December 2026, mobile (emulated Moto G P
 | Page | Performance | Accessibility | Best practices | SEO | First paint | Largest paint | Blocking time | Layout shift |
 |---|---|---|---|---|---|---|---|---|
 | Landing (`/`) | **100** (100, 96, 100) | 100 | 100 | 100 | 0.9 s | 0.9 s | 0 ms | 0 |
-| Sign-off demo (`/?demo=confirmation`) | **95** (95, 95) | 100 | 100 | 100 | 0.9 s | 2.9 s | 30 to 90 ms | 0 |
+| Sign-off demo (`/?demo=confirmation`) | **95** (95, 95) | 100 | 100 | 100 | 0.9 s | 2.9 s | 0 ms | 0 |
+
+The sign-off demo's row is from 22:51 to 22:52 IST that day; the landing page's is from earlier the same day.
 
 ## Tech stack
 
