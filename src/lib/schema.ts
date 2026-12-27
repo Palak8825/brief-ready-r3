@@ -6,8 +6,8 @@ import { z } from "zod";
  * it never assigns a status ("AI proposes, code decides").
  */
 
-/** Website decisions. "project" is the whole-project statement, never a checklist row. */
-export const DECISIONS = [
+/** Website decisions. "project" is the whole-project statement, never a checklist row. Order kept: the website schema's enum. */
+export const WEBSITE_DECISIONS = [
   "project",
   "online_ordering",
   "order_handling",
@@ -24,6 +24,48 @@ export const DECISIONS = [
   "analytics",
   "other",
 ] as const;
+
+/** Every decision: the website ones, plus a mobile app's and a logo's (project-type.ts). */
+export const DECISIONS = [
+  "project",
+  "online_ordering",
+  "order_handling",
+  "payment",
+  "fulfilment",
+  "delivery_area",
+  "pages",
+  "visual_style",
+  "launch_date",
+  "content_owner",
+  "domain_hosting",
+  "done_criteria",
+  "blog",
+  "analytics",
+  // Mobile app decisions (project-type.ts).
+  "platforms",
+  "user_accounts",
+  "core_screens",
+  "admin_panel",
+  "offline_mode",
+  "notifications",
+  "store_account",
+  // Logo decisions. A logo's look is visual_style and its deadline launch_date.
+  "logo_deliverables",
+  "colours",
+  "typography",
+  "file_formats",
+  "logo_usage",
+  "usage_rights",
+  "revision_rounds",
+  // Every project: named by code from the client's words (project-decisions.ts), never asked of the model.
+  "budget",
+  "approval",
+  "other",
+] as const;
+
+/** What is being made, and (websites) the client's business: the model may name them with an exact quote. Code verifies it. */
+export const PROJECT_TYPE_VALUES = ["website", "mobile_app", "logo"] as const;
+export const BUSINESS_TYPE_VALUES = ["bakery", "salon", "clinic"] as const;
 
 export const MODALITIES = [
   "required",
@@ -52,9 +94,16 @@ export const vagueTermSchema = z.object({
   sentenceId: z.string().regex(/^S\d+$/),
 });
 
+const typeClaim = <T extends readonly [string, ...string[]]>(values: T) =>
+  z.object({ type: z.enum(values), sentenceId: z.string().regex(/^S\d+$/), quote: z.string().min(1) });
+
 export const modelOutputSchema = z.object({
   candidates: z.array(candidateSchema),
   vagueTerms: z.array(vagueTermSchema),
+  /** Optional: what is being made, with the client's exact words. Ignored unless the quote is verified. */
+  projectType: typeClaim(PROJECT_TYPE_VALUES).optional(),
+  /** Optional, websites: a bakery, salon or clinic, with the client's exact words. Ignored unless verified. */
+  businessType: typeClaim(BUSINESS_TYPE_VALUES).optional(),
 });
 
 export type Decision = (typeof DECISIONS)[number];
@@ -73,7 +122,7 @@ export const geminiResponseSchema: Schema = {
         type: Type.OBJECT,
         properties: {
           label: { type: Type.STRING, description: "Short requirement name" },
-          decision: { type: Type.STRING, format: "enum", enum: [...DECISIONS] },
+          decision: { type: Type.STRING, format: "enum", enum: [...WEBSITE_DECISIONS] },
           modality: { type: Type.STRING, format: "enum", enum: [...MODALITIES] },
           sentenceId: { type: Type.STRING, description: "Sentence id, e.g. S2" },
           quote: {
@@ -101,4 +150,35 @@ export const geminiResponseSchema: Schema = {
   },
   required: ["candidates", "vagueTerms"],
   propertyOrdering: ["candidates", "vagueTerms"],
+};
+
+/** The same schema for a mobile app or a logo: every decision in the enum (TYPE_SYSTEM_INSTRUCTION). */
+export const typeResponseSchema: Schema = structuredClone(geminiResponseSchema);
+((typeResponseSchema.properties!.candidates.items!.properties!.decision) as Schema).enum = DECISIONS.filter((d) => d !== "budget" && d !== "approval");
+
+const claimSchema = (values: readonly string[], what: string): Schema => ({
+  type: Type.OBJECT,
+  properties: {
+    type: { type: Type.STRING, format: "enum", enum: [...values] },
+    sentenceId: { type: Type.STRING, description: "Sentence id, e.g. S1" },
+    quote: { type: Type.STRING, description: `Exact substring of that sentence that ${what}` },
+  },
+  required: ["type", "sentenceId", "quote"],
+  propertyOrdering: ["type", "sentenceId", "quote"],
+});
+
+/** The classification call (CLASSIFY_INSTRUCTION): both fields optional. */
+export const classifyOutputSchema = z.object({
+  projectType: typeClaim(PROJECT_TYPE_VALUES).optional(),
+  businessType: typeClaim(BUSINESS_TYPE_VALUES).optional(),
+});
+export type ClassifyOutput = z.infer<typeof classifyOutputSchema>;
+
+export const geminiClassifySchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    projectType: claimSchema(PROJECT_TYPE_VALUES, "says what is being made"),
+    businessType: claimSchema(BUSINESS_TYPE_VALUES, "names the business"),
+  },
+  propertyOrdering: ["projectType", "businessType"],
 };

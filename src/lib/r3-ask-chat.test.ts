@@ -7,10 +7,10 @@ import { askBook, askRequestOf, planFor, searchBook, type AskBook } from "./ask"
 import { askBrief, checkAnswer, type AskSentence } from "./ask-answer";
 import { buildBrief } from "./brief";
 import { buildBriefDoc, EMPTY_EDITS } from "./brief-doc";
-import { decisionRows } from "./brief-document";
+import { buildBriefDocument } from "./brief-document";
 import { ModelCallError, resting, type ModelCall } from "./gemini";
 import { rateLimiter } from "./rate-limit";
-import { addMatchResult, applyReplyAction, EMPTY_REPLIES, matchContext, withReplies } from "./reply";
+import { addMatchResult, applyReplyAction, EMPTY_REPLIES, matchContext, withReplies, type ReplyState } from "./reply";
 import { matchReply } from "./reply-match";
 import type { Candidate } from "./schema";
 import { splitRequest } from "./speakers";
@@ -35,6 +35,11 @@ function analysis(): AnalyzeResponse {
   return { sentences, ...buildBrief(REQUEST, sentences, { candidates, vagueTerms: [{ term: "ASAP", sentenceId: "S3" }] }, NOW), meta: { model: "m", ms: 1, reviewMs: null, reviewStatus: "disabled" } };
 }
 
+const bookOf = (a: AnalyzeResponse, replies: ReplyState = EMPTY_REPLIES, times?: { createdAt: string; lastReplyAt?: string }): AskBook => {
+  const doc = buildBriefDoc(a, EMPTY_EDITS);
+  return askBook(buildBriefDocument({ title: "", date: NOW, analysis: a, doc, edits: EMPTY_EDITS, replies, history: { replies, ...times } }), a, replies, doc.questions, times?.createdAt);
+};
+
 /** The brief after the client answered "Launch on 20 January", accepted or still waiting. */
 async function book(state: "none" | "waiting" | "accepted" = "none"): Promise<AskBook> {
   const a = analysis();
@@ -48,7 +53,7 @@ async function book(state: "none" | "waiting" | "accepted" = "none"): Promise<As
     if (state === "accepted") replies = applyReplyAction(replies, a, { type: "accept", id: replies.proposals[0].id });
   }
   const now = withReplies(a, replies);
-  return askBook({ analysis: now, decisions: decisionRows(now, EMPTY_EDITS), replies, questions: buildBriefDoc(now, EMPTY_EDITS).questions, createdAt: "2026-12-27T10:00:00", lastReplyAt: state === "none" ? undefined : "2026-12-28T10:00:00" });
+  return bookOf(now, { ...replies, times: state === "none" ? undefined : ["2026-12-28T10:00:00"] }, { createdAt: "2026-12-27T10:00:00", ...(state !== "none" && { lastReplyAt: "2026-12-28T10:00:00" }) });
 }
 const idOf = (b: AskBook, name: RegExp) => b.facts.find((f) => name.test(f.name))!.id;
 
@@ -89,7 +94,7 @@ describe("search, with no AI", () => {
       ...buildBrief(text, sentences, { candidates: [{ sentenceId: "S1", quote: "Launch on 10 January", label: "Launch on 10 January", decision: "launch_date", modality: "required" }, { sentenceId: "S2", quote: "launch on 20 January", label: "Launch on 20 January", decision: "launch_date", modality: "required" }], vagueTerms: [] }, NOW),
       meta: { model: "m", ms: 1, reviewMs: null, reviewStatus: "disabled" },
     };
-    const b = askBook({ analysis: a, decisions: decisionRows(a, EMPTY_EDITS), replies: EMPTY_REPLIES, questions: [] });
+    const b = bookOf(a);
     expect(b.changed).toEqual(["launch_date"]);
     expect(b.lines[0]).toMatchObject({ replaced: true, notes: { launch_date: "replaced by S2" } });
     expect(b.lines[0].date).toBeUndefined(); // no time saved, no date shown

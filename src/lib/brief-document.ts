@@ -1,12 +1,15 @@
-import type { AgreementRecord } from "./agreement";
+import { relabel, sourceLabel } from "./conversation";
 import { DECISION_LABELS, EMPTY_EDITS, lineItemId, projectName, type BriefDoc, type BriefEdits, type DocLine, type DocQuestion } from "./brief-doc";
 import type { ChecklistDecision, ChecklistRow } from "./checklist";
 import { formatIsoDate, primaryReason } from "./copy";
-import { relabel, sourceLabel } from "./conversation";
 import { limitWord } from "./launch-range";
 import type { Sentence } from "./sentences";
-import { parkedKind, type BriefItem, type FulfilmentMode } from "./status";
+import { itemSources, parkedKind, type BriefItem, type FulfilmentMode } from "./status";
 import type { AnalyzeResponse } from "./types";
+import { TYPE_CORE, typeDecisionName, typeOf, type ProjectType } from "./project-type";
+import type { AgreementRecord } from "./agreement";
+import { buildTimelines, changedTimelines, stepLine, type DecisionTimeline, type TimelineInput } from "./decision-timeline";
+import { SUGGESTION_DETAIL, usedSuggestions } from "./suggestions";
 
 /**
  * The Brief tab as ONE project document. A view over the brief state: the
@@ -17,11 +20,11 @@ import type { AnalyzeResponse } from "./types";
  */
 
 /** Where a line or a decision's value comes from. Shown the same on screen and in every export. */
-export type Provenance = "Settled" | "Settled by you" | "Set by you" | "Added by you";
+export type Provenance = "Settled" | "Settled by you" | "Set by you" | "Decided by you" | "Added by you";
 export type DecisionStatus = Provenance | "Unclear" | "Missing";
 /** The summary's own tag, once you edit it. */
 export const SUMMARY_EDITED = "Edited by you";
-/** A decision nobody gave a value for: said in words, with the Missing chip beside it. */
+/** A decision nobody gave a value for: exactly this text, with the Missing chip beside it (screen, Copy, PDF, .md). */
 export const NO_VALUE = "To be confirmed";
 
 /** The sections, in order on screen and in every export. Empty additions and notes are left out of exports. */
@@ -39,10 +42,16 @@ export type DocumentSection = (typeof DOCUMENT_SECTIONS)[number][0];
 export const SECTION_TITLE = Object.fromEntries(DOCUMENT_SECTIONS) as Record<DocumentSection, string>;
 
 /** The scope section's parts, in order. */
-export const SCOPE_PARTS = ["Out of scope", "Later / future phase", "Waiting on the client"] as const;
+export const NOT_INCLUDED = "Not included";
+export const NOT_INCLUDED_AGREED = "Not included (agreed by client)";
+/** The first one's heading is `scope.notIncluded`: it says when the client agreed to it. */
+export const SCOPE_PARTS = [NOT_INCLUDED, "Later / future phase", "Waiting on the client"] as const;
 
-/** A decision row's key: a checklist decision, or fulfilment (how orders reach the customer). */
-export type DecisionKey = ChecklistDecision | "fulfilment";
+/** Before the topics of the open questions, under Waiting on the client. */
+export const OPEN_TOPICS = "Open questions:";
+
+/** A decision row's key: a checklist decision, fulfilment (how orders reach the customer), or a business suggestion you used. */
+export type DecisionKey = ChecklistDecision | "fulfilment" | `suggestion:${string}`;
 
 export interface DecisionRow {
   key: DecisionKey;
@@ -64,7 +73,9 @@ export interface DecisionRow {
   settledValues: string[];
   /** Settled rows: the client's words behind the value (the first quote; every source is cited). */
   quote: string | null;
-  /** In the document's decisions: you set your own value; it is listed under Your additions, never here. */
+  /** Decided by you: what the client did settle beside it ("Domain: already bought"); it stays theirs. */
+  clientValue?: string;
+  /** In the document's decisions: you set or used your own value; it is listed under Your additions, never here. */
   yours?: boolean;
 }
 
@@ -92,14 +103,18 @@ export interface BriefDocument {
   decisions: DecisionRow[];
   /** What the client asked for; lines you added are in `additions`. */
   deliverables: DocumentLine[];
-  /** Everything that is yours, not the client's: values you set, deliverables you added. */
+  /** Everything that is yours, not the client's: values you set, suggestions you used, deliverables you added. */
   additions: { decisions: DecisionRow[]; deliverables: DocumentLine[] };
   /** Every decision once, with your values in place (the confirmation link's rows). */
   allDecisions: DecisionRow[];
   scope: {
+    /** The heading over `outOfScope`: "Not included", or "Not included (agreed by client)". */
+    notIncluded: string;
     outOfScope: DocumentLine[];
     later: DocumentLine[];
     waiting: DocumentLine[];
+    /** What the open questions are about ("Payment", "Pages"): the client still has to answer these. */
+    openTopics: string[];
     /** Context the client gave (not a deliverable); listed only when there is some. */
     context: DocumentLine[];
     /** "Share some sample designs": for you to do; listed only when there is some. */
@@ -117,6 +132,8 @@ export interface BriefDocument {
   by?: string;
   /** The agreement record's lines (agreement.ts), at the foot of the screen and of every export. */
   agreement: readonly string[];
+  /** How each decision got to its value ("History" on the Brief tab); exports list the ones that changed. */
+  timelines: DecisionTimeline[];
 }
 
 export interface DocumentInput {
@@ -131,6 +148,8 @@ export interface DocumentInput {
   replies: { texts: readonly string[]; sentences: readonly Sentence[] };
   by?: string;
   agreement?: AgreementRecord | null;
+  /** The saved replies, link replies and times behind the timelines. Absent: only what the brief itself holds. */
+  history?: Pick<TimelineInput, "replies" | "confirmation" | "createdAt" | "lastReplyAt">;
 }
 
 /** The decisions every website needs, then the ones a feature triggers, in document order. */
@@ -145,36 +164,43 @@ const KEY_DECISIONS: readonly DecisionKey[] = [
   "fulfilment",
   "delivery_area",
   "done_criteria",
+  "budget",
+  "approval",
 ];
+/** A mobile app's or a logo's rows: its core decisions, in checklist order. */
+const keyDecisionsFor = (type: ProjectType): readonly DecisionKey[] => (type === "website" ? KEY_DECISIONS : TYPE_CORE[type]);
 /** Features: a deliverable when settled; a decision row only while still open. */
 const FEATURES = new Set<ChecklistDecision>(["online_ordering", "blog", "analytics", "other"]);
-/** Confirmed items listed as deliverables: features and pages. */
-const DELIVERABLE_DECISIONS = new Set<string>([...FEATURES, "pages"]);
+/** Confirmed items listed as deliverables: features and pages (an app's screens, a logo's versions). */
+const DELIVERABLE_DECISIONS = new Set<string>([...FEATURES, "pages", "core_screens", "logo_deliverables"]);
 
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const unique = <T,>(xs: readonly T[]) => [...new Set(xs)];
+
+/** Labels the AI writes that only name the decision in other words: they say nothing about what the client wants. */
+const ONLY_NAMES: Partial<Record<string, RegExp>> = { content_owner: /^content provider$/i, order_handling: /^orders? (?:notifications?|handling|management)$/i };
 
 /**
  * What an item says, as a value: its date; its words when the label only
  * names the decision ("Pages"); else its label without the decision's name
  * ('Visual style: "modern"' → modern).
  */
-export function itemValue(i: Pick<BriefItem, "label" | "quote" | "parsedDate" | "decision" | "launch">): string {
-  // "by Republic Day", "15 August tak" is a limit, not the day itself: "On or before 26 Jan 2027".
+export function itemValue(i: Pick<BriefItem, "label" | "quote" | "parsedDate" | "decision" | "launch" | "decidedValue">): string {
+  if (i.decidedValue) return i.decidedValue;
   if (i.parsedDate) return [limitWord(i.parsedDate, i.launch), formatIsoDate(i.parsedDate)].filter(Boolean).join(" ");
   const name = i.decision in DECISION_LABELS ? DECISION_LABELS[i.decision as ChecklistDecision] : null;
   // "Pages: home, menu." → "home, menu": the row already says Pages.
   const bare = (text: string) =>
     (name && text.toLowerCase().startsWith(`${name.toLowerCase()}:`) ? text.slice(name.length + 1) : text).trim().replace(/^["“](.*)["”]$/, "$1").replace(/(?<!\.)\.$/, "");
-  const namesOnly = name !== null && (norm(i.label) === norm(name) || (i.decision === "content_owner" && norm(i.label) === "content provider"));
+  const namesOnly = name !== null && (norm(i.label) === norm(name) || (ONLY_NAMES[i.decision]?.test(i.label.trim()) ?? false));
   return (namesOnly ? "" : bare(i.label)) || bare(i.quote) || i.quote;
 }
 
-function decisionName(key: DecisionKey, items: readonly BriefItem[]): string {
+function decisionName(key: ChecklistDecision | "fulfilment", items: readonly BriefItem[], type: ProjectType = "website"): string {
   if (key === "fulfilment") return "Fulfilment";
   if (key === "other") return items.map((i) => i.label).join(", ") || DECISION_LABELS.other;
-  return DECISION_LABELS[key];
+  return typeDecisionName(key, type) ?? DECISION_LABELS[key];
 }
 
 /** "Settled" as the client stated it, or "Settled by you" when every settling item was your Accept anyway. */
@@ -228,7 +254,7 @@ function fulfilmentRow(analysis: AnalyzeResponse, byId: ReadonlyMap<string, Brie
     settledValues: settled,
     quote: settled.length ? (evidence[0]?.quote ?? null) : null,
     status,
-    sources: unique(evidence.map((i) => i.sentenceId)),
+    sources: unique(evidence.flatMap(itemSources)),
     replaces: [],
     reason: status === "Unclear" ? (primaryReason(openCodes(evidence)) ?? "Not stated clearly") : null,
     clientSaid: [],
@@ -236,11 +262,31 @@ function fulfilmentRow(analysis: AnalyzeResponse, byId: ReadonlyMap<string, Brie
 }
 
 /** One row per decision: the core ones, the triggered ones, and any feature still open. */
-export function decisionRows(analysis: AnalyzeResponse, edits: Pick<BriefEdits, "decisions">): DecisionRow[] {
+export function decisionRows(analysis: AnalyzeResponse, edits: Pick<BriefEdits, "decisions" | "suggestions">): DecisionRow[] {
   const byId = new Map(analysis.items.map((i) => [i.id, i]));
+  const type = typeOf(analysis);
   const rows: BaseRow[] = [];
   const fromChecklist = (row: ChecklistRow): BaseRow => {
     const items = row.itemIds.map((id) => byId.get(id)).filter((i): i is BriefItem => !!i);
+    // "u decide" → your choice: the value is yours, their words stay beside it, and anything they did settle stays theirs.
+    const decided = items.filter((i) => i.decidedValue);
+    if (decided.length > 0) {
+      const theirs = items.filter((i) => !i.decidedValue && i.status !== "Unclear");
+      const clientValue = row.decision === "other" ? null : rowValue(theirs, "Settled").value;
+      return {
+        key: row.decision,
+        name: decisionName(row.decision, decided, type),
+        value: unique(decided.map(itemValue)).join(", "),
+        settledValues: [],
+        quote: null,
+        status: "Decided by you",
+        sources: unique(decided.flatMap(itemSources)),
+        replaces: replacedSentences(decided, byId),
+        reason: null,
+        clientSaid: unique(decided.map((i) => i.quote)),
+        ...(clientValue && { clientValue }),
+      };
+    }
     const evidence = row.state === "Settled" ? items.filter((i) => i.status !== "Unclear") : items;
     // Missing needs no reason: "To be confirmed" and the Missing chip say it.
     const reason = row.state === "Unclear" ? (primaryReason([...openCodes(items), ...(row.note ? [row.note] : [])]) ?? "Not stated clearly") : null;
@@ -254,17 +300,17 @@ export function decisionRows(analysis: AnalyzeResponse, edits: Pick<BriefEdits, 
       : replacedSentences(evidence, byId);
     return {
       key: row.decision,
-      name: decisionName(row.decision, items),
+      name: decisionName(row.decision, items, type),
       ...rowValue(evidence, row.state),
       status,
-      sources: unique(cited.map((i) => i.sentenceId)),
+      sources: unique(cited.flatMap(itemSources)),
       replaces: replaced,
       reason,
       // Settled by you: the client's unclear words stay the evidence.
       clientSaid: status === "Settled by you" ? unique(evidence.filter((i) => i.settledByYou).map((i) => i.quote)) : [],
     };
   };
-  for (const key of KEY_DECISIONS) {
+  for (const key of keyDecisionsFor(type)) {
     if (key === "fulfilment") {
       const f = fulfilmentRow(analysis, byId);
       if (f) rows.push(f);
@@ -275,16 +321,31 @@ export function decisionRows(analysis: AnalyzeResponse, edits: Pick<BriefEdits, 
   }
   // An open feature ("Maybe online ordering?") is an outstanding decision; once settled it is a deliverable.
   for (const row of analysis.checklist) {
-    if (!FEATURES.has(row.decision) || row.state !== "Unclear") continue;
+    if (!FEATURES.has(row.decision)) continue;
     const items = row.itemIds.map((id) => byId.get(id)).filter((i): i is BriefItem => !!i);
+    // Settled by the client: a deliverable. Decided by you: a row, listed under Your additions.
+    if (row.state !== "Unclear" && !items.some((i) => i.decidedValue)) continue;
     if (items.every((i) => parkedKind(i))) continue; // listed under Later or Waiting on the client
     rows.push(fromChecklist(row));
+  }
+  // Business suggestions you used: yours ("Added by you"), never the client's words, with no source.
+  const used = usedSuggestions(analysis, edits);
+  for (const s of used) {
+    if (s.kind === "pages" || s.kind === "style") {
+      const at = rows.findIndex((r) => r.key === (s.kind === "pages" ? "pages" : "visual_style"));
+      if (at === -1 || rows[at].status === "Settled" || rows[at].status === "Settled by you" || rows[at].status === "Decided by you") continue;
+      rows[at] = { ...rows[at], value: s.value, status: "Added by you", reason: null, settledValues: [], quote: null, sources: [], replaces: [] };
+      continue;
+    }
+    rows.push({ key: `suggestion:${s.id}`, name: s.label, value: s.value, status: "Added by you", sources: [], replaces: [], reason: null, clientSaid: [], settledValues: [], quote: null });
   }
   // Your value replaces what the brief shows, and is never presented as the client's: "Set by you", their words kept.
   return rows.map((r) => {
     const mine = edits.decisions?.[r.key]?.trim();
     if (!mine) return { ...r, original: r.value };
-    const ids = r.key === "fulfilment" ? [] : (analysis.checklist.find((c) => c.decision === r.key)?.itemIds ?? []);
+    // Your choice, reworded on the Brief: still your choice.
+    if (r.status === "Decided by you") return { ...r, value: mine, original: r.value };
+    const ids = r.key === "fulfilment" || r.key.startsWith("suggestion:") ? [] : (analysis.checklist.find((c) => c.decision === r.key)?.itemIds ?? []);
     const said = ids.map((id) => byId.get(id)?.quote).filter((q): q is string => !!q);
     return { ...r, value: mine, status: "Set by you", reason: null, clientSaid: unique(said), original: r.value, settledValues: [], quote: null };
   });
@@ -323,11 +384,14 @@ export function featurePhrase(label: string): string {
 /** "Website for our bakery" → "a bakery"; "Yoga studio website" → "a yoga studio". Null when it names no business. */
 export function projectNoun(label: string): string | null {
   const text = label.trim().replace(/\.$/, "");
-  const after = text.match(/^(?:an?\s+|the\s+)?(?:new\s+|modern\s+|simple\s+)*(?:web\s*site|site)\s+(?:for|of)\s+(.+)$/i)?.[1];
-  const before = text.match(/^(.+?)\s+(?:web\s*site|site)$/i)?.[1];
+  const thing = String.raw`(?:web\s*site|site|(?:android\s+|ios\s+|mobile\s+)?app(?:lication)?|logo)`;
+  const after = text.match(new RegExp(String.raw`^(?:an?\s+|the\s+)?(?:new\s+|modern\s+|simple\s+)*${thing}\s+(?:for|of)\s+(.+)$`, "i"))?.[1];
+  const before = text.match(new RegExp(String.raw`^(.+?)\s+${thing}$`, "i"))?.[1];
   const noun = (after ?? before ?? text).replace(/^(?:our|my|their|the|a|an)\s+/i, "").trim();
-  if (!noun || /^(?:web\s*site|site)$/i.test(noun)) return null;
+  if (!noun || new RegExp(String.raw`^${thing}$`, "i").test(noun)) return null;
   const lower = lowerFirst(noun);
+  // "Website for selling candles": an activity takes no article.
+  if (/^(?:selling|ordering|offering|showing|sharing|tracking|managing|teaching|running|promoting|booking|making)\s/i.test(lower)) return lower;
   return `${/^[aeiou]/i.test(lower) ? "an" : "a"} ${lower}`;
 }
 
@@ -339,7 +403,8 @@ function decisionSentence(d: DecisionRow): string {
   const values = d.settledValues;
   switch (d.key) {
     case "launch_date":
-      return `Launch: ${listOf(values.map(lowerFirst))}.`;
+      // A logo's launch date reads "Deadline" (typeDecisionName); a website and an app keep "Launch".
+      return `${d.name === "Deadline" ? "Deadline" : "Launch"}: ${listOf(values.map(lowerFirst))}.`;
     case "payment":
       return `Payment: ${listOf(values.map(paymentPhrase))}.`;
     case "fulfilment":
@@ -359,10 +424,11 @@ function decisionSentence(d: DecisionRow): string {
 export function generateSummary(analysis: AnalyzeResponse, decisions: readonly DecisionRow[]): string {
   const project = analysis.project[0]?.label;
   const noun = project ? projectNoun(project) : null;
-  const sentences = [noun ? `A website for ${noun}.` : "A website project."];
+  const thing = { website: "website", mobile_app: "mobile app", logo: "logo" }[typeOf(analysis)];
+  const sentences = [noun ? `A ${thing} for ${noun}.` : `A ${thing} project.`];
   // Pages are a decision sentence ("Pages: home, menu, contact."), not a feature.
   const features = unique(
-    analysis.items.filter((i) => i.status === "Confirmed" && FEATURES.has(i.decision as ChecklistDecision)).map((i) => featurePhrase(i.label)),
+    analysis.items.filter((i) => i.status === "Confirmed" && !i.decidedValue && FEATURES.has(i.decision as ChecklistDecision)).map((i) => featurePhrase(i.label)),
   ).slice(0, 3);
   if (features.length) sentences.push(`${upperFirst(listOf(features.map((f, i) => (i === 0 ? f : lowerFirst(f)))))}.`);
   const said = features.join(" ").toLowerCase();
@@ -398,15 +464,37 @@ function originalText(analysis: AnalyzeResponse, replies: DocumentInput["replies
   return { request, replies: grouped };
 }
 
+/** The topics of the questions still open, each once, in question order; a question of your own by its words. */
+function openTopics(open: readonly DocQuestion[], analysis: AnalyzeResponse): string[] {
+  const decisionOf = new Map(analysis.questions.map((q) => [q.id, q.decision]));
+  return unique(
+    open.map((q) => {
+      const decision = decisionOf.get(q.id);
+      return decision && decision !== "other" ? (typeDecisionName(decision, typeOf(analysis)) ?? DECISION_LABELS[decision]) : q.text;
+    }),
+  );
+}
+
+/** "(agreed by client)" only when they marked every line in the list correct, as it still reads. */
+export function notIncludedTitle(lines: readonly DocumentLine[], record: Pick<AgreementRecord, "notIncluded"> | null | undefined): string {
+  const agreed = lines.length > 0 && lines.every((l) => l.tag !== "Set by you" && record?.notIncluded.has(lineItemId(l.line.id)));
+  return agreed ? NOT_INCLUDED_AGREED : NOT_INCLUDED;
+}
+
 /** The one document builder: the screen, Copy brief, Download .md and Download PDF all use it. */
 export function buildBriefDocument(input: DocumentInput): BriefDocument {
   const { analysis, doc, edits } = input;
   const byId = new Map(analysis.items.map((i) => [i.id, i]));
   const visible = (section: DocLine["section"]) => doc.lines.filter((l) => l.section === section && !l.hidden);
   const allDecisions = decisionRows(analysis, edits);
-  const own = allDecisions.filter((r) => r.status === "Set by you");
+  const own = allDecisions.filter((r) => r.status === "Set by you" || r.status === "Decided by you" || r.status === "Added by you");
   const ownKeys = new Set(own.map((r) => r.key));
-  const decisions = decisionRows(analysis, EMPTY_EDITS).map((r): DecisionRow => (ownKeys.has(r.key) ? { ...r, yours: true } : r));
+  const decisions = decisionRows(analysis, EMPTY_EDITS).map((r): DecisionRow => {
+    if (!ownKeys.has(r.key)) return r;
+    // The client's version of what you decided: what they left open, with their words.
+    if (r.status === "Decided by you") return { ...r, value: r.clientValue ?? null, status: "Unclear", reason: LEFT_TO_YOU, yours: true };
+    return { ...r, yours: true };
+  });
   const generated = generateSummary(analysis, allDecisions);
   const mine = edits.summary?.trim();
   const deliverables = visible("deliverables")
@@ -420,8 +508,10 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
   const scopeLines = (section: DocLine["section"]) => visible(section).map((l) => documentLine(l, byId, false));
   const open = doc.questions.filter((q) => !q.answeredIn);
   const questions = doc.questions.filter((q) => q.included);
+  const outOfScope = scopeLines("outOfScope");
   const by = input.by?.trim();
-  return withSourceLabels([...analysis.sentences, ...input.replies.sentences], {
+  const named = [...analysis.sentences, ...input.replies.sentences];
+  return withSourceLabels(named, {
     title: input.title,
     date: isoDate(input.date),
     settled: { num: analysis.resolution.num, den: analysis.resolution.den },
@@ -432,9 +522,11 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
     additions: { decisions: own, deliverables: deliverables.filter((l) => l.tag === "Added by you") },
     allDecisions,
     scope: {
-      outOfScope: scopeLines("outOfScope"),
+      notIncluded: notIncludedTitle(outOfScope, input.agreement),
+      outOfScope,
       later: scopeLines("later"),
       waiting: scopeLines("waiting"),
+      openTopics: openTopics(open, analysis),
       context: scopeLines("notes"),
       askedYou: doc.notUsed.filter((n) => n.askedYou).map((n) => ({ id: n.sentenceId, text: n.text })),
     },
@@ -446,6 +538,8 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
     hidden: doc.lines.filter((l) => l.hidden && (l.section === "deliverables" || l.section === "outOfScope" || l.section === "later" || l.section === "waiting" || l.section === "notes")),
     ...(by && { by }),
     agreement: input.agreement?.lines ?? [],
+    // Already carries its sources' own labels ("V1").
+    timelines: buildTimelines({ replies: { proposals: [] }, ...input.history, analysis, rows: allDecisions, named }),
   });
 }
 
@@ -468,9 +562,11 @@ function withSourceLabels(sentences: readonly Sentence[], d: BriefDocument): Bri
     additions: { decisions: d.additions.decisions.map(row), deliverables: d.additions.deliverables.map(line) },
     allDecisions: d.allDecisions.map(row),
     scope: {
+      notIncluded: d.scope.notIncluded,
       outOfScope: d.scope.outOfScope.map(line),
       later: d.scope.later.map(line),
       waiting: d.scope.waiting.map(line),
+      openTopics: d.scope.openTopics,
       context: d.scope.context.map(line),
       askedYou: d.scope.askedYou.map((o) => ({ ...o, id: id(o.id) })),
     },
@@ -490,6 +586,9 @@ export function headerLine(d: Pick<BriefDocument, "date" | "settled" | "openQues
 /** Beside a client decision you gave your own value for. */
 export const YOURS_NOTE = "your value is under Your additions";
 
+/** The client's side of a decision you made for them. */
+export const LEFT_TO_YOU = "Client left it to you";
+
 /** Nothing of yours to list: the section is left out of Copy, .md and PDF. */
 export const noAdditions = (d: Pick<BriefDocument, "additions">) => d.additions.decisions.length + d.additions.deliverables.length === 0;
 
@@ -501,6 +600,8 @@ export function decisionDetail(r: DecisionRow): string {
   const said = r.clientSaid.map((q) => `“${q}”`).join(", ");
   if (r.status === "Set by you") parts.push(said ? `client said: ${said}` : "the client said nothing about this");
   if (r.status === "Settled by you" && said) parts.push(`client said: ${said}`);
+  if ((r.status === "Decided by you" || r.reason === LEFT_TO_YOU) && said) parts.push(`client said ${said}`);
+  if (r.status === "Added by you") parts.push(SUGGESTION_DETAIL);
   if (r.yours) parts.push(YOURS_NOTE);
   return parts.join(" · ");
 }
@@ -538,7 +639,9 @@ function decisionMarkdown(r: DecisionRow): string {
   return `- ${r.name}: ${r.value ?? NO_VALUE} — ${decisionDetail(r)}${src ? ` (${src})` : ""}`;
 }
 
-/** Under the title, once you gave your name for your links. */
+/** Over the changed decisions' history, in .md, Copy and the PDF. */
+export const HOW_DECIDED = "How these decisions changed";
+
 export const preparedBy = (name: string) => `Prepared by ${name}`;
 
 /** Copy brief and Download .md: the document as Markdown, section by section. */
@@ -552,13 +655,18 @@ export function documentToMarkdown(d: BriefDocument): string {
 
   section("decisions");
   out.push(...d.decisions.map(decisionMarkdown), ...none(d.decisions));
+  const changed = changedTimelines(d.timelines);
+  if (changed.length) out.push("", `### ${HOW_DECIDED}`, ...changed.flatMap((t) => [`- ${t.name}`, ...t.steps.map((s) => `  - ${stepLine(s)}`)]));
 
   section("deliverables");
   out.push(...d.deliverables.map((l) => lineMarkdown(l, true)), ...none(d.deliverables));
 
   section("scope");
-  const parts = [d.scope.outOfScope, d.scope.later, d.scope.waiting];
-  SCOPE_PARTS.forEach((title, i) => out.push("", `### ${title}`, ...parts[i].map((l) => lineMarkdown(l, false)), ...none(parts[i])));
+  const parts = [d.scope.outOfScope, d.scope.later];
+  [d.scope.notIncluded, SCOPE_PARTS[1]].forEach((title, i) => out.push("", `### ${title}`, ...parts[i].map((l) => lineMarkdown(l, false)), ...none(parts[i])));
+  // Left out when the client owes you nothing: "None" beside open questions would be wrong.
+  if (d.scope.waiting.length || d.scope.openTopics.length)
+    out.push("", `### ${SCOPE_PARTS[2]}`, ...d.scope.waiting.map((l) => lineMarkdown(l, false)), ...(d.scope.openTopics.length ? [`- ${OPEN_TOPICS} ${d.scope.openTopics.join(", ")}`] : []));
   if (d.scope.context.length) out.push("", "### Context from the client", ...d.scope.context.map((l) => lineMarkdown(l, false)));
   if (d.scope.askedYou.length) out.push("", "### Client asked you to", ...d.scope.askedYou.map((n) => `- “${n.text}” (${n.id})`));
 

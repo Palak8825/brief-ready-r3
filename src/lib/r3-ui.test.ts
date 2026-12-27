@@ -58,18 +58,19 @@ describe("ready to quote", () => {
   it("names each open decision a price depends on, with its state", () => {
     const v = readiness(example, EMPTY_EDITS);
     expect(v.label).toBe("Not ready to quote");
-    expect(v.blockers.map((b) => `${b.name} (${b.state})`)).toEqual(["Pages (Missing)", "Launch date (Unclear)", "Order handling (Missing)"]);
+    expect(v.blockers.map((b) => `${b.name} (${b.state})`)).toEqual(["Pages (Missing)", "Launch date (Unclear)", "Order handling (Missing)", "Budget (Missing)"]);
   });
 
   it("nothing needed is open: ready, and a decision that isn't asked for (order handling) blocks nothing", () => {
-    const v = readiness(analyse(SALON_TEXT, SALON), EMPTY_EDITS);
-    expect(v.blockers).toEqual([]);
+    // Only the budget is open; your own figure is enough to quote with.
+    expect(readiness(analyse(SALON_TEXT, SALON), EMPTY_EDITS).blockers.map((b) => b.key)).toEqual(["budget"]);
+    const v = readiness(analyse(SALON_TEXT, SALON), { ...EMPTY_EDITS, decisions: { budget: "₹40,000" } });
     expect(v).toMatchObject({ ready: true, label: "Ready to quote", blockers: [] });
   });
 
   it("your own value unblocks it for you; the client's status and the open question stay as they were", () => {
     const edits: BriefEdits = { ...EMPTY_EDITS, decisions: { launch_date: "1 March 2027" } };
-    expect(readiness(example, edits).blockers.map((b) => b.key)).toEqual(["pages", "order_handling"]);
+    expect(readiness(example, edits).blockers.map((b) => b.key)).toEqual(["pages", "order_handling", "budget"]);
     expect(example.checklist.find((r) => r.decision === "launch_date")?.state).toBe("Unclear");
   });
 });
@@ -155,7 +156,7 @@ describe("Undo after a decision", () => {
 
   it("a choice between two statements is listed and counted in the history", () => {
     const at = "2026-12-28T09:00:00.000Z";
-    const h = buildDecisionHistory({ createdAt: "2026-12-28T08:00:00.000Z" }, EMPTY_REPLIES, [{ title: "Launch date: kept S3 over S2", at }]);
+    const h = buildDecisionHistory({ createdAt: "2026-12-28T08:00:00.000Z" }, EMPTY_REPLIES, [], [{ title: "Launch date: kept S3 over S2", at }]);
     expect(h.entries.map((e) => e.kind)).toEqual(["analysed", "choice"]);
     expect(h.decisions).toBe(1);
   });
@@ -245,12 +246,12 @@ describe("a decision's value never repeats its own name", () => {
   });
 });
 
-describe("only what is built is on screen", () => {
-  it("three tabs, and no sign-off, trust or suggestion controls yet", () => {
+describe("the tabs", () => {
+  it("Suggestions sits between Review and Client reply; the message never calls a brief signed off", () => {
     const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: "Salon", view: "review", onView: () => {}, onNewRequest: () => {} })));
-    expect(header).toMatch(/Review Client reply Brief/);
+    expect(header).toMatch(/Review Suggestions Client reply Brief/);
     expect(viewTitle("reply", "Salon")).toBe("Client reply · Salon");
     const review = textOf(renderToStaticMarkup(createElement(ReviewScreen, { result: example, doc: buildBriefDoc(example, EMPTY_EDITS), dispatch: () => {} })));
-    expect(`${header} ${review}`).not.toMatch(/sign[- ]?off|confirmation link|trust report|decide for the client|suggestion/i);
+    expect(`${header} ${review}`).not.toMatch(/signed off by the client|legally binding/i);
   });
 });

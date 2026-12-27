@@ -1,7 +1,7 @@
 import { MAX_REPLY_BYTES, type StoredReply } from "@/lib/confirm-reply";
-import { linkIdOf } from "@/lib/confirm-link";
 import { confirmReplySchema, linkIdSchema, stopSharingSchema } from "@/lib/confirm-schema";
 import { LINK_OFF, replyStore } from "@/lib/confirm-store";
+import { linkIdOf } from "@/lib/confirmation";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 15;

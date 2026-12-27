@@ -22,6 +22,22 @@ export const DECISION_NAMES: Record<Decision, string> = {
   done_criteria: "Done criteria",
   blog: "Blog",
   analytics: "Analytics",
+  platforms: "Platforms",
+  user_accounts: "User accounts",
+  core_screens: "Core screens",
+  admin_panel: "Admin panel",
+  offline_mode: "Offline mode",
+  notifications: "Notifications",
+  store_account: "App store account",
+  logo_deliverables: "Logo deliverables",
+  colours: "Colours",
+  typography: "Typography",
+  file_formats: "File formats",
+  logo_usage: "Where it will be used",
+  usage_rights: "Ownership and usage rights",
+  revision_rounds: "Revision rounds",
+  budget: "Budget",
+  approval: "Final approval",
   other: "Other",
 };
 
@@ -101,6 +117,7 @@ interface ReasonRule {
  * one that applies to a line, the Review trace shows them all.
  */
 const REASON_RULES: ReasonRule[] = [
+  { match: "aimed at the AI", label: "Reads like an instruction to the AI, not a request" },
   { match: "conflicting statements", label: "Client said both" },
   // Parked: the client answered for now, so nothing is asked.
   { match: /^awaiting: "(.+)"$/, label: (m) => `Client will confirm ('${m[1]}')` },
@@ -115,10 +132,11 @@ const REASON_RULES: ReasonRule[] = [
   { match: /^clarified by the client in (R\d+)$/, label: (m) => `Clarified by the client in ${m[1]}` },
   { match: /^updated by the client in (R\d+)$/, label: (m) => `Updated by the client in ${m[1]}` },
   { match: "settled by you", label: "Settled by you" },
-  { match: "partial answer in reply", label: "Partial answer in the client's reply" },
   { match: /^you chose ([SR]\d+)$/, label: (m) => `You chose ${m[1]}` },
-  { match: /^delegated: "(.+)"$/, label: (m) => `Recommendation requested ("${m[1]}")` },
-  { match: "delegated", label: "Recommendation requested" },
+  { match: "decided by you", label: "Decided by you" },
+  { match: "partial answer in reply", label: "Partial answer in the client's reply" },
+  { match: /^delegated: "(.+)"$/, label: (m) => `Client left it to you ("${m[1]}")` },
+  { match: "delegated", label: "Client left it to you" },
   { match: /^unknown: "(.+)"$/, label: (m) => `Not decided yet ("${m[1]}")` },
   { match: "unknown", label: "Not decided yet" },
   { match: "weak negative, not an exclusion", label: "Not a priority, not ruled out" },
@@ -146,6 +164,7 @@ const REASON_RULES: ReasonRule[] = [
   { match: /^approximate date: "(.+)"$/, label: (m) => `Approximate date ("${m[1]}")` },
   { match: "approximate date", label: "Approximate date" },
   { match: "payment method not stated", label: "Payment method not stated" },
+  { match: "budget amount not stated", label: "No amount stated" },
   { match: /^AI review: (.*)$/, label: (m) => `AI check: ${m[1]}` },
   { match: "not reviewed", label: "Not yet double-checked" },
   { match: "fulfilment without online ordering, filed as other", label: "Pickup or delivery mentioned without online ordering" },

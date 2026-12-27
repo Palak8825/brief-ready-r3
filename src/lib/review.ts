@@ -56,9 +56,9 @@ export const geminiReviewSchema: Schema = {
   required: ["reviews"],
 };
 
-/** The items the review sees: Confirmed only. */
+/** The items the review sees: Confirmed only. Who signs the work off is a fact, not something they ask for, so its "did they ask for it?" doesn't fit. */
 export function reviewableItems(items: readonly BriefItem[]): BriefItem[] {
-  return items.filter((i) => i.status === "Confirmed");
+  return items.filter((i) => i.status === "Confirmed" && i.decision !== "approval");
 }
 
 export function formatReviewInput(sentences: readonly Sentence[], items: readonly BriefItem[]): string {

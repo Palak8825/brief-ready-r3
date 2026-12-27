@@ -1,11 +1,12 @@
 import { FULFILMENT_NOT_STATED, type ChecklistDecision, type ChecklistRow } from "./checklist";
 import type { Sentence } from "./sentences";
-import { movingFestival } from "./holidays";
 import { confirmQuestion } from "./speakers";
-import { isApproximateDateReason, isDelegatedReason, isTentativeReason, isUnknownReason } from "./clause";
+import { isApproximateDateReason, isDelegatedReason, isLeftToYouReason, isTentativeReason, isUnknownReason } from "./clause";
 import { decisionName } from "./copy";
+import { movingFestival } from "./holidays";
 import { STYLE_OPTIONS_FOLLOW_UP, VISUAL_STYLE_QUESTION } from "./style";
 import { DECISION_PARTS, isParked, PART_NAMES, PAYMENT_METHOD_MISSING, type BriefItem, type DecisionPart } from "./status";
+import { LIKE_WHAT, TYPE_OPTIONAL, TYPE_TEMPLATES, type ProjectType } from "./project-type";
 
 /**
  * Client questions from deterministic templates: at most one per unresolved
@@ -37,9 +38,14 @@ export type QuestionKind =
   | "content_owner"
   | "domain_hosting"
   | "done_criteria"
+  /** Every project: "What budget range are you working with?" and "Who gives final approval?". */
+  | "budget"
+  | "approval"
   | "clarify_item"
   | "tentative"
   | "conditional"
+  /** A mobile app's or a logo's own decision (platforms, file formats…): its template from project-type.ts. */
+  | "project_decision"
   /** No longer built (questions never come from unused sentences); kept so older saved drafts type-check. */
   | "not_used";
 
@@ -67,7 +73,9 @@ const KIND_RANK: readonly QuestionKind[] = [
   "fulfilment",
   "order_handling",
   "pages",
+  "project_decision",
   "payment",
+  "budget",
   "options",
   "correction_confirm",
   "short_answer",
@@ -77,6 +85,7 @@ const KIND_RANK: readonly QuestionKind[] = [
   "weak_negative",
   "content_owner",
   "domain_hosting",
+  "approval",
   "done_criteria",
   "clarify_item",
   "tentative",
@@ -87,7 +96,7 @@ const KIND_RANK: readonly QuestionKind[] = [
 const PRIORITY_RANK: Record<Priority, number> = { High: 0, Medium: 1, Low: 2 };
 
 /** Features the client may simply not want: undecided means "do you want it?", never "shall I recommend one?". */
-const OPTIONAL_DECISIONS = new Set<ChecklistDecision>(["online_ordering", "blog", "analytics", "other"]);
+const OPTIONAL_DECISIONS = new Set<ChecklistDecision>(["online_ordering", "blog", "analytics", "other", ...TYPE_OPTIONAL]);
 
 const MISSING_TEMPLATES: Partial<Record<ChecklistDecision, [QuestionKind, Priority, string]>> = {
   launch_date: ["launch_missing", "High", "When do you need the site to go live?"],
@@ -99,9 +108,28 @@ const MISSING_TEMPLATES: Partial<Record<ChecklistDecision, [QuestionKind, Priori
   content_owner: ["content_owner", "Medium", "Who will provide the photos, text and prices?"],
   domain_hosting: ["domain_hosting", "Medium", "Do you already have a domain and hosting, or should I set them up?"],
   done_criteria: ["done_criteria", "Medium", "What would make you consider the site finished?"],
+  // Never a number of ours: only the question.
+  budget: ["budget", "High", "What budget range are you working with?"],
+  approval: ["approval", "Medium", "Who gives final approval?"],
 };
 
 type Draft = Omit<Question, "id">;
+
+/**
+ * The missing-decision template for a decision in this project type: a mobile
+ * app's or a logo's own wording where it has one, else the website template.
+ */
+function missingTemplate(decision: ChecklistDecision, projectType: ProjectType): [QuestionKind, Priority, string] | undefined {
+  if (projectType !== "website") {
+    const own = TYPE_TEMPLATES[projectType][decision];
+    if (own) {
+      const website = MISSING_TEMPLATES[decision];
+      // Shared decisions keep their kind (launch_missing…); a type's own decision is "project_decision".
+      return [website?.[0] ?? "project_decision", own[0], own[1]];
+    }
+  }
+  return MISSING_TEMPLATES[decision];
+}
 
 const ORDER_NOTIFY = "When someone places an order, how should you be notified: email, WhatsApp, or an admin page?";
 
@@ -140,6 +168,20 @@ export interface FollowUpSource {
   part?: DecisionPart;
   /** launch_date: the date the words name (YYYY-MM-DD). */
   parsedDate?: string;
+  /** What the project's checklist suggests for this decision ("Home, Menu, Order, Contact"), when it has one. */
+  suggested?: string | null;
+}
+
+/** The checklist's suggestion for a decision, or null (suggestions.ts). */
+export type SuggestFor = (decision: ChecklistDecision) => string | null;
+
+/** "You said “u decide”. I suggest: Home, Menu, Order, Contact. OK?" */
+function suggestQuestion(s: { quote: string; reasons: readonly string[] }, suggested: string): string {
+  // Only the words that hand it over, as the client wrote them: "u decide" out of "For the pages, no idea, u decide."
+  const words = /^delegated: "(.+)"$/.exec(s.reasons.find(isDelegatedReason) ?? "")?.[1];
+  const at = words ? s.quote.toLowerCase().indexOf(words.toLowerCase()) : -1;
+  const said = words && at >= 0 ? s.quote.slice(at, at + words.length) : s.quote.trim().replace(/[.!,;\s]+$/, "");
+  return `You said “${said}”. I suggest: ${suggested}. OK?`;
 }
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -156,6 +198,7 @@ export function followUpQuestion(decision: ChecklistDecision, label: string | un
   const topic = s.part ? PART_NAMES[s.part].toLowerCase() : decisionName(decision, label).toLowerCase();
   // "You decide" / "not sure" on the look: send options, never a blank recommendation.
   if (decision === "visual_style" && s.reasons.some((r) => isDelegatedReason(r) || isUnknownReason(r))) return STYLE_OPTIONS_FOLLOW_UP;
+  if (s.suggested && s.reasons.some(isLeftToYouReason)) return suggestQuestion(s, s.suggested);
   if (s.reasons.some(isDelegatedReason)) return `For ${topic}, I'd recommend ___. Shall I go ahead and set it up?`;
   if (s.reasons.some(isUnknownReason)) return `${said} Shall I recommend an option for ${topic} and set it up?`;
   if (s.reasons.includes("no concrete date")) return `${said} Which exact date should we plan for?`;
@@ -205,14 +248,14 @@ const PART_ASK: Record<DecisionPart, string> = { domain: "a domain", hosting: "h
  * unmentioned gets "Your domain's sorted. Do you also have hosting, or should
  * I set it up?".
  */
-export function followUpForItems(decision: ChecklistDecision, label: string | undefined, items: readonly BriefItem[]): string | null {
+export function followUpForItems(decision: ChecklistDecision, label: string | undefined, items: readonly BriefItem[], suggested: string | null = null): string | null {
   const open = items.filter((i) => i.status === "Unclear");
   const parts = DECISION_PARTS[decision] ?? [];
   const partsUsed = items.some((i) => i.part);
   const unsettled = partsUsed ? parts.filter((p) => !items.some((i) => i.part === p && i.status === "Confirmed")) : [];
   if (open.length === 0 && unsettled.length === 0) return null;
   const delegated = open.find((i) => i.reasons.some(isDelegatedReason));
-  if (delegated) return followUpQuestion(decision, label, { quote: delegated.quote, reasons: delegated.reasons, ...(delegated.part && { part: delegated.part }) });
+  if (delegated) return followUpQuestion(decision, label, { quote: delegated.quote, reasons: delegated.reasons, suggested, ...(delegated.part && { part: delegated.part }) });
   if (partsUsed) {
     const settled = parts.filter((p) => !unsettled.includes(p));
     if (settled.length > 0 && unsettled.length > 0) {
@@ -225,6 +268,7 @@ export function followUpForItems(decision: ChecklistDecision, label: string | un
   return followUpQuestion(decision, label, {
     quote: pick.quote,
     reasons: pick.reasons,
+    suggested,
     ...(pick.part && { part: pick.part }),
     ...(pick.parsedDate && { parsedDate: pick.parsedDate }),
   });
@@ -320,6 +364,8 @@ function questionFor(
   items: readonly BriefItem[],
   byId: ReadonlyMap<string, BriefItem>,
   sentences: readonly Sentence[],
+  projectType: ProjectType,
+  suggest: SuggestFor,
 ): Draft | null {
   const { decision, state } = row;
   // A short answer ("Both") gets its own "Just to confirm" question (buildQuestions), never this decision's template.
@@ -377,7 +423,7 @@ function questionFor(
   // An accepted reply answer that leaves something open: ask for exactly that.
   const fromReply = own.filter((i) => i.fromReply && i.status !== "Superseded" && i.status !== "Rejected");
   if (fromReply.length > 0) {
-    const text = followUpForItems(decision, fromReply[0].label, fromReply);
+    const text = followUpForItems(decision, fromReply[0].label, fromReply, suggest(decision));
     if (text) {
       const open = fromReply.filter((i) => i.status === "Unclear");
       return { ...base, kind: "clarify_item", priority: "Medium", text, itemIds: (open.length ? open : fromReply).map((i) => i.id) };
@@ -385,7 +431,7 @@ function questionFor(
   }
 
   if (state === "Missing") {
-    const template = MISSING_TEMPLATES[decision];
+    const template = missingTemplate(decision, projectType);
     if (!template) return null;
     const [kind, priority, text] = template;
     return { ...base, kind, priority, text: decision === "order_handling" ? orderHandlingQuestion(rows, items) : text };
@@ -415,7 +461,7 @@ function questionFor(
         text: `You said ${quotedList(vague)}. What date do these mean for you?`,
       };
     }
-    return { ...base, kind: "launch_missing", priority: "High", text: "When do you need the site to go live?" };
+    return { ...base, kind: "launch_missing", priority: "High", text: missingTemplate("launch_date", projectType)![2] };
   }
   if (decision === "payment") return { ...base, kind: "payment", priority: "High", text: "How should customers pay?" };
   if (decision === "visual_style" && vague.length > 0) {
@@ -425,8 +471,8 @@ function questionFor(
       priority: "Medium",
       text:
         vague.length === 1
-          ? `What does "${vague[0]}" mean to you? Are there sites you like?`
-          : `You said ${quotedList(vague)}. What do these mean to you? Are there sites you like?`,
+          ? `What does "${vague[0]}" mean to you? Are there ${LIKE_WHAT[projectType]} you like?`
+          : `You said ${quotedList(vague)}. What do these mean to you? Are there ${LIKE_WHAT[projectType]} you like?`,
     };
   }
 
@@ -444,6 +490,9 @@ function questionFor(
   if (decision === "visual_style" && positive.some((i) => i.reasons.some((r) => isDelegatedReason(r) || isUnknownReason(r)))) {
     return { ...base, kind: "clarify_item", priority: "Medium", text: STYLE_OPTIONS_FOLLOW_UP };
   }
+  const left = positive.find((i) => i.reasons.some(isDelegatedReason)) ?? positive.find((i) => i.reasons.some(isLeftToYouReason));
+  const suggested = left && suggest(decision);
+  if (left && suggested) return { ...base, kind: "clarify_item", priority: "Medium", text: suggestQuestion(left, suggested) };
   // "You can suggest what's best": the client wants a recommendation, not a yes/no.
   if (positive.some((i) => i.reasons.some(isDelegatedReason))) {
     return {
@@ -465,11 +514,15 @@ function questionFor(
   }
   const tentative = positive.find((i) => i.reasons.some(isTentativeReason) || i.reasons.some(isUnknownReason));
   if (tentative) {
+    // A "maybe" about a logo's colours or fonts is a preference to confirm, not a feature to schedule.
+    const preference = decision === "colours" || decision === "typography";
     return {
       ...base,
       kind: "tentative",
       priority: "Low",
-      text: `Should ${inSentence(tentative.label)} be part of this project, or later?`,
+      text: preference
+        ? `You mentioned ${inSentence(tentative.label)}. Should I go with that, or propose a few options?`
+        : `Should ${inSentence(tentative.label)} be part of this project, or later?`,
     };
   }
   const conditional = positive.find((i) => i.reasons.includes("conditional"));
@@ -496,7 +549,7 @@ function questionFor(
   }
   // Any other Unclear reason (negation the model missed, an exclusion with no alternative, …): this
   // decision's own question when it has one. Never "Could you clarify: <quote>?": no template, no question.
-  const template = MISSING_TEMPLATES[decision];
+  const template = missingTemplate(decision, projectType);
   return template ? { ...base, kind: template[0], priority: template[1], text: template[2] } : null;
 }
 
@@ -504,12 +557,14 @@ export function buildQuestions(
   items: readonly BriefItem[],
   rows: readonly ChecklistRow[],
   sentences: readonly Sentence[],
+  projectType: ProjectType = "website",
+  suggest: SuggestFor = () => null,
 ): Question[] {
   const byId = new Map(items.map((i) => [i.id, i]));
   // Drafts are pushed in checklist order, and sort is stable.
   const drafts: Draft[] = [];
   for (const row of rows) {
-    const q = questionFor(row, rows, items, byId, sentences);
+    const q = questionFor(row, rows, items, byId, sentences, projectType, suggest);
     if (q) drafts.push(q);
   }
   // "Deciding between Razorpay and Cashfree" on a decision another statement settles (a grab-bag "other" row,

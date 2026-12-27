@@ -1,8 +1,9 @@
 import { callWithRetry, GEMINI_TIMEOUT_MS, MIN_RETRY_MS, ModelCallError, modelLabel, type Fallback, type ModelCall } from "./gemini";
 import { formatSentences } from "./prompt";
 import { assessItems, finishBrief } from "./brief";
+import { classifyOutputSchema, modelOutputSchema, type ClassifyOutput, type ModelOutput } from "./schema";
+import { detectProjectType } from "./project-type";
 import { AI_BUSY } from "./rate-limit-message";
-import { modelOutputSchema, type ModelOutput } from "./schema";
 import {
   applyReview,
   formatReviewInput,
@@ -129,6 +130,31 @@ async function runReview(
 export interface AnalyzeFallback extends Fallback {
   /** Null when the review is switched off. */
   review: ModelCall | null;
+  /** Extraction for a mobile app or a logo (TYPE_EXTRACTION_SPEC). */
+  typeCall?: ModelCall;
+}
+
+/**
+ * Round 3 calls. `typeCall`: extraction with a mobile app's and a logo's
+ * decisions, used when the keyword rules read the request as one (websites
+ * keep the unchanged website prompt). `classify`: the small project-type /
+ * business call, run beside extraction; its quotes are verified in code and
+ * any failure just leaves the keyword rules to decide.
+ */
+export interface TypeCalls {
+  typeCall?: ModelCall;
+  classify?: ModelCall;
+}
+
+async function classifyRequest(classify: ModelCall | undefined, prompt: string, deadline: number): Promise<ClassifyOutput | null> {
+  if (!classify) return null;
+  try {
+    const raw = await classify(prompt, Math.max(1000, deadline - performance.now()));
+    const parsed = classifyOutputSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -156,14 +182,28 @@ export async function analyzeRequest(
   review: ModelCall | null = null,
   you: string | null = null,
   fallback: AnalyzeFallback | null = null,
+  typeCalls: TypeCalls = {},
 ): Promise<AnalyzeResponse> {
   const startedAt = performance.now();
   const deadline = startedAt + ANALYZE_BUDGET_MS;
   const retries: Retries = { count: 0 };
   // A plain message is split exactly as before; a chat gets speakers (speakers.ts).
   const { sentences, chat } = splitRequest(text, you);
-  const { output, attempts, usedFallback } = await getValidOutput(call, formatSentences(sentences), deadline, retries, fallback?.call ?? null);
-  const assessed = assessItems(text, sentences, output, referenceDate);
+  const prompt = formatSentences(sentences);
+  // The keyword rules pick the extraction prompt: a mobile app or a logo gets its decisions; a website the unchanged prompt.
+  const byKeywords = detectProjectType({}, sentences).type;
+  const useType = byKeywords !== "website" && !!typeCalls.typeCall;
+  const classified = classifyRequest(typeCalls.classify, prompt, deadline);
+  const { output, attempts, usedFallback } = await getValidOutput(
+    useType ? typeCalls.typeCall! : call,
+    prompt,
+    deadline,
+    retries,
+    (useType ? fallback?.typeCall : fallback?.call) ?? null,
+  );
+  // The model's project type and business, if any: verified against the client's lines in assessItems.
+  const claims = await classified;
+  const assessed = assessItems(text, sentences, { ...output, ...(claims?.projectType && { projectType: claims.projectType }), ...(claims?.businessType && { businessType: claims.businessType }) }, referenceDate);
   const reviewed = await runReview(review, sentences, assessed.items, attempts, deadline, fallback?.review ?? null);
 
   return {

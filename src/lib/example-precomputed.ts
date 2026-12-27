@@ -14,14 +14,12 @@ import type { AnalyzeResponse } from "./types";
 interface ExampleFixture {
   promptVersion: string;
   model: string;
-  generatedAt: string;
   request: string;
   analysis: AnalyzeResponse;
   match: { reply: string; firstSentence: number; questions: MatchQuestion[]; result: MatchResult };
 }
 
 const FIXTURE = fixture as unknown as ExampleFixture;
-
 
 const fresh = (promptVersion: string) => FIXTURE.promptVersion === promptVersion && FIXTURE.request === EXAMPLE_REQUEST;
 

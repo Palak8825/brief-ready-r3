@@ -1,7 +1,6 @@
 {
-  "promptVersion": "2h-1",
+  "promptVersion": "3a-2",
   "model": "gemini-3.5-flash-lite",
-  "generatedAt": "2026-12-21T07:58:50.290Z",
   "request": "We need a modern website for our bakery ASAP. Customers should be able to order cakes online for pickup. Maybe a blog later. We don't want online payments, we'll take cash at the counter.",
   "analysis": {
     "sentences": [
@@ -35,11 +34,11 @@
         "id": "I1",
         "label": "Website for bakery",
         "sentenceId": "S1",
-        "quote": "We need a modern website for our bakery ASAP",
+        "quote": "We need a modern website for our bakery",
         "clause": "We need a modern website for our bakery ASAP.",
         "offsets": {
           "start": 0,
-          "end": 44
+          "end": 39
         },
         "clauseOffsets": {
           "start": 0,
@@ -50,7 +49,7 @@
     "items": [
       {
         "id": "I2",
-        "label": "Order cakes online for pickup",
+        "label": "Online ordering for pickup",
         "decision": "online_ordering",
         "modality": "required",
         "status": "Confirmed",
@@ -82,11 +81,11 @@
           "deferred: \"later\""
         ],
         "sentenceId": "S3",
-        "quote": "Maybe a blog later",
+        "quote": "Maybe a blog",
         "clause": "Maybe a blog later.",
         "offsets": {
           "start": 105,
-          "end": 123
+          "end": 117
         },
         "clauseOffsets": {
           "start": 105,
@@ -249,6 +248,16 @@
         "itemIds": []
       },
       {
+        "decision": "budget",
+        "state": "Missing",
+        "itemIds": []
+      },
+      {
+        "decision": "approval",
+        "state": "Missing",
+        "itemIds": []
+      },
+      {
         "decision": "blog",
         "state": "Unclear",
         "itemIds": [
@@ -258,11 +267,11 @@
     ],
     "coverage": {
       "num": 5,
-      "den": 10
+      "den": 12
     },
     "resolution": {
       "num": 2,
-      "den": 10
+      "den": 12
     },
     "vagueTerms": [
       {
@@ -304,6 +313,14 @@
       },
       {
         "id": "Q4",
+        "decision": "budget",
+        "itemIds": [],
+        "kind": "budget",
+        "priority": "High",
+        "text": "What budget range are you working with?"
+      },
+      {
+        "id": "Q5",
         "decision": "visual_style",
         "itemIds": [
           "I6"
@@ -313,7 +330,7 @@
         "text": "What does \"modern\" mean to you? Are there sites you like?"
       },
       {
-        "id": "Q5",
+        "id": "Q6",
         "decision": "content_owner",
         "itemIds": [],
         "kind": "content_owner",
@@ -321,7 +338,7 @@
         "text": "Who will provide the photos, text and prices?"
       },
       {
-        "id": "Q6",
+        "id": "Q7",
         "decision": "domain_hosting",
         "itemIds": [],
         "kind": "domain_hosting",
@@ -329,7 +346,15 @@
         "text": "Do you already have a domain and hosting, or should I set them up?"
       },
       {
-        "id": "Q7",
+        "id": "Q8",
+        "decision": "approval",
+        "itemIds": [],
+        "kind": "approval",
+        "priority": "Medium",
+        "text": "Who gives final approval?"
+      },
+      {
+        "id": "Q9",
         "decision": "done_criteria",
         "itemIds": [],
         "kind": "done_criteria",
@@ -337,10 +362,59 @@
         "text": "What would make you consider the site finished?"
       }
     ],
+    "projectType": {
+      "type": "website",
+      "source": "quote",
+      "quote": "website",
+      "sentenceId": "S1"
+    },
+    "business": {
+      "type": "bakery",
+      "source": "quote",
+      "quote": "bakery",
+      "sentenceId": "S1"
+    },
+    "suggestions": [
+      {
+        "id": "bakery:menu",
+        "kind": "decision",
+        "label": "Menu and price updates",
+        "value": "You update the menu and prices yourself from a simple admin page",
+        "question": "Who will update the menu and prices on the site, and how often?"
+      },
+      {
+        "id": "bakery:cutoff",
+        "kind": "decision",
+        "label": "Order cut-off time",
+        "value": "Orders close 24 hours before pickup",
+        "question": "What is the latest time customers can order for the next day?"
+      },
+      {
+        "id": "bakery:fulfilment",
+        "kind": "decision",
+        "label": "Delivery or pickup only",
+        "value": "Pickup only to start",
+        "question": "Will you offer delivery, or pickup only?"
+      },
+      {
+        "id": "bakery:custom",
+        "kind": "decision",
+        "label": "Custom cake orders",
+        "value": "Custom cakes through an enquiry form",
+        "question": "Do you take custom cake orders through the site?"
+      },
+      {
+        "id": "bakery:pages",
+        "kind": "pages",
+        "label": "Suggested pages",
+        "value": "Home, Menu, Order, Contact",
+        "question": "Which pages should the site have?"
+      }
+    ],
     "meta": {
       "model": "gemini-3.5-flash-lite",
-      "ms": 3222,
-      "reviewMs": 1311,
+      "ms": 5426,
+      "reviewMs": 1017,
       "reviewStatus": "done",
       "retries": 0,
       "reviewRetries": 0
@@ -379,6 +453,13 @@
       },
       {
         "id": "Q4",
+        "decision": "budget",
+        "text": "What budget range are you working with?",
+        "state": "Missing",
+        "evidence": []
+      },
+      {
+        "id": "Q5",
         "decision": "visual_style",
         "text": "What does \"modern\" mean to you? Are there sites you like?",
         "state": "Unclear",
@@ -391,21 +472,28 @@
         ]
       },
       {
-        "id": "Q5",
+        "id": "Q6",
         "decision": "content_owner",
         "text": "Who will provide the photos, text and prices?",
         "state": "Missing",
         "evidence": []
       },
       {
-        "id": "Q6",
+        "id": "Q7",
         "decision": "domain_hosting",
         "text": "Do you already have a domain and hosting, or should I set them up?",
         "state": "Missing",
         "evidence": []
       },
       {
-        "id": "Q7",
+        "id": "Q8",
+        "decision": "approval",
+        "text": "Who gives final approval?",
+        "state": "Missing",
+        "evidence": []
+      },
+      {
+        "id": "Q9",
         "decision": "done_criteria",
         "text": "What would make you consider the site finished?",
         "state": "Missing",
@@ -460,7 +548,7 @@
         "evidence": [
           {
             "sentenceId": "S3",
-            "quote": "Maybe a blog later",
+            "quote": "Maybe a blog",
             "status": "Unclear"
           }
         ],
@@ -533,27 +621,27 @@
           "questionId": "Q1",
           "decision": "launch_date",
           "question": "What date does \"ASAP\" mean for you?",
-          "label": "launch_date",
-          "answer": "15 January",
-          "modality": "required",
+          "label": "launch date",
+          "answer": "Live by 15 January",
+          "modality": "preferred",
           "status": "Clear",
           "itemStatus": "Confirmed",
           "reasons": [
-            "stated as required"
+            "stated as preferred"
           ],
           "parsedDate": "2027-01-15",
           "launch": {
-            "earliest": "2026-12-21",
+            "earliest": "2026-12-27",
             "latest": "2027-01-15",
             "kind": "deadline"
           },
           "modelStatus": "Clear",
           "sentenceId": "R1",
-          "quote": "live by 15 January",
+          "quote": "We'd like it live by 15 January.",
           "clause": "We'd like it live by 15 January.",
           "offsets": {
-            "start": 13,
-            "end": 31
+            "start": 0,
+            "end": 32
           },
           "clauseOffsets": {
             "start": 0,
@@ -565,8 +653,8 @@
           "questionId": "Q2",
           "decision": "order_handling",
           "question": "When someone places an order, how should you be notified: email, WhatsApp, or an admin page?",
-          "label": "order_handling",
-          "answer": "WhatsApp",
+          "label": "order notification",
+          "answer": "WhatsApp notification",
           "modality": "required",
           "status": "Clear",
           "itemStatus": "Confirmed",
@@ -575,24 +663,62 @@
           ],
           "modelStatus": "Clear",
           "sentenceId": "R2",
-          "quote": "Orders can come on WhatsApp",
-          "clause": "Orders can come on WhatsApp",
+          "quote": "Orders can come on WhatsApp, my sister handles them.",
+          "clause": "Orders can come on WhatsApp, my sister handles them.",
           "offsets": {
             "start": 33,
-            "end": 60
+            "end": 85
           },
           "clauseOffsets": {
             "start": 33,
-            "end": 60
+            "end": 85
           },
-          "aiContradiction": false
+          "aiContradiction": false,
+          "passages": [
+            {
+              "sentenceId": "R2",
+              "quote": "Orders can come on WhatsApp",
+              "clause": "Orders can come on WhatsApp",
+              "offsets": {
+                "start": 33,
+                "end": 60
+              },
+              "clauseOffsets": {
+                "start": 33,
+                "end": 60
+              },
+              "status": "Clear",
+              "itemStatus": "Confirmed",
+              "reasons": [
+                "stated as required"
+              ]
+            },
+            {
+              "sentenceId": "R2",
+              "quote": "my sister handles them.",
+              "clause": "my sister handles them.",
+              "offsets": {
+                "start": 62,
+                "end": 85
+              },
+              "clauseOffsets": {
+                "start": 62,
+                "end": 85
+              },
+              "status": "Clear",
+              "itemStatus": "Confirmed",
+              "reasons": [
+                "stated as required"
+              ]
+            }
+          ]
         },
         {
           "questionId": "Q3",
           "decision": "pages",
           "question": "Which pages should the site have?",
           "label": "pages",
-          "answer": "home, menu, contact",
+          "answer": "home, menu, contact pages",
           "modality": "required",
           "status": "Clear",
           "itemStatus": "Confirmed",
@@ -601,11 +727,11 @@
           ],
           "modelStatus": "Clear",
           "sentenceId": "R3",
-          "quote": "home, menu, contact",
+          "quote": "Pages: home, menu, contact.",
           "clause": "Pages: home, menu, contact.",
           "offsets": {
-            "start": 93,
-            "end": 112
+            "start": 86,
+            "end": 113
           },
           "clauseOffsets": {
             "start": 86,
@@ -615,10 +741,10 @@
           "passages": [
             {
               "sentenceId": "R3",
-              "quote": "home",
+              "quote": "Pages: home",
               "clause": "Pages: home",
               "offsets": {
-                "start": 93,
+                "start": 86,
                 "end": 97
               },
               "clauseOffsets": {
@@ -651,11 +777,11 @@
             },
             {
               "sentenceId": "R3",
-              "quote": "contact",
+              "quote": "contact.",
               "clause": "contact.",
               "offsets": {
                 "start": 105,
-                "end": 112
+                "end": 113
               },
               "clauseOffsets": {
                 "start": 105,
@@ -670,12 +796,12 @@
           ]
         },
         {
-          "questionId": "Q4",
+          "questionId": "Q5",
           "decision": "visual_style",
           "question": "What does \"modern\" mean to you? Are there sites you like?",
-          "label": "visual_style",
-          "answer": "modern",
-          "modality": "preferred",
+          "label": "visual style",
+          "answer": "modern style",
+          "modality": "tentative",
           "status": "Ambiguous",
           "itemStatus": "Unclear",
           "reasons": [
@@ -690,11 +816,11 @@
           ],
           "modelStatus": "Ambiguous",
           "sentenceId": "R4",
-          "quote": "Something modern I guess",
+          "quote": "Something modern I guess.",
           "clause": "Something modern I guess.",
           "offsets": {
             "start": 114,
-            "end": 138
+            "end": 139
           },
           "clauseOffsets": {
             "start": 114,
@@ -708,7 +834,7 @@
           "decision": "payment",
           "question": "Already settled: Payment",
           "label": "payment",
-          "answer": "online payments",
+          "answer": "want online payments",
           "modality": "required",
           "status": "Clear",
           "itemStatus": "Confirmed",
@@ -717,11 +843,11 @@
           ],
           "modelStatus": "Clear",
           "sentenceId": "R5",
-          "quote": "we do want online payments after all",
+          "quote": "Actually we do want online payments after all.",
           "clause": "Actually we do want online payments after all.",
           "offsets": {
-            "start": 149,
-            "end": 185
+            "start": 140,
+            "end": 186
           },
           "clauseOffsets": {
             "start": 140,
@@ -745,14 +871,14 @@
           ],
           "modelStatus": "Clear",
           "sentenceId": "R6",
-          "quote": "cash at the counter is right",
-          "clause": "cash at the counter is right.",
+          "quote": "Yes, cash at the counter is right.",
+          "clause": "Yes, cash at the counter is right.",
           "offsets": {
-            "start": 192,
-            "end": 220
+            "start": 187,
+            "end": 221
           },
           "clauseOffsets": {
-            "start": 192,
+            "start": 187,
             "end": 221
           },
           "aiContradiction": false,
@@ -762,14 +888,16 @@
       ],
       "unverified": [],
       "unanswered": [
-        "Q5",
+        "Q4",
         "Q6",
-        "Q7"
+        "Q7",
+        "Q8",
+        "Q9"
       ],
       "none": [],
       "meta": {
         "model": "gemini-3.5-flash-lite",
-        "ms": 1848,
+        "ms": 3988,
         "retries": 0
       }
     }

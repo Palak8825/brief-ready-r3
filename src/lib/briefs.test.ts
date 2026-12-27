@@ -3,7 +3,6 @@ import { applyEdit, buildBriefDoc, EMPTY_EDITS } from "./brief-doc";
 import { buildBrief } from "./brief";
 import { splitSentences } from "./sentences";
 import {
-  briefScores,
   briefStatus,
   byUpdated,
   capVictim,
@@ -268,9 +267,6 @@ describe("dashboard status chip (derived, never stored)", () => {
     expect(briefStatus(createBrief(EMPTY_STORE, { request: "x", analysis: ANALYSIS }, T0, "r1").brief).label).toBe("Brief ready");
   });
 
-  it("scores are Addressed and Settled from the analysis with accepted updates", () => {
-    expect(briefScores(fresh())).toEqual({ addressed: BAKERY.coverage, settled: BAKERY.resolution });
-  });
 });
 
 describe("opening the main page (/?new, /?brief=<id>, /?example)", () => {

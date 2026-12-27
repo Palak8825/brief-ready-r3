@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { SYSTEM_INSTRUCTION } from "./prompt";
-import { DECISIONS } from "./schema";
+import { SYSTEM_INSTRUCTION, TYPE_SYSTEM_INSTRUCTION } from "./prompt";
+import { DECISIONS, WEBSITE_DECISIONS } from "./schema";
 
 describe("system instruction", () => {
   it("describes every decision value", () => {
-    for (const decision of DECISIONS) {
-      expect(SYSTEM_INSTRUCTION).toMatch(new RegExp(`\\b${decision}\\b`));
-    }
+    for (const decision of WEBSITE_DECISIONS) expect(SYSTEM_INSTRUCTION).toMatch(new RegExp(`\\b${decision}\\b`));
+    // A mobile app's and a logo's: only in their own prompt. Budget and approval are named by code.
+    for (const decision of DECISIONS.filter((d) => d !== "budget" && d !== "approval")) expect(TYPE_SYSTEM_INSTRUCTION).toMatch(new RegExp(`\\b${decision}\\b`));
   });
 
   it("asks for both the exclusion and its stated alternative", () => {

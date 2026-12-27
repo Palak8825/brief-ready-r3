@@ -40,7 +40,7 @@ describe("analyzeRequest", () => {
       ['Launch date: "ASAP"', "Unclear"],
     ]);
     expect(result.vagueTerms).toEqual([{ term: "ASAP", sentenceId: "S1" }]);
-    expect(result.coverage).toEqual({ num: 1, den: 6 });
+    expect(result.coverage).toEqual({ num: 1, den: 8 });
     expect(result.meta.model).toBe("test-model");
   });
 

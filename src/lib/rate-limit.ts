@@ -13,9 +13,9 @@ export const RATE_WINDOW_MS = 10 * 60 * 1000;
 export const RATE_LIMITS = {
   analyze: 20,
   "match-reply": 30,
+  ask: 20,
   "read-screenshot": 10,
   transcribe: 10,
-  ask: 20,
   "confirm-reply": 20,
   "confirm-seen": 30,
   // A shared brief asks every 20 s (30 in the window): room for a few open tabs behind one network.

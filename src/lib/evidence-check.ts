@@ -1,4 +1,3 @@
-import { SETTLED_BY_YOU_REASON } from "./clause";
 import { reasonLabel, reasonLabels } from "./copy";
 import type { ReviewStatus } from "./review";
 import { NAMED_DAY_REASON, NEW_YEAR_REASON, type BriefItem } from "./status";
@@ -21,7 +20,7 @@ const isDate = (r: string) => r.startsWith(`${NAMED_DAY_REASON}: `) || r.startsW
 const NEUTRAL = /^(?:stated as |restated in |order channel|not online ordering|fulfilment without|both options of|possible later)/;
 
 function wording(item: BriefItem): CheckPart[] {
-  const own = item.reasons.filter((r) => !r.startsWith(AI_REVIEW) && r !== NOT_REVIEWED && !NEUTRAL.test(r) && !isDate(r) && r !== SETTLED_BY_YOU_REASON);
+  const own = item.reasons.filter((r) => !r.startsWith(AI_REVIEW) && r !== NOT_REVIEWED && !NEUTRAL.test(r) && !isDate(r) && r !== "settled by you" && r !== "decided by you");
   const dates = item.reasons.filter(isDate).map((r): CheckPart => ({ text: `date rule: ${reasonLabel(r)}`, tone: "ok" }));
   if (own.includes("explicit exclusion")) return [{ text: "clear “no” in the wording", tone: "ok" }, ...dates];
   const lowering = own.filter((r) => r !== "milestone condition");
@@ -36,12 +35,13 @@ function wording(item: BriefItem): CheckPart[] {
 }
 
 function reviewed(item: BriefItem, status: ReviewStatus): CheckPart[] {
+  if (item.decidedValue) return [{ text: "your choice", tone: "plain" }];
   if (item.settledByYou) return [{ text: "settled by you", tone: "plain" }];
   if (item.fromReply) return [{ text: "accepted by you", tone: "plain" }];
   if (item.reasons.some((r) => r.startsWith(AI_REVIEW))) return [{ text: "AI review: lowered to Unclear", tone: "warn" }];
   if (item.reasons.includes(NOT_REVIEWED)) return [{ text: "AI review: didn’t run", tone: "warn" }];
-  // The review isn't asked about anything already unclear.
-  if (item.status === "Confirmed" && status === "done") return [{ text: "AI review: kept", tone: "ok" }];
+  // Who signs the work off is a fact, not a request: the review isn't asked about it. Nor about anything already unclear.
+  if (item.status === "Confirmed" && item.decision !== "approval" && status === "done") return [{ text: "AI review: kept", tone: "ok" }];
   if (item.status === "Confirmed" && status === "disabled") return [{ text: "AI review: off", tone: "plain" }];
   return [];
 }

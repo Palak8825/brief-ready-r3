@@ -129,9 +129,11 @@ describe("regression: the bakery example and its sample reply", () => {
       'What date does "ASAP" mean for you?',
       "When someone places an order, how should you be notified: email, WhatsApp, or an admin page?",
       "Which pages should the site have?",
+      "What budget range are you working with?",
       'What does "modern" mean to you? Are there sites you like?',
       "Who will provide the photos, text and prices?",
       "Do you already have a domain and hosting, or should I set them up?",
+      "Who gives final approval?",
       "What would make you consider the site finished?",
     ]);
     expect(BAKERY.items.find((i) => i.decision === "blog")).toMatchObject({ status: "Unclear", reasons: ['deferred: "later"'] });
@@ -254,7 +256,7 @@ describe("visual-style question: multiple choice", () => {
 
   it("a request for a recommendation keeps its own title", async () => {
     const { state } = await run(CAFE, "You decide.", [m(style(), "R1", "You decide", { label: "Style left to you" })]);
-    expect(state.proposals[0].label).toBe("Visual style: recommendation requested");
+    expect(state.proposals[0].label).toBe("Visual style: left to you");
   });
 
   it("a vague style word in a reply that names no option stays vague", async () => {
@@ -479,7 +481,7 @@ describe("F7: photography", () => {
 });
 
 describe("F8: domain bought, hosting delegated", () => {
-  it("ONE Partial proposal 'Domain: already bought · Hosting: recommendation requested'; no 'Hosting setup'", async () => {
+  it("ONE Partial proposal 'Domain: already bought · Hosting: left to you'; no 'Hosting setup'", async () => {
     const BAKERY = analysisOf("We need a website for our bakery.", [["Bakery website", "project", "required", "S1", "We need a website for our bakery"]]);
     const domain = qid(BAKERY, "domain_hosting")!;
     const { state } = await run(BAKERY, "We already bought sweetcrumbs.in, but I don't know anything about hosting. You can suggest what would be best.", [
@@ -489,7 +491,7 @@ describe("F8: domain bought, hosting delegated", () => {
     expect(state.proposals).toHaveLength(1);
     const p = state.proposals[0];
     expect(p.status).toBe("Partial");
-    expect(partSummary(p)).toBe("Domain: already bought (R1) · Hosting: recommendation requested (R1, R2)");
+    expect(partSummary(p)).toBe("Domain: already bought (R1) · Hosting: left to you (R1, R2)");
     const after = accept(BAKERY, state, "P1");
     expect(after.items.map((i) => i.label)).not.toContain("Hosting setup");
     expect(after.items.filter((i) => i.status === "Confirmed").map((i) => i.label)).toEqual(["Domain: already bought"]);

@@ -27,11 +27,13 @@ import {
   undecidedOptions,
   type Parking,
 } from "./clause";
+import { amountRange, budgetsDiffer } from "./budget-range";
 import { titleFor } from "./copy";
 import type { Decision, Modality, VagueTerm } from "./schema";
 import type { Sentence } from "./sentences";
 import { isBareAnswer, isBothAnswer, nextInMessage, precedingQuestion, questionOptions } from "./speakers";
 import type { RejectedCandidate, VerifiedCandidate } from "./verifyQuote";
+import { TYPE_PROJECT_VAGUE, type ProjectType } from "./project-type";
 
 /**
  * The Evidence Lock: code assigns every status from the wording of the quoted
@@ -86,10 +88,18 @@ export interface BriefItem {
    * status, never from text; recomputed from the replies, so Undo clears it.
    */
   intoScope?: boolean;
+  /** The client said the same thing again in a later reply: more sources for this item, never a second item. */
+  also?: { sentenceId: string; quote: string; offsets: Span | null }[];
   /** Accepted from a client reply: sentenceId is then a reply sentence (R…) and offsets are reply offsets. */
   fromReply?: boolean;
   /** "Accept anyway": you settled an Ambiguous or Partial answer yourself. Its quote stays the evidence. */
   settledByYou?: boolean;
+  /**
+   * "Decide for the client": the client left it to you ("u decide") and this is
+   * your choice. The value is yours; the quote is only what they said. Never
+   * shown as the client's.
+   */
+  decidedValue?: string;
   /** Reply items: the original-request items on the same decision this answer clarifies. */
   clarifies?: string[];
   /** Reply items answering one part of a decision (domain or hosting of domain_hosting). */
@@ -101,7 +111,7 @@ export interface BriefItem {
    */
   shortAnswer?: { questionSentenceId: string; question: string };
   /**
-   * "Both" / "dono" / "either" answering your "A or B?" line: every
+   * Round 3: "Both" / "dono" / "either" answering your "A or B?" line: every
    * option it offered. The evidence is the client's line; the question is
    * shown beside it as context, never as the client's words.
    */
@@ -109,6 +119,9 @@ export interface BriefItem {
   /** "We're deciding between Razorpay and Cashfree": the options, verbatim from the client. */
   options?: string[];
 }
+
+/** Every sentence that says it: its own, then the later replies that said it again ("R1, R5"). */
+export const itemSources = (i: Pick<BriefItem, "sentenceId" | "also">): string[] => [...new Set([i.sentenceId, ...(i.also ?? []).map((a) => a.sentenceId)])];
 
 /**
  * Something the client said that is context, not a deliverable: "Total page
@@ -154,7 +167,7 @@ export const NAMED_DAY_REASON = "named day";
 export const shortAnswerReason = (questionSentenceId: string) =>
   `Short answer to your question (${questionSentenceId}): couldn't confirm which option`;
 
-/** Decisions a reply can settle in parts: "Domain: already bought · Hosting: recommendation requested". */
+/** Decisions a reply can settle in parts: "Domain: already bought · Hosting: left to you". */
 export type DecisionPart = "domain" | "hosting";
 export const PART_NAMES: Record<DecisionPart, string> = { domain: "Domain", hosting: "Hosting" };
 /** Decisions answered in parts, and their parts. */
@@ -191,6 +204,8 @@ export interface StatusInput {
   vagueTerms: readonly VagueTerm[];
   /** "Today", for resolving dates like "15 January". */
   referenceDate: Date;
+  /** A mobile app or a logo adds its own look words to the project statement's vague words. */
+  projectType?: ProjectType;
 }
 
 export interface StatusResult {
@@ -284,6 +299,9 @@ const PAYMENT_METHOD =
   /\b(?:cash|cards?|credit|debit|upi|online|net\s*banking|bank\s+transfer|paypal|stripe|razorpay|gpay|google\s+pay|apple\s+pay|paytm|phonepe|wallets?|cheques?|checks?|cod|invoice)\b/i;
 export const PAYMENT_METHOD_MISSING = "payment method not stated";
 
+const BUDGET_AMOUNT = /\d|\b(?:hundred|thousand|hazaa?r|lakhs?|lacs?|crores?)\b/i;
+export const BUDGET_AMOUNT_MISSING = "budget amount not stated";
+
 /** Rules b–h, in order. Also run on quotes from client replies. */
 export function evaluate(
   decision: Decision,
@@ -351,6 +369,9 @@ export function evaluate(
 
   // "Customers can pay when they collect": when they pay, not how. The method is still open.
   if (decision === "payment" && !unclear && !PAYMENT_METHOD.test(clause)) lower(PAYMENT_METHOD_MISSING);
+
+  // "We have a tight budget": a budget with no figure is still open. Never a number of ours.
+  if (decision === "budget" && !unclear && !BUDGET_AMOUNT.test(clause)) lower(BUDGET_AMOUNT_MISSING);
 
   let parsedDate: string | undefined;
   let launch: LaunchRange | undefined;
@@ -449,13 +470,32 @@ function markConflicts(items: BriefItem[]): void {
       excluded.conflictsWith = [...(excluded.conflictsWith ?? []), positive.id];
     }
   }
+  // "Budget is 20k" … "our budget is 30k", with no "actually": the client gave two answers, so neither is settled.
+  const stated = items.filter((i) => (i.decision === "budget" || i.decision === "launch_date") && isPositiveRequest(i) && !i.derivedFrom);
+  stated.forEach((a, k) => {
+    for (const b of stated.slice(k + 1)) {
+      if (a.decision !== b.decision || a.sentenceId === b.sentenceId || !differentValue(a, b)) continue;
+      for (const [one, other] of [[a, b], [b, a]]) {
+        one.status = "Unclear";
+        if (!one.reasons.includes("conflicting statements")) one.reasons.push("conflicting statements");
+        one.conflictsWith = [...(one.conflictsWith ?? []), other.id];
+      }
+    }
+  });
+}
+
+/** Two amounts, or two dates, that can't both be true. */
+function differentValue(a: BriefItem, b: BriefItem): boolean {
+  if (a.decision === "budget") return budgetsDiffer(a.clause ?? a.quote, b.clause ?? b.quote);
+  if (a.launch && b.launch) return compareLaunch(a.launch, b.launch) === "conflict";
+  return a.parsedDate !== undefined && b.parsedDate !== undefined && a.parsedDate !== b.parsedDate;
 }
 
 const CORRECTION_MARKER =
   /\b(actually|instead|scratch that|on second thought|change of plan|rather|let(?:'|’)?s\s+start\s+with|let\s+us\s+start\s+with|start\s+with\s+just|abhi\s+ke\s+liye|filhaal|for\s+now|no\s+wait)\b/i;
 
 /**
- * Cues that name what to do first or instead ("let's start with COD",
+ * Round 3: cues that name what to do first or instead ("let's start with COD",
  * "abhi ke liye cash only", "for now", "no wait"). With one of these, a later
  * request with a different value replaces the earlier one; "actually" alone
  * still needs a real disagreement ("Actually, a gallery too" adds).
@@ -502,6 +542,7 @@ export function disagree(earlier: BriefItem, later: BriefItem, marker: string): 
   if (isAdditive(later.clause ?? later.quote)) return false;
   // Both ask for something: a correction only when the values differ.
   // Launch dates are intervals: 28 January is inside "by the end of January", so no contradiction.
+  if (earlier.decision === "budget" && later.decision === "budget") return budgetsDiffer(earlier.clause ?? earlier.quote, later.clause ?? later.quote);
   if (earlier.launch && later.launch) return compareLaunch(earlier.launch, later.launch) === "conflict";
   if (earlier.parsedDate && later.parsedDate) return earlier.parsedDate !== later.parsedDate;
   if (earlier.fulfilment && later.fulfilment) return earlier.fulfilment.join() !== later.fulfilment.join();
@@ -637,8 +678,9 @@ function fileDistinctFeatures(items: BriefItem[]): void {
 export const STANDALONE_FULFILMENT_REASON = "fulfilment without online ordering, filed as other";
 
 /** Fulfilment only attaches to online ordering when an ordering item exists. */
-function fileStandaloneFulfilment(items: BriefItem[]): void {
-  const hasOrdering = items.some((i) => i.decision === "online_ordering" && i.status !== "Rejected");
+function fileStandaloneFulfilment(items: BriefItem[], project: readonly ProjectOverview[]): void {
+  // "We need an online store": the project itself is ordering.
+  const hasOrdering = project.some((p) => /\b(?:online\s+(?:store|shop)|web\s*store|e-?commerce)\b/i.test(p.quote)) || items.some((i) => i.decision === "online_ordering" && i.status !== "Rejected");
   if (hasOrdering) return;
   for (const item of items) {
     if (item.decision !== "fulfilment" || item.status === "Rejected") continue;
@@ -695,6 +737,7 @@ function guardShortAnswers(items: BriefItem[], sentences: readonly Sentence[]): 
 
 export function assignStatuses(input: StatusInput): StatusResult {
   const { request, sentences, verified, rejected, vagueTerms, referenceDate } = input;
+  const projectVague: Record<string, Decision> = { ...PROJECT_VAGUE_DECISIONS, ...TYPE_PROJECT_VAGUE[input.projectType ?? "website"] };
   const project: ProjectOverview[] = [];
   const items: BriefItem[] = [];
   const derived: BriefItem[] = [];
@@ -722,7 +765,7 @@ export function assignStatuses(input: StatusInput): StatusResult {
       project.push({ id, label: c.label, sentenceId: c.sentenceId, quote: c.matchedText, clause, offsets, clauseOffsets });
       // Vague words in the project statement that no other item quotes spawn their own item.
       for (const { term } of sentenceTerms) {
-        const decision = PROJECT_VAGUE_DECISIONS[term.trim().toLowerCase()];
+        const decision = projectVague[term.trim().toLowerCase()];
         const termOffsets = findTerm(clause, term)
           .map((at) => ({ start: clauseOffsets.start + at.start, end: clauseOffsets.start + at.end }))
           .find((s) => !insideAnItem(s));
@@ -747,7 +790,7 @@ export function assignStatuses(input: StatusInput): StatusResult {
 
     const signals = detectSignals(sentence.text, match);
     // Rule f: only a vague word inside this item's own quote lowers it.
-    const vagueInQuote = sentenceTerms.filter((t) => findTerm(c.matchedText, t.term).length > 0).map((t) => t.term);
+    const vagueInQuote = sentenceTerms.filter((t) => findTerm(c.matchedText, t.term).length > 0).map((t) => t.term).filter((t) => !(c.decision === "budget" && ROUGHLY.test(t.trim()) && amountRange(clause)));
     const evaluated = evaluate(c.decision, c.modality, signals, clause, vagueInQuote, referenceDate);
     const parking = detectParking(sentence.text, match, {
       timing: c.timing,
@@ -796,12 +839,15 @@ export function assignStatuses(input: StatusInput): StatusResult {
   const notes = foldApproximations(items);
   fileOrderChannels(items);
   fileDistinctFeatures(items);
-  fileStandaloneFulfilment(items);
+  fileStandaloneFulfilment(items, project);
   applyCorrections(items, sentences);
   dropRestatedExclusions(items);
   markConflicts(items);
   return { project, items, notes };
 }
+
+/** "Around 40-50k", "roughly 40k": a budget is a round figure, so one with an amount is an answer. */
+const ROUGHLY = /^(?:around|about|approx(?:\.|imately)?|roughly|nearly|almost|lagbhag|kareeb|takreeban)$/i;
 
 const isVagueReason = (r: string) => r.startsWith("vague: ");
 

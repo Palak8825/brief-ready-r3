@@ -3,19 +3,14 @@ import { z } from "zod";
 import { AnalyzeError } from "./analyze";
 import { callWithRetry, modelLabel, type Fallback, type ModelCall } from "./gemini";
 import { REPLY_KINDS, type MatchQuestion, type MatchResult } from "./reply";
-import { verifyMatches } from "./reply-verify";
 import { MODALITIES } from "./schema";
 import { splitSentences, type Sentence } from "./sentences";
 
 /**
  * Client-reply matching, server half: one model call proposes matches, code
  * verifies every quote against the exact reply and runs the same Evidence Lock
- * checks as the original request (reply-verify.ts). Code can only downgrade
- * the model's status.
+ * checks as the original request. Code can only downgrade the model's status.
  */
-
-// The checks themselves are pure and browser-safe (reply-verify.ts); re-exported for the route and tests.
-export { applyModelStatus, codeStatus, verifyMatches } from "./reply-verify";
 
 export const MATCH_INSTRUCTION = `You match a client's reply to the open questions a web developer asked about their website project.
 You get the open questions (Q ids), what the client said about each one earlier, and the reply as numbered sentences (R1, R2, ...).
@@ -27,6 +22,7 @@ Return one match for every open question that the reply answers:
 - label: a short requirement name for the brief, from the client's words.
 - modality: "maybe", "later", "might" -> tentative; "don't want", "no X" -> excluded; "not a priority" -> weak_negative; "if", "unless", "only when", "depends on" -> conditional ("when", "once", "after" that only say when something happens, as in "pay when they collect", are not conditions); "would like" -> preferred; otherwise required.
 - status: clear (answers the question directly and fully), partial (answers part of it, or leaves details open), ambiguous (unclear what they mean).
+- When the client leaves a named topic to the freelancer or has no idea about it, in any language ("you decide the pages", "aap dekh lo pages ka", "logo ka pata nahi"), match it to that topic's question as partial. If no topic is named and it isn't clear which question it answers, leave it out.
 - contradicts: true only if it disagrees with what the client said earlier for that question.
 - vagueTerms: vague, unmeasurable words inside the quote (e.g. "ASAP", "soon", "modern", "nice"); empty if none.
 - kind: what the passage does to the brief:
@@ -67,6 +63,10 @@ export const matchOutputSchema = z.object({
 });
 
 export type MatchOutput = z.infer<typeof matchOutputSchema>;
+
+// The checks themselves are pure and client-safe (reply-verify.ts); re-exported for the route and tests.
+export { applyModelStatus, codeStatus, verifyMatches } from "./reply-verify";
+import { verifyMatches } from "./reply-verify";
 
 /** Gemini `responseSchema` mirroring `matchOutputSchema`. Keep the two in sync. */
 export const geminiMatchSchema: Schema = {

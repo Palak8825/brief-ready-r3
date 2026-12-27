@@ -2,17 +2,20 @@
 
 import { briefFileName, briefPrintTitle } from "@/lib/export";
 
-/** Browser only: saves the brief as Markdown through a temporary download link. */
-export function downloadMarkdown(project: string, markdown: string): void {
-  const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
+/** Browser only: saves text as a file through a temporary download link. */
+export function downloadText(fileName: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = briefFileName(project);
+  link.download = fileName;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+/** The brief as Markdown. */
+export const downloadMarkdown = (project: string, markdown: string) => downloadText(briefFileName(project), markdown, "text/markdown");
 
 /**
  * Browser only: opens the print dialog ("Save as PDF"). The print stylesheet

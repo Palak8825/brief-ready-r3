@@ -1,5 +1,29 @@
 # DEVLOG
 
+## 2026-12-27: Round 3 in this repository
+
+**In the repository now**
+- The three improvements: Conversation Builder, Project Checklists, Client Sign-off Link. One page each in `docs/`.
+- Decision Timeline, Ask your brief, trust report, judges' page with saved demos, quick check when the AI is down, "u decide", easier questions, Hinglish messages, backup of My briefs, and a new design for every screen.
+- Budget and final approval on every checklist, so the bakery example has 12 decisions and 9 questions (it had 10 and 7).
+- Browser tests (`e2e/`) for desktop and phone, also run in CI, and `npm run eval`.
+
+**Found with the live AI, and fixed**
+- "Around 40-50k" was treated as a vague budget and asked again. A rough figure is now an answer.
+- The model sometimes left out a plainly stated budget. Code now adds the client's words when they give an amount.
+- "Keep it budget-friendly" landed under visual style or as a feature. It is about the budget.
+- "Please email the quote to…" and "reach me on WhatsApp" became features. They are between the client and the freelancer.
+- "ASAP" outside the first sentence could be lost. It stays Unclear and is asked about.
+- "Q1 2027" now means the end of that quarter. "This summer" is still asked about.
+- "Something calm looking" was once Confirmed as a style, because the model didn't flag "calm". Code now has its own list of such words, used only on style quotes.
+- The quick check asked "What date does “modern” mean?". It now asks about "ASAP".
+
+**Decisions**
+- The evaluation runs the same code as `/api/analyze` and stamps each run with a hash of it, so results can't be mixed between versions.
+- Browser tests never use real keys: the test server starts without them.
+
+**Not done yet:** testing on the deployed site, a real Upstash database, a chat exported from a real phone. See `docs/r3-testing.md`.
+
 ## 2026-12-22: Fallback model for the transient retry
 
 **Done**
@@ -288,7 +312,7 @@ No changes to analysis or matching logic.
 **Done**
 - **Plain labels (item 4).** "Requirement trace" → "What the client said, sorted", with an always-visible status legend. Scores read "Addressed · decisions the client mentioned" and "Settled · decisions clear enough to build", and their tooltips say what N of D means. "Dormant" → "Not needed yet"; "Not used in the brief" → "Sentences with no requirement" (also in the copied markdown).
 - **Empty and next-step states (item 5).** The reply card explains itself before any reply. Once every update is handled it says "All updates reviewed." with a button to the Brief tab. The Brief tab has a one-line intro. The 429 message reads "Free AI quota reached for this minute. Try again in about a minute."
-- **Step bar (item 1).** "What happens next" ([src/lib/steps.ts](src/lib/steps.ts), [src/components/StepBar.tsx](src/components/StepBar.tsx)): four steps, the active one derived from what the user has done. Clicking scrolls to the section. It is sticky from 768px up and static on phones.
+- **Step bar (item 1).** "What happens next" (src/lib/steps.ts, src/components/StepBar.tsx): four steps, the active one derived from what the user has done. Clicking scrolls to the section. It is sticky from 768px up and static on phones.
 - **Example flow and cache (item 2).** "Try an example" plus "Try a sample reply" run the full loop. In-memory LRU result cache on both routes (100 entries, 24h) with `PROMPT_VERSION` in the key and shared in-flight requests. Analyze and Match ignore double clicks while a request is running.
 - **Guided tour (item 3).** driver.js 1.14 (MIT, no runtime dependencies). The content is pure and tested ([src/lib/tour.ts](src/lib/tour.ts)), with a thin adapter ([src/components/tour.ts](src/components/tour.ts)). There is a toast after the first analysis, a "How it works" replay in the header, six steps on `data-tour` anchors, and two one-time hints.
 

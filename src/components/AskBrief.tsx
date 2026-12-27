@@ -49,7 +49,7 @@ export function AskBrief({ raised = false, book: makeBook, ...props }: AskBriefP
         type="button"
         data-ask-open
         onClick={() => setOpen(true)}
-        className={`fixed right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-ink bg-ink px-4 text-[15px] font-semibold text-white shadow-lg hover:bg-ink-soft sm:right-5 sm:bottom-5 print:hidden ${raised ? "bottom-20" : "bottom-4"}`}
+        className={`fixed right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-ink bg-ink px-4 text-[15px] font-semibold text-white shadow-lg hover:bg-ink-soft sm:bottom-5 print:hidden ${raised ? "bottom-20" : "bottom-4"}`}
       >
         <span aria-hidden>?</span>
         Ask your brief
@@ -126,7 +126,7 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
           <ol className="flex flex-col gap-6">
             {entries.map((e, i) => (
               <li key={e.id} ref={i === entries.length - 1 ? last : undefined} data-ask-entry={e.plan} className="flex flex-col gap-2.5">
-                <p className="max-w-[85%] self-end rounded-2xl bg-ink px-3.5 py-2 text-[15px] text-white">{e.question}</p>
+                <p className="max-w-[85%] self-end rounded-2xl bg-selected px-3.5 py-2 text-[15px] text-ink">{e.question}</p>
                 <Reply entry={e} book={book} actions={actions} />
               </li>
             ))}
@@ -262,6 +262,7 @@ function Facts({ facts, title = "In the brief now" }: { facts: AskFact[]; title?
               <span className="font-medium text-ink">{f.name}:</span> {f.value ?? NO_VALUE}
             </span>
             <Pill tone={toneOf(f)}>{f.status}</Pill>
+            {f.confirmed && <span className="basis-full text-[13px] text-ok-fg">✓ {f.confirmed}</span>}
           </li>
         ))}
       </ul>
@@ -282,7 +283,7 @@ function Found({ found, actions }: { found: TopicResult; actions: Actions }) {
           {found.lines.map((l) => (
             <li key={l.id} className="border-l-2 border-line-strong pl-3 text-[15px] leading-relaxed">
               <span className={l.replaced ? "text-muted line-through" : "text-ink"}>“{l.text}”</span> <Chip line={l} onOpen={actions.openLine} />
-              <span className="block text-[13px] text-muted">{[l.date && `added ${l.date}`, l.viaLink && "from the confirmation link", found.notes[l.id]].filter(Boolean).join(" · ")}</span>
+              <span className="block text-[13px] text-muted">{[l.date && `added ${l.date}`, l.viaLink && "from the sign-off link", found.notes[l.id]].filter(Boolean).join(" · ")}</span>
             </li>
           ))}
         </ul>

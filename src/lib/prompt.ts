@@ -35,6 +35,31 @@ Rules:
 - List vague, unmeasurable words (e.g. "modern", "ASAP", "nice", "simple") in vagueTerms with their sentence id.
 - Never invent requirements that are not in the text. If there are none, return empty arrays.`;
 
+/**
+ * Round 3: a request the keyword rules read as a mobile app or a logo is
+ * extracted with this variant: the website prompt, unchanged, plus that
+ * type's decisions. Websites keep SYSTEM_INSTRUCTION exactly as before.
+ */
+export const TYPE_SYSTEM_INSTRUCTION = SYSTEM_INSTRUCTION.replace(
+  "You extract website project requirements from a client's informal message.",
+  "You extract project requirements from a client's informal message. The project may be a website, a mobile app or a logo.",
+).replace(
+  "  other: anything else.",
+  [
+    "  For a mobile app, also: platforms (Android, iOS), user_accounts (sign-up, login), core_screens (the app's main screens or features), admin_panel (back office to manage users or content), offline_mode, notifications (push notifications, reminders), store_account (Google Play or App Store publishing account).",
+    "  For a logo, also: logo_deliverables (versions and variations needed), colours, typography (fonts, lettering), file_formats (PNG, SVG, AI…), logo_usage (where the logo will be used), usage_rights (ownership, source files), revision_rounds. A logo's look and style is visual_style; its deadline is launch_date.",
+    "  other: anything else.",
+  ].join("\n"),
+);
+
+/** A small separate call: what is being made, and (websites) the client's business, each with exact words. Code verifies both. */
+export const CLASSIFY_INSTRUCTION = `You read a client's informal message, given as numbered sentences (S1, S2, ...).
+Return what the client wants made and, for a website, their kind of business, each only when a client sentence says it.
+- projectType: "website", "mobile_app" or "logo", with sentenceId and quote: the exact words of that sentence that say it (an exact substring, same spelling and case).
+- businessType: only for a website, when the client's business is a bakery, a salon (or beauty parlour, barber) or a clinic (doctor, dentist): "bakery", "salon" or "clinic", with sentenceId and the exact words.
+- Sentences marked [freelancer, context] are the developer's own words: never quote them.
+- Omit a field when no client sentence says it. Never guess.`;
+
 /** Leads the sentences only when a chat has freelancer lines, so a plain message's prompt is unchanged. */
 export const FREELANCER_NOTE =
   "This is a chat. Sentences marked [freelancer, context] are the web developer's own words, shown only so the client's answers make sense. " +

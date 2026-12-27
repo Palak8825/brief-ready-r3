@@ -9,7 +9,7 @@ import { matchText } from "./api-client";
 import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits } from "./brief-doc";
 import { suggestTitle } from "./brief-title";
 import { EXAMPLE_TITLE } from "./briefs";
-import { confirmationDemo, DEMO_CHANGE } from "./confirm-demo";
+import { confirmationDemo, DEMO_CHANGE } from "./judge-demo";
 import { answersFrom, fetchLink, isNewReply, linksToCheck, MAX_REPLY_BYTES, replyTextOf, sendAnswers, stopSharing } from "./confirm-reply";
 import { memoryStore, replyStore, upstashStore } from "./confirm-store";
 import {
@@ -267,11 +267,11 @@ describe("the reply in the brief", () => {
     const stamped = stampReply(confirmation, replies, sent.version);
     expect(stampReply(stamped, replies, sent.version)).toBe(stamped);
     const n = sent.items.filter((i) => i.status !== "Missing").length;
-    expect(agreementRecord(stamped, replies, sent.version)).toEqual({ lines: [`Confirmed by Riya Sharma on 28 Dec 2026, 12:00 · version v${sent.version} · ${n} of ${n} points agreed, 0 changed`], edited: false });
+    expect(agreementRecord(stamped, replies, sent.version)).toMatchObject({ lines: [`Confirmed by Riya Sharma on 28 Dec 2026, 12:00 · version v${sent.version} · ${n} of ${n} points agreed, 0 changed`], edited: false });
     expect(agreementRecord(stamped, replies, "00000000")?.lines[1]).toBe(EDITED_AFTER);
     // The decision history says the client confirmed.
     const at = NOW.toISOString();
-    const history = buildDecisionHistory({ createdAt: at }, replies, [], stamped.replies);
+    const history = buildDecisionHistory({ createdAt: at }, replies, stamped.replies, []);
     expect(history.entries.filter((e) => e.kind === "confirmed")).toHaveLength(1);
   });
 
@@ -566,6 +566,6 @@ describe("replies from a voice note or a screenshot", () => {
 
   it("a name is suggested only from what is settled", () => {
     expect(suggestTitle(example, buildBriefDoc(example, EMPTY_EDITS))).toMatch(/bakery/i);
-    expect(suggestTitle({ ...example, items: [] }, { ...buildBriefDoc(example, EMPTY_EDITS), lines: [] })).toBe("");
+    expect(suggestTitle({ ...example, items: [], business: undefined }, { ...buildBriefDoc(example, EMPTY_EDITS), lines: [] })).toBe("");
   });
 });

@@ -15,6 +15,7 @@ import {
   linkFragment,
   MAX_CLIENT_NAME,
   NOT_A_SIGNATURE,
+  NOT_SURE_YET,
   SAMPLE_FRAGMENT,
   senderNames,
   splitFragment,
@@ -40,7 +41,7 @@ type Load = { state: "loading" } | { state: "empty" } | { state: "invalid" } | {
 /** The bakery example's brief, for /confirm#sample. Loaded only then, so a real client's page stays small. */
 async function openSample(): Promise<{ payload: ConfirmPayload | null; linkId: string | null }> {
   const [{ confirmationDemoLink }, { precomputedAnalysis }, { EXAMPLE_REQUEST }] = await Promise.all([
-    import("@/lib/confirm-demo"),
+    import("@/lib/judge-demo"),
     import("@/lib/example-precomputed"),
     import("@/lib/example"),
   ]);
@@ -49,7 +50,7 @@ async function openSample(): Promise<{ payload: ConfirmPayload | null; linkId: s
   return { payload: await decodePayload(fragment), linkId: splitFragment(fragment).linkId };
 }
 
-/** /confirm without a readable link: paste the freelancer's link, or see a sample. No login: the link holds the brief. */
+/** "I'm a client" on the landing page: paste the freelancer's link, or see a sample. No login: the link holds the brief. */
 export function ClientWelcome({ broken = false }: { broken?: boolean }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -161,6 +162,8 @@ export function ItemCard({ item, mark, sender = "your freelancer", onMark }: { i
         </p>
       )}
       {item.quote && <blockquote className="border-l-[3px] border-line-strong pl-3 text-[15px] text-muted">You said: “{item.quote}”</blockquote>}
+      {/* "? Not sure" is a button of its own below. */}
+      <AnswerOptions item={item} chosen={kind === "change" ? mark!.note : undefined} without={NOT_SURE_YET} onPick={(note) => onMark({ kind: "change", note })} />
       <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={item.label}>
         {choice("confirm", "✓", "Correct", "border-ok-dot bg-ok-dot text-white")}
         {choice("change", "✎", "Change", "border-unclear-dot bg-unclear-dot text-white")}
@@ -182,6 +185,21 @@ export function ItemCard({ item, mark, sender = "your freelancer", onMark }: { i
         </label>
       )}
     </li>
+  );
+}
+
+/** An easier question's answers, to tap. Tapping writes the words into the answer, where they can still be changed. */
+function AnswerOptions({ item, chosen, without, onPick }: { item: ConfirmItem; chosen: string | undefined; without?: string; onPick: (note: string) => void }) {
+  const options = Array.isArray(item.options) ? item.options.filter((o) => typeof o === "string" && o !== without) : [];
+  if (options.length === 0) return null;
+  return (
+    <div data-answer-options role="group" aria-label={`Answers for ${item.label}`} className="flex flex-wrap gap-2">
+      {options.map((o) => (
+        <button key={o} type="button" aria-pressed={chosen === o} className={`min-h-11 rounded-full border px-4 text-left text-[15px] font-medium ${chosen === o ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink hover:bg-field"}`} onClick={() => onPick(o)}>
+          {o}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -208,11 +226,12 @@ export function QuestionsCard({ items, marks, sender, onMark }: { items: readonl
                   rows={2}
                   maxLength={MAX_ANSWER_CHARS}
                   className={answerBox}
-                  placeholder="Your answer (optional)"
+                  placeholder={item.options?.length ? "Pick one below, or write your own" : "Your answer (optional)"}
                   value={mark?.kind === "answer" ? mark.note : ""}
                   onChange={(e) => onMark(item.id, e.target.value ? { kind: "answer", note: e.target.value } : undefined)}
                 />
               </label>
+              <AnswerOptions item={item} chosen={mark?.kind === "answer" ? mark.note : undefined} onPick={(note) => onMark(item.id, { kind: "answer", note })} />
             </li>
           );
         })}

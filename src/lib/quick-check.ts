@@ -1,6 +1,7 @@
 import { assessItems, finishBrief } from "./brief";
 import { clauseSpans, detectSignals, expandToClause } from "./clause";
 import { decisionName } from "./copy";
+import { detectProjectType, namesProject, type ProjectType } from "./project-type";
 import type { Decision, Modality, ModelOutput } from "./schema";
 import { isFreelancerLine } from "./sentences";
 import { splitRequest } from "./speakers";
@@ -15,9 +16,13 @@ import type { AnalyzeResponse } from "./types";
  */
 type Rule = [Decision, RegExp];
 
-const RULES: Rule[] = [
+const COMMON: Rule[] = [
+  ["budget", /\bbudget\b|₹\s*\d|\b(?:rs|inr)\.?\s*\d|\b\d+\s*(?:k|lakhs?|hazaa?r)\b/i],
   ["launch_date", /\b(?:launch|go(?:es)?\s+live|live|deadline|ready\s+by|asap|urgent|jaldi)\b|\b(?:before|by|on)\s+(?:\d{1,2}|diwali|christmas|new\s+year|republic\s+day|holi|eid)\b|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\btak\b/i],
   ["visual_style", /\b(?:style|theme|look|looks|feel|vibe|modern|minimal|elegant|premium|classy|colou?rful|clean)\b/i],
+  ["approval", /\bfinal\s+(?:approval|say|call|decision)\b|\bapprove\s+kar/i],
+];
+const WEBSITE: Rule[] = [
   ["online_ordering", /\b(?:order(?:s|ing)?\s+online|online\s+(?:order|store|shop|booking)\w*|buy\s+online|e-?commerce)\b/i],
   ["payment", /\b(?:pay|payments?|upi|cod|cash|razorpay|cashfree|paytm|cards?\s+payment|net\s*banking)\b/i],
   ["pages", /\bpages?\b|\b(?:home|about(?:\s+us)?|menu|gallery|contact|services)\s*,\s*\w+/i],
@@ -27,11 +32,33 @@ const RULES: Rule[] = [
   ["blog", /\bblogs?\b/i],
   ["analytics", /\banalytics\b/i],
 ];
-/** What the project is ("I need a website"), when a clause says nothing else. */
-const PROJECT = /\b(?:web\s?site|web\s?page|site|web\s?app|online\s+(?:store|shop))\b/i;
+const MOBILE_APP: Rule[] = [
+  ["platforms", /\b(?:android|ios|iphone|play\s*store|app\s*store)\b/i],
+  ["user_accounts", /\b(?:log\s?in|sign\s?up|register|otp|accounts?)\b/i],
+  ["core_screens", /\bscreens?\b/i],
+  ["admin_panel", /\badmin\b/i],
+  ["notifications", /\bnotifications?\b/i],
+  ["offline_mode", /\boffline\b/i],
+  ["payment", /\b(?:pay|payments?|upi|cod|cash|razorpay)\b/i],
+];
+const LOGO: Rule[] = [
+  ["logo_deliverables", /\b(?:icon|black\s+and\s+white|versions?|variations?)\b/i],
+  ["file_formats", /\b(?:png|svg|jpe?g|pdf|ai\s+files?|formats?|vector)\b/i],
+  ["colours", /\b(?:colou?rs?|red|blue|green|gold(?:en)?|black|white|pink|brown)\b/i],
+  ["typography", /\b(?:fonts?|typography|lettering)\b/i],
+  ["revision_rounds", /\b(?:revisions?|rounds?)\b/i],
+];
+const RULES: Record<ProjectType, Rule[]> = { website: [...WEBSITE, ...COMMON], mobile_app: [...MOBILE_APP, ...COMMON], logo: [...LOGO, ...COMMON] };
 
 /** Words that say little on their own, wherever they are: they can only lower a status. */
 const VAGUE = /\b(?:asap|soon|jaldi|urgent|modern|nice|good|simple|clean|premium|professional|elegant|classy|unique|calm|attractive)\b/gi;
+
+const VAGUE_TIME = /^vague: "(?:asap|soon|jaldi|urgent)"$/i;
+/** "A modern website ASAP" holds two vague words: the date is asked about "ASAP", the style about "modern". */
+function ownVagueWords(decision: string | null | undefined, reasons: string[]): string[] {
+  const kept = reasons.filter((r) => !r.startsWith("vague: ") || VAGUE_TIME.test(r) === (decision === "launch_date"));
+  return kept.length > 0 ? kept : reasons;
+}
 
 function modalityOf(sentence: string, start: number, end: number): Modality {
   const s = detectSignals(sentence, expandToClause(sentence, start, end));
@@ -42,11 +69,12 @@ function modalityOf(sentence: string, start: number, end: number): Modality {
 export function quickCheck(text: string, now: Date = new Date(), you: string | null = null): AnalyzeResponse | null {
   const started = performance.now();
   const { sentences, chat } = splitRequest(text, you);
+  const type = detectProjectType({}, sentences).type;
   const output: ModelOutput = { candidates: [], vagueTerms: [] };
   let project = false;
   for (const s of sentences) {
     if (isFreelancerLine(s)) continue;
-    const spans = clauseSpans(s.text).map((c) => ({ ...c, found: RULES.filter(([, words]) => words.test(s.text.slice(c.start, c.end))).map(([d]) => d) }));
+    const spans = clauseSpans(s.text).map((c) => ({ ...c, found: RULES[type].filter(([, words]) => words.test(s.text.slice(c.start, c.end))).map(([d]) => d) }));
     for (const [n, { start, end: clauseEnd, found }] of spans.entries()) {
       // "Pages: home, services, gallery": the list runs on until something else is said.
       let end = clauseEnd;
@@ -54,7 +82,7 @@ export function quickCheck(text: string, now: Date = new Date(), you: string | n
       const quote = s.text.slice(start, end).trim().replace(/[.!?]+$/, "");
       if (!/[\p{L}\p{N}]/u.test(quote)) continue;
       const at = s.text.indexOf(quote, start);
-      if (!project && found.length === 0 && PROJECT.test(quote)) {
+      if (!project && found.length === 0 && namesProject(quote)) {
         project = true;
         output.candidates.push({ label: quote, decision: "project", modality: "required", quote, sentenceId: s.id });
       }
@@ -64,7 +92,9 @@ export function quickCheck(text: string, now: Date = new Date(), you: string | n
   }
   if (output.candidates.length === 0) return null;
   const assessed = assessItems(text, sentences, output, now);
-  const items = assessed.items.map((i) => (i.status === "Confirmed" ? { ...i, status: "Unclear" as const, reasons: [...i.reasons, "not reviewed"] } : i));
+  const items = assessed.items
+    .map((i) => ({ ...i, reasons: ownVagueWords(i.decision, i.reasons) }))
+    .map((i) => (i.status === "Confirmed" ? { ...i, status: "Unclear" as const, reasons: [...i.reasons, "not reviewed"] } : i));
   return {
     sentences,
     ...(chat && { chat }),

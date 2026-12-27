@@ -1,12 +1,17 @@
+import { normaliseMessage } from "./conversation";
 import { buildChecklist, type ChecklistRow, type Ratio } from "./checklist";
-import { asksYou } from "./clause";
+import { asksYou, betweenYou } from "./clause";
 import { buildQuestions, type Question } from "./questions";
+import { projectDecision } from "./project-decisions";
+import { suggestedValue } from "./suggestions";
 import type { ModelOutput, VagueTerm } from "./schema";
+import { lowerAimedAtAi, withMissed } from "./missed";
 import { isFiller } from "./filler";
 import { isFreelancerLine, type Sentence } from "./sentences";
 import { isBareAnswer, precedingQuestion } from "./speakers";
 import { assignStatuses, type BriefItem, type BriefNote, type ProjectOverview, type StatusResult } from "./status";
 import { normalise, verifyCandidates } from "./verifyQuote";
+import { detectBusiness, detectProjectType, STYLE_VAGUE, suggestionsFor, TYPE_VAGUE, type BusinessInfo, type ProjectType, type ProjectTypeInfo, type Suggestion } from "./project-type";
 
 /** Everything code decides from one model output. Pure: no model calls. */
 export interface Brief {
@@ -22,6 +27,12 @@ export interface Brief {
   questions: Question[];
   /** Context the client gave that is no deliverable ("Total page count approximate ('around 5')"). Absent when empty. */
   notes?: BriefNote[];
+  /** What is being made and how that was decided. Absent in briefs saved before Round 3: a website. */
+  projectType?: ProjectTypeInfo;
+  /** Websites: a bakery, salon or clinic, detected from the client's words. */
+  business?: BusinessInfo;
+  /** Commonly missed decisions for that business: suggestions, never the client's words. */
+  suggestions?: Suggestion[];
 }
 
 export interface NotUsedSentence {
@@ -68,6 +79,36 @@ export function verifyVagueTerms(terms: readonly VagueTerm[], sentences: readonl
 export interface Assessed extends StatusResult {
   vagueTerms: VagueTerm[];
   usedSentenceIds: Set<string>;
+  projectType: ProjectTypeInfo;
+  business: BusinessInfo | null;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * A mobile app's or a logo's own vague words ("minimal", "premium",
+ * "user-friendly"), added by code where the client wrote them. Like every
+ * vague word, they can only lower a status. Websites: none added.
+ */
+export function typeVagueTerms(type: ProjectType, sentences: readonly Sentence[], known: readonly VagueTerm[]): VagueTerm[] {
+  const extra: VagueTerm[] = [];
+  for (const s of sentences) {
+    if (isFreelancerLine(s)) continue;
+    for (const word of TYPE_VAGUE[type]) {
+      const m = new RegExp(`\\b${escapeRe(word)}\\b`, "i").exec(s.text);
+      if (!m) continue;
+      const term = m[0];
+      const seen = [...known, ...extra].some((t) => t.sentenceId === s.id && t.term.toLowerCase().includes(term.toLowerCase()));
+      if (!seen) extra.push({ term, sentenceId: s.id });
+    }
+  }
+  return extra;
+}
+
+/** "Something calm looking", with "calm" not flagged by the model: the words in its style quotes that code knows are vague. */
+function styleVagueTerms(verified: readonly { decision: string; matchedText: string; sentenceId: string }[], known: readonly VagueTerm[]): VagueTerm[] {
+  const words = verified.filter((c) => c.decision === "visual_style").flatMap((c) => [...c.matchedText.matchAll(STYLE_VAGUE)].map((m) => ({ term: m[0], sentenceId: c.sentenceId })));
+  return words.filter((w, i) => ![...known, ...words.slice(0, i)].some((t) => t.sentenceId === w.sentenceId && t.term.toLowerCase().includes(w.term.toLowerCase())));
 }
 
 export function assessItems(
@@ -76,20 +117,41 @@ export function assessItems(
   output: ModelOutput,
   referenceDate: Date,
 ): Assessed {
-  const { verified, rejected } = verifyCandidates(output.candidates, sentences, request);
-  const vagueTerms = verifyVagueTerms(output.vagueTerms, sentences);
-  const { project, items, notes } = assignStatuses({ request, sentences, verified, rejected, vagueTerms, referenceDate });
+  const candidates = withMissed(output, sentences)
+    .map((c) => projectDecision(c, sentences))
+    .filter((c) => !((c.decision === "other" || c.decision === "order_handling") && betweenYou(c.quote)));
+  const { verified, rejected } = verifyCandidates(candidates, sentences, request);
+  const projectType = detectProjectType(output, sentences);
+  const business = detectBusiness(output, sentences, projectType.type);
+  const modelTerms = verifyVagueTerms(output.vagueTerms, sentences);
+  const typeTerms = [...modelTerms, ...typeVagueTerms(projectType.type, sentences, modelTerms)];
+  const vagueTerms = [...typeTerms, ...styleVagueTerms(verified, typeTerms)];
+  const { project, items: read, notes } = assignStatuses({ request, sentences, verified, rejected, vagueTerms, referenceDate, projectType: projectType.type });
   const usedSentenceIds = new Set([...verified, ...vagueTerms].map((x) => x.sentenceId));
-  return { project, items, notes, vagueTerms, usedSentenceIds };
+  return { project, items: mergeRepeats(lowerAimedAtAi(read, sentences)), notes, vagueTerms, usedSentenceIds, projectType, business };
 }
 
 /** Step 2: checklist, not-used sentences and questions from the (possibly reviewed) items. */
 export function finishBrief(assessed: Assessed, sentences: readonly Sentence[]): Brief {
-  const { project, items, vagueTerms, notes } = assessed;
-  const { rows, coverage, resolution } = buildChecklist(items);
+  const { project, items, vagueTerms, notes, projectType, business } = assessed;
+  const { rows, coverage, resolution } = buildChecklist(items, projectType.type);
   const notUsed = findNotUsed(sentences, assessed.usedSentenceIds);
-  const questions = buildQuestions(items, rows, sentences);
-  return { project, items, checklist: rows, coverage, resolution, vagueTerms, notUsed, questions, ...(notes?.length ? { notes } : {}) };
+  const questions = buildQuestions(items, rows, sentences, projectType.type, (d) => suggestedValue({ sentences, checklist: rows, projectType, ...(business && { business }) }, d));
+  const suggestions = suggestionsFor(projectType.type, business);
+  return {
+    project,
+    items,
+    checklist: rows,
+    coverage,
+    resolution,
+    vagueTerms,
+    notUsed,
+    questions,
+    ...(notes?.length ? { notes } : {}),
+    projectType,
+    ...(business && { business }),
+    ...(suggestions.length && { suggestions }),
+  };
 }
 
 /** Both steps, without a review. */
@@ -100,4 +162,20 @@ export function buildBrief(
   referenceDate: Date,
 ): Brief {
   return finishBrief(assessItems(request, sentences, output, referenceDate), sentences);
+}
+
+/** The client wrote the same sentence twice: one item with both sources, never two. Corrections and conflicts keep their own items. */
+function mergeRepeats(items: readonly BriefItem[]): BriefItem[] {
+  const out: BriefItem[] = [];
+  const plain = (i: BriefItem) => !i.supersededBy && !i.supersedes && !i.conflictsWith && !i.shortAnswer && !i.answers && i.status !== "Rejected";
+  const linked = new Set(items.flatMap((i) => [i.supersededBy, i.derivedFrom, ...(i.supersedes ?? []), ...(i.conflictsWith ?? [])]));
+  for (const i of items) {
+    const words = normaliseMessage(i.clause ?? i.quote);
+    const same = plain(i) && !linked.has(i.id) && words
+      ? out.find((o) => plain(o) && o.decision === i.decision && o.status === i.status && o.sentenceId !== i.sentenceId && normaliseMessage(o.clause ?? o.quote) === words && normaliseMessage(o.quote) === normaliseMessage(i.quote))
+      : undefined;
+    if (same) same.also = [...(same.also ?? []), { sentenceId: i.sentenceId, quote: i.quote, offsets: i.offsets }];
+    else out.push({ ...i });
+  }
+  return out;
 }

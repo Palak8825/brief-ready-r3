@@ -1,6 +1,6 @@
 import { ApiError, GoogleGenAI, type Schema } from "@google/genai";
-import { geminiResponseSchema } from "./schema";
-import { SYSTEM_INSTRUCTION } from "./prompt";
+import { geminiClassifySchema, geminiResponseSchema, typeResponseSchema } from "./schema";
+import { CLASSIFY_INSTRUCTION, SYSTEM_INSTRUCTION, TYPE_SYSTEM_INSTRUCTION } from "./prompt";
 
 /** Server-only. Never import this module from client components. */
 
@@ -64,6 +64,20 @@ export const EXTRACTION_SPEC: CallSpec = {
   name: "extraction",
   systemInstruction: SYSTEM_INSTRUCTION,
   responseSchema: geminiResponseSchema,
+};
+
+/** Round 3: extraction for a request the keyword rules read as a mobile app or a logo. */
+export const TYPE_EXTRACTION_SPEC: CallSpec = {
+  name: "extraction (app or logo)",
+  systemInstruction: TYPE_SYSTEM_INSTRUCTION,
+  responseSchema: typeResponseSchema,
+};
+
+/** Round 3: the small project-type / business call, run beside extraction. */
+export const CLASSIFY_SPEC: CallSpec = {
+  name: "project type",
+  systemInstruction: CLASSIFY_INSTRUCTION,
+  responseSchema: geminiClassifySchema,
 };
 
 /** One structured-output call, temperature 0, with its own 25s timeout. */

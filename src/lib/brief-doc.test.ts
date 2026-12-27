@@ -59,16 +59,18 @@ describe("buildBriefDoc", () => {
       ["Content owner", "not mentioned", []],
       ["Domain and hosting", "not mentioned", []],
       ["Done criteria", "not mentioned", []],
+      ["Budget", "not mentioned", []],
+      ["Final approval", "not mentioned", []],
     ]);
     // "Maybe a blog later": deferred by the client, listed under Later, never asked about.
     expect(section(doc, "later")).toEqual([["Blog", '"Maybe a blog later"', ["S3"]]]);
     expect(section(doc, "waiting")).toEqual([]);
     expect(section(doc, "outOfScope")).toEqual([["Online payments", '"We don\'t want online payments"', ["S4"]]]);
     expect(section(doc, "added")).toEqual([]);
-    expect(doc.questions).toHaveLength(7);
+    expect(doc.questions).toHaveLength(9);
     const md = briefMarkdown(analysis, doc);
     expect(md).toContain("### Later / future phase\n- Blog — “Maybe a blog later” (S3)");
-    expect(md).toContain("### Waiting on the client\n- None");
+    expect(md).toContain("### Waiting on the client\n- Open questions: Launch date, Order handling, Pages, Budget");
     expect(md).not.toContain("### Context from the client");
   });
 });
@@ -98,7 +100,7 @@ describe("editing keeps provenance", () => {
     const added = doc.lines.filter((l) => l.section === "added");
     expect(added).toMatchObject([{ id: "user:U1", text: "Instagram feed", userAdded: true, sources: [], originalText: null }]);
     expect(doc.lines.filter((l) => l.section === "deliverables").map((l) => l.text)).not.toContain("Instagram feed");
-    expect(analysis.coverage).toEqual({ num: 5, den: 10 });
+    expect(analysis.coverage).toEqual({ num: 5, den: 12 });
   });
 
   it("user lines can be edited, toggled and deleted", () => {
@@ -140,10 +142,10 @@ describe("copy", () => {
       { type: "addLine", text: "Instagram feed" },
     );
     const md = briefMarkdown(analysis, doc, { edits });
-    expect(md).toMatch(/^# Website for bakery\n\n\d+ \w+ \d{4} · 2 of 10 decisions settled · 7 questions open\n\n## Summary\n/);
+    expect(md).toMatch(/^# Website for bakery\n\n\d+ \w+ \d{4} · 2 of 12 decisions settled · 9 questions open\n\n## Summary\n/);
     expect(md).toContain('- [x] Online cake orders — client said: “Customers should be able to order cakes online for pickup” (S2) [Set by you]');
     expect(md).toContain("- Visual style: modern — Unclear · Vague: “modern” (S1)");
-    expect(md).toContain("### Out of scope\n- None");
+    expect(md).toContain("### Not included\n- None");
     expect(md).toContain("- [ ] Instagram feed [Added by you]");
     expect(md).toContain('## Open questions\n1. What date does "ASAP" mean for you?');
   });
@@ -156,9 +158,9 @@ describe("copy", () => {
       "Hi! A few quick questions before we start:",
       '1. What date does "ASAP" mean for you?',
       "2. Which pages should the site have?",
-      '3. What does "modern" mean to you? Are there sites you like?',
-      "4. Who will provide the photos, text and prices?",
-      "5. Do you already have a domain and hosting, or should I set them up?",
+      "3. What budget range are you working with?",
+      '4. What does "modern" mean to you? Are there sites you like?',
+      "5. Who will provide the photos, text and prices?",
       "6. Do you have a logo?",
     ]);
     expect(msg).not.toMatch(/\[(High|Medium|Low|edited|Added by you)\]/);
@@ -166,22 +168,22 @@ describe("copy", () => {
 });
 
 describe("question cap", () => {
-  it("bakery: 7 questions, top 5 included by default", () => {
+  it("bakery: 9 questions, top 5 included by default", () => {
     const { doc } = run();
-    expect(doc.questions).toHaveLength(7);
+    expect(doc.questions).toHaveLength(9);
     expect(doc.questions.filter((q) => q.included).map((q) => q.text)).toEqual([
       'What date does "ASAP" mean for you?',
       "When someone places an order, how should you be notified: email, WhatsApp, or an admin page?",
       "Which pages should the site have?",
+      "What budget range are you working with?",
       'What does "modern" mean to you? Are there sites you like?',
-      "Who will provide the photos, text and prices?",
     ]);
     expect(clientMessage(doc).split("\n")).toHaveLength(6);
   });
 
   it("the checkbox includes or excludes a question from the client message", () => {
-    const { doc } = run({ type: "toggleQuestion", id: "Q6" }, { type: "toggleQuestion", id: "Q1" });
-    expect(doc.questions.find((q) => q.id === "Q6")?.included).toBe(true);
+    const { doc } = run({ type: "toggleQuestion", id: "Q7" }, { type: "toggleQuestion", id: "Q1" });
+    expect(doc.questions.find((q) => q.id === "Q7")?.included).toBe(true);
     expect(doc.questions.find((q) => q.id === "Q1")?.included).toBe(false);
     const msg = clientMessage(doc);
     expect(msg).toContain("Do you already have a domain and hosting, or should I set them up?");
@@ -197,7 +199,7 @@ describe("question cap", () => {
 
   it("the brief lists only the questions ticked for the client message; the header counts every open one", () => {
     const md = briefMarkdown(analysis, run().doc);
-    expect(md).toContain("· 7 questions open");
+    expect(md).toContain("· 9 questions open");
     const questions = md.slice(md.indexOf("## Open questions"), md.indexOf("## Original request"));
     expect(questions.match(/^\d+\. /gm)).toHaveLength(5);
     expect(questions).not.toContain("domain and hosting");

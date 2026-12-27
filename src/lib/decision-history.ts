@@ -13,13 +13,14 @@ import { passagesOf, type Proposal, type ReplyState } from "./reply";
  */
 
 /** What happened to one proposed update, from its ProposalState (and the flags an accept leaves). */
-export type HistoryOutcome = "accepted" | "settled_by_you" | "conflict_resolved" | "confirms" | "rejected" | "kept_open" | "pending";
+export type HistoryOutcome = "accepted" | "settled_by_you" | "decided_by_you" | "conflict_resolved" | "confirms" | "rejected" | "kept_open" | "pending";
 
 /** Group order within a reply, and each group's heading. */
-export const OUTCOME_ORDER: readonly HistoryOutcome[] = ["accepted", "settled_by_you", "conflict_resolved", "confirms", "rejected", "kept_open", "pending"];
+export const OUTCOME_ORDER: readonly HistoryOutcome[] = ["accepted", "settled_by_you", "decided_by_you", "conflict_resolved", "confirms", "rejected", "kept_open", "pending"];
 export const OUTCOME_TITLE: Record<HistoryOutcome, string> = {
   accepted: "Accepted",
   settled_by_you: "Settled by you",
+  decided_by_you: "Decided by you",
   conflict_resolved: "Conflicts resolved",
   confirms: "Confirms the brief",
   rejected: "Rejected",
@@ -32,7 +33,7 @@ export interface HistoryItem {
   /** The decision's name ("Launch date"); for "other", the update's own label. */
   decision: string;
   /** The client's words in the reply, each with its sentence id (R1…). */
-  quotes: { sentenceId: string; /** "V2", "SS1·L2": shown instead of the sentence number. */ source?: string; quote: string }[];
+  quotes: { sentenceId: string; /** "V2", "SS4·L2": shown instead of the R-number. */ source?: string; quote: string }[];
   /** A resolved conflict: which side you kept. */
   side?: "used the reply" | "kept the original";
 }
@@ -67,9 +68,10 @@ export type HistoryBrief = Pick<SavedBrief, "createdAt" | "messageCopiedAt" | "l
  * "Use the reply" sets supersedes. Undo clears both and sets pending, so an undone
  * accept reads as pending again.
  */
-export function outcomeOf(p: Pick<Proposal, "state" | "settledByYou" | "supersedes">): { outcome: HistoryOutcome; side?: HistoryItem["side"] } {
+export function outcomeOf(p: Pick<Proposal, "state" | "settledByYou" | "decidedValue" | "supersedes">): { outcome: HistoryOutcome; side?: HistoryItem["side"] } {
   switch (p.state) {
     case "accepted":
+      if (p.decidedValue) return { outcome: "decided_by_you" };
       if (p.settledByYou) return { outcome: "settled_by_you" };
       if (p.supersedes?.length) return { outcome: "conflict_resolved", side: "used the reply" };
       return { outcome: "accepted" };
@@ -123,7 +125,7 @@ function groupsOf(proposals: readonly Proposal[], sentences: ReplyState["sentenc
  * the last reply, it is listed after that reply; otherwise it follows the analysis.
  * A reply from the confirmation link is followed by its agreement record.
  */
-export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, choices: readonly { title: string; at: string }[] = [], confirmations: readonly ConfirmReplyRecord[] = []): DecisionHistory {
+export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, confirmations: readonly ConfirmReplyRecord[] = [], choices: readonly { title: string; at: string }[] = []): DecisionHistory {
   const rounds = replies.texts.length;
   const replyEntries: HistoryEntry[] = Array.from({ length: rounds }, (_, i): HistoryEntry[] => {
     const round = i + 1;
@@ -144,12 +146,10 @@ export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, c
   const analysed: HistoryEntry = { kind: "analysed", title: "Request analysed", at: brief.createdAt };
   const copied: HistoryEntry[] = brief.messageCopiedAt ? [{ kind: "copied", title: "Questions copied for the client", at: brief.messageCopiedAt }] : [];
   const copiedAfterLastReply = Boolean(brief.messageCopiedAt && brief.lastReplyAt && rounds > 0 && brief.messageCopiedAt > brief.lastReplyAt);
-  const entries = copiedAfterLastReply ? [analysed, ...replyEntries, ...copied] : [analysed, ...copied, ...replyEntries];
-  const mine: HistoryEntry[] = [
-    ...choices.map((c): HistoryEntry => ({ kind: "choice", ...c })),
-    ...(replies.undone ?? []).map((u): HistoryEntry => ({ kind: "undone", title: `Taken back · ${u.label}`, at: u.at })),
-  ];
+  const ordered = copiedAfterLastReply ? [analysed, ...replyEntries, ...copied] : [analysed, ...copied, ...replyEntries];
+  const mine: HistoryEntry[] = [...choices.map((c): HistoryEntry => ({ kind: "choice", ...c })), ...(replies.undone ?? []).map((u): HistoryEntry => ({ kind: "undone", title: `Taken back · ${u.label}`, at: u.at }))];
   // Each goes after the last thing known to have happened before it.
+  const entries = [...ordered];
   for (const m of mine.sort((a, b) => a.at!.localeCompare(b.at!))) {
     const after = entries.findLastIndex((e) => e.at !== undefined && e.at <= m.at!);
     entries.splice(after === -1 ? entries.length : after + 1, 0, m);

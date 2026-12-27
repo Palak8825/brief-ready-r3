@@ -8,7 +8,8 @@ import { briefMarkdown } from "@/lib/brief-document";
 import { guidedSteps } from "@/lib/guided-tour";
 import { CONFIRMED_MEANS, ReviewScreen, scoreTip } from "@/components/ReviewScreen";
 import { ReplyScreen, type ReplyProps } from "@/components/ReplyScreen";
-import { InputScreen, PROOF_POINTS } from "@/components/InputScreen";
+import { InputScreen } from "@/components/InputScreen";
+import { PILLARS } from "@/lib/positioning";
 import { STORAGE_NOTE } from "@/components/BriefsShell";
 import { BriefsDashboard, DELETE_CONFIRM } from "@/components/MyBriefs";
 import { createBrief, EMPTY_STORE, EXAMPLE_ID, EXAMPLE_TITLE, headerTitle } from "@/lib/briefs";
@@ -125,7 +126,7 @@ describe("review screen", () => {
   it("plain-language labels: the counts with the legend behind an info button, Settled with a worked example", () => {
     const result = analysis();
     const text = renderReview();
-    expect(text).toMatch(/4 of 11 settled i 3 Confirmed 2 Unclear 1 Later 4 Missing 2 Out of scope i/);
+    expect(text).toMatch(/4 of 13 settled i 3 Confirmed 2 Unclear 1 Later 6 Missing 2 Out of scope i/);
     const html = renderToStaticMarkup(createElement(ReviewScreen, { result, doc: buildBriefDoc(result, EMPTY_EDITS), dispatch: () => {} }));
     expect(html).toContain('aria-label="About this count"');
     expect(html).toContain('aria-label="What the statuses mean"');
@@ -203,15 +204,15 @@ describe("example flow", () => {
     expect(textOf(html)).toMatch(/Try an example Analyze →/);
   });
 
-  it("the three proof points sit under the request box; the walkthrough comes after them", () => {
+  it("the four pillars sit under the request box; the walkthrough comes after them", () => {
     const html = renderToStaticMarkup(createElement(InputScreen, {
       text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null,
     }));
-    const list = html.match(/<ul[^>]*data-proof[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? "";
-    expect(list.match(/<li/g)).toHaveLength(PROOF_POINTS.length);
-    for (const p of PROOF_POINTS) expect(textOf(list)).toContain(p.title);
-    expect(html.indexOf("data-proof")).toBeGreaterThan(html.indexOf('id="request"'));
-    expect(html.indexOf("data-walkthrough")).toBeGreaterThan(html.indexOf("data-proof"));
+    const list = html.match(/<ul[^>]*data-pillars[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? "";
+    expect(list.match(/<li/g)).toHaveLength(PILLARS.length);
+    for (const p of PILLARS) expect(textOf(list)).toContain(p.title);
+    expect(html.indexOf("data-pillars")).toBeGreaterThan(html.indexOf('id="request"'));
+    expect(html.indexOf("data-walkthrough")).toBeGreaterThan(html.indexOf("data-pillars"));
   });
 
   it("the request box takes screenshots (PNG/JPG, up to 3), a voice note and a WhatsApp chat, and says where the files go and that they aren't stored", () => {
@@ -225,11 +226,11 @@ describe("example flow", () => {
     expect(text).toContain("The voice note is sent to Sarvam AI");
   });
 
-  it("the landing page's walkthrough is the example run, in order: paste, review, questions, reply", () => {
+  it("the landing page's walkthrough is the example run, in order: paste, review, questions, sign-off", () => {
     const text = textOf(renderToStaticMarkup(createElement(InputScreen, {
       text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null,
     })));
-    expect(text).toMatch(/From chat to brief\. .* 01 Paste or upload .* 02 Review what’s confirmed .* 03 Send the questions .* 04 Match their reply .* Before .* After .* decisions settled\./);
+    expect(text).toMatch(/From chat to agreement\. .* 01 Paste or upload .* 02 Review what’s confirmed .* 03 Send the questions .* 04 Client confirms via link .* Client’s confirmation · via link/);
   });
 
   it("'Try a sample reply' shows only for the exact example request", () => {
@@ -344,13 +345,13 @@ describe("guided tour", () => {
   });
 });
 
-describe("three tabs", () => {
+describe("four tabs", () => {
   const header = (view: "review" | "reply" | "brief", pendingReplies?: number) =>
     renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view, onView: () => {}, onNewRequest: () => {}, pendingReplies }));
 
-  it("Review · Client reply · Brief, with the pending count on Client reply", () => {
-    expect(textOf(header("review"))).toMatch(/Review Client reply Brief/);
-    expect(textOf(header("reply", 2))).toMatch(/Review Client reply 2 Brief/);
+  it("Review · Suggestions · Client reply · Brief, with the pending count on Client reply", () => {
+    expect(textOf(header("review"))).toMatch(/Review Suggestions Client reply Brief/);
+    expect(textOf(header("reply", 2))).toMatch(/Review Suggestions Client reply 2 Brief/);
     expect(header("reply", 2)).toMatch(/aria-pressed="true" data-tour="tab-reply"/);
   });
 
@@ -400,7 +401,7 @@ describe("brief screen", () => {
     expect(text.indexOf("Copy client message")).toBeGreaterThan(text.indexOf("Open questions"));
     expect(text.indexOf("Copy client message")).toBeLessThan(text.indexOf("Your notes"));
     expect(text).toMatch(/\+\d more open questions?, not included in this brief\./);
-    for (const s of ["Out of scope", "Later / future phase"]) expect(text).toContain(s);
+    for (const s of ["Not included", "Later / future phase"]) expect(text).toContain(s);
     // The side panels are gone.
     for (const s of ["Client message · Ready to copy", "Saved in this browser", "Client replied?"]) expect(text).not.toContain(s);
     for (const re of INTERNAL) expect(text).not.toMatch(re);
@@ -425,7 +426,7 @@ describe("brief screen", () => {
     const { text } = renderBrief(result, edits);
     const at = text.indexOf("Your additions · not from the client");
     // The client's table keeps its own row; your value is only in your block.
-    expect(text.slice(0, at)).toContain("Order handling To be confirmed your value is under Your additions – Missing");
+    expect(text.slice(0, at)).toContain("Order handling History To be confirmed your value is under Your additions – Missing");
     expect(text.slice(0, at)).not.toContain("WhatsApp to the owner");
     expect(text.slice(at)).toMatch(/Order handling WhatsApp to the owner Edit · Reset the client said nothing about this Set by you/);
     expect(text).toContain("Hidden by you");
@@ -607,12 +608,15 @@ describe("client reply (2E)", () => {
       { questionId: "domain_hosting", sentenceId: "R2", quote: "You can suggest what would be best", label: "Hosting setup" },
     ]);
     const text = review(a, state);
-    expect(text.match(/Still vague Domain and hosting/g)).toHaveLength(1);
-    expect(text).toContain("Domain: already bought (R1) · Hosting: recommendation requested (R1, R2)");
+    expect(text.match(/Client left it to you Domain and hosting/g)).toHaveLength(1);
+    // Nothing to accept: you decide, or ask.
+    expect(text).toContain("Decide for the client Ask instead Reject");
+    expect(text).not.toContain("Accept anyway");
+    expect(text).toContain("Domain: already bought (R1) · Hosting: left to you (R1, R2)");
     expect(text).not.toContain("By part");
     for (const q of ["“We already bought sweetcrumbs.in”", "“I don't know anything about hosting”", "“You can suggest what would be best”"]) expect(text).toContain(q);
-    expect(text).toContain("Domain: settled · Hosting: To be confirmed");
-    expect(text).toContain("Follow-up question: For hosting, I'd recommend ___. Shall I go ahead and set it up?");
+    expect(text).toContain("What they did answer stays theirs. Until then nothing changes.");
+    expect(text).toContain("If you ask instead: For hosting, I'd recommend ___. Shall I go ahead and set it up?");
     expect(text).not.toContain("Client's wording says no");
     expect(text).not.toContain("Hosting setup");
   });
@@ -867,7 +871,7 @@ describe("client reply (2E)", () => {
     const effective = withReplies(a, accepted);
     const doc = buildBriefDoc(effective, EMPTY_EDITS);
     const brief = textOf(renderToStaticMarkup(createElement(BriefScreen, briefProps(effective, doc, { onMatchReply: () => {}, replies: accepted }))));
-    expect(brief).toMatch(/Launch date 15 Jan 2027 Edit “15 January works for us” R1; replaces S1 Settled/);
+    expect(brief).toMatch(/Launch date History 15 Jan 2027 Edit “15 January works for us” R1; replaces S1 Settled/);
     // The reply is part of the document's original text.
     expect(brief).toMatch(/Client reply 1 R1 15 January works for us\./);
     expect(briefMarkdown(effective, doc, { replies: accepted })).toContain("- Launch date: 15 Jan 2027 — Settled · “15 January works for us” (R1; replaces S1)");
@@ -893,7 +897,7 @@ describe("My briefs dashboard", () => {
     expect(html).toMatch(/<a[^>]*href="\/\?new"[^>]*>Paste a client message<\/a>/);
     expect(html).toMatch(/<a[^>]*href="\/\?example"[^>]*>Try the example<\/a>/);
     expect(text).toContain(STORAGE_NOTE);
-    expect(STORAGE_NOTE).toBe("Your briefs are saved only in this browser. Our server keeps only a client’s reply to a confirmation link, or a note that you turned the link off, for up to 7 days.");
+    expect(STORAGE_NOTE).toBe("Your briefs are saved only in this browser. Our server keeps only a client’s reply to a sign-off link, or a note that you turned the link off, for up to 7 days.");
   });
 
   it("each card: title, created/updated, how many settled, the status chip, Open · Duplicate · Rename · Delete", () => {

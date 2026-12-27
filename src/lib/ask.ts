@@ -1,4 +1,4 @@
-import type { DecisionKey, DecisionRow, DecisionStatus } from "./brief-document";
+import type { DecisionKey, DecisionStatus, BriefDocument } from "./brief-document";
 import { formatDay } from "./briefs";
 import { isConfirmationReply } from "./confirmation";
 import { sourceLabel } from "./conversation";
@@ -23,7 +23,7 @@ export interface AskLine {
   text: string;
   /** The day it was added to the brief; absent when no time was saved. */
   date?: string;
-  /** From the client's confirmation link. */
+  /** From their sign-off link. */
   viaLink?: boolean;
   /** The decisions the brief uses this line for. */
   about: string[];
@@ -42,6 +42,8 @@ export interface AskFact {
   name: string;
   value: string | null;
   status: FactStatus;
+  /** "Confirmed by client (Riya) · 28 Dec 2026", from the sign-off link. */
+  confirmed?: string;
 }
 
 export interface AskBook {
@@ -57,19 +59,7 @@ export const isSettled = (s: FactStatus) => s !== "Unclear" && s !== "Missing" &
 
 const itemKey = (i: Pick<BriefItem, "decision" | "label">) => (i.decision === "other" ? `other:${i.label.toLowerCase()}` : i.decision);
 
-export interface AskInput {
-  /** The analysis with accepted reply answers applied. */
-  analysis: AnalyzeResponse;
-  /** The brief's decision rows, as the Brief tab shows them. */
-  decisions: readonly DecisionRow[];
-  replies: Pick<ReplyState, "texts" | "sentences" | "proposals" | "times">;
-  questions: readonly { text: string; answeredIn: string | null; id: string }[];
-  createdAt?: string;
-  /** For briefs saved before each reply kept its own time. */
-  lastReplyAt?: string;
-}
-
-export function askBook({ analysis, decisions, replies, questions, createdAt, lastReplyAt }: AskInput): AskBook {
+export function askBook(document: Pick<BriefDocument, "allDecisions" | "timelines">, analysis: AnalyzeResponse, replies: Pick<ReplyState, "texts" | "sentences" | "proposals" | "times">, questions: readonly { text: string; answeredIn: string | null; id: string }[], createdAt?: string): AskBook {
   const named = [...analysis.sentences, ...replies.sentences];
   const label = (id: string) => sourceLabel(named, id);
   const items = analysis.items.filter((i) => i.status !== "Rejected" && i.decision !== "project");
@@ -86,12 +76,13 @@ export function askBook({ analysis, decisions, replies, questions, createdAt, la
   for (const s of analysis.sentences) if (!isFreelancerLine(s)) add(s.id, s.text, createdAt);
   for (const s of replies.sentences) {
     const round = roundOf(s.start);
-    const at = replies.times?.[round - 1] || (round === replies.texts.length ? lastReplyAt : undefined);
-    if (!isConfirmationReply(replies.texts[round - 1] ?? "")) {
+    const text = replies.texts[round - 1] ?? "";
+    const at = replies.times?.[round - 1] || undefined;
+    if (!isConfirmationReply(text)) {
       add(s.id, s.text, at);
       continue;
     }
-    // A link reply repeats our own labels: only the words the client typed are theirs.
+    // A sign-off reply repeats our own labels: only the words the client typed are theirs.
     const typed = replies.proposals.find((p) => p.sentenceId === s.id && p.confirmation && p.confirmation.action !== "confirm");
     if (typed) add(s.id, typed.quote, at, true);
   }
@@ -109,7 +100,10 @@ export function askBook({ analysis, decisions, replies, questions, createdAt, la
     // "We don't want online payments, we'll take cash": one half can be replaced while the other still counts.
     const stillUsed = items.some((o) => o.sentenceId === i.sentenceId && itemKey(o) === itemKey(i) && o.status !== "Superseded");
     const note = i.status === "Superseded" ? `${stillUsed ? "partly " : ""}replaced${by ? ` by ${label(by.sentenceId)}` : ""}` : undefined;
-    for (const key of keysOf(i)) uses(i.sentenceId, key, note);
+    for (const key of keysOf(i)) {
+      uses(i.sentenceId, key, note);
+      for (const again of i.also ?? []) uses(again.sentenceId, key);
+    }
   }
   for (const l of lines) {
     const said = items.filter((i) => i.sentenceId === l.id);
@@ -120,23 +114,32 @@ export function askBook({ analysis, decisions, replies, questions, createdAt, la
 
   const facts: AskFact[] = [];
   const fact = (f: Omit<AskFact, "id">) => facts.push({ id: `F${facts.length + 1}`, ...f });
-  for (const row of decisions) fact({ key: row.key, name: row.name, value: row.value, status: row.status });
+  for (const row of document.allDecisions) {
+    const link = document.timelines.find((t) => t.key === row.key)?.steps.findLast((s) => s.confirmed);
+    fact({
+      key: row.key,
+      name: row.name,
+      value: row.value,
+      status: row.status,
+      ...(link && isSettled(row.status) && { confirmed: `${link.note[0].toUpperCase()}${link.note.slice(1)}${link.date ? ` · ${link.date}` : ""}` }),
+    });
+  }
   // A settled feature is a deliverable, not a decision row: it is part of what the brief says too.
   const known = new Set(facts.map((f) => f.key));
   for (const i of items) {
     if (i.status === "Superseded" || known.has(itemKey(i)) || known.has(i.decision)) continue;
-    const status: FactStatus = i.status === "OutOfScope" ? "Not included" : i.status === "Confirmed" ? (i.settledByYou ? "Settled by you" : "Settled") : parkedKind(i) === "deferred" ? "Later" : "Unclear";
-    fact({ key: itemKey(i), name: i.label, value: `“${i.quote}”`, status });
+    const status: FactStatus = i.status === "OutOfScope" ? "Not included" : i.status === "Confirmed" ? (i.decidedValue ? "Decided by you" : i.settledByYou ? "Settled by you" : "Settled") : parkedKind(i) === "deferred" ? "Later" : "Unclear";
+    fact({ key: itemKey(i), name: i.label, value: i.decidedValue ?? `“${i.quote}”`, status });
   }
 
   const asked = new Map(analysis.questions.map((q) => [q.id, q.decision]));
   const open = questions.filter((q) => !q.answeredIn).map((q) => ({ text: q.text, ...(asked.get(q.id) && { key: asked.get(q.id) as string }) }));
-  const changed = [...new Set(items.filter((i) => i.status === "Superseded").map(itemKey))];
+  const changed = document.timelines.filter((t) => t.steps.some((s) => s.replaced)).map((t) => t.key as string);
   return { lines, facts, open, changed };
 }
 
 /** Each topic, in the words people use for it: English and Hinglish. */
-const TOPICS: [DecisionKey | "budget" | "approval", RegExp][] = [
+const TOPICS: [DecisionKey | "online_ordering" | "blog" | "analytics", RegExp][] = [
   ["payment", /\b(?:pay|pays|paid|paying|payments?|upi|gpay|phonepe|paytm|cod|cash|cards?|razorpay|cashfree|gateway|net\s?banking)\b/i],
   ["launch_date", /\b(?:launch\w*|deadline|go(?:es|ing)?\s+live|live|due|delivery\s+date|dates?|timeline|asap|urgent|jaldi|kab\s+tak|republic\s+day|diwali|christmas|holi|eid|new\s+year)\b/i],
   ["budget", /\b(?:budget|price\s+range|cost|quote|kharcha|paise|rupees|lakhs?)\b|₹/i],
@@ -152,6 +155,18 @@ const TOPICS: [DecisionKey | "budget" | "approval", RegExp][] = [
   ["done_criteria", /\b(?:done|finished|complete|success)\b/i],
   ["blog", /\bblogs?\b/i],
   ["analytics", /\banalytics\b/i],
+  ["platforms", /\b(?:android|ios|iphone|platforms?)\b/i],
+  ["user_accounts", /\b(?:log\s?in|sign\s?up|accounts?|otp)\b/i],
+  ["notifications", /\bnotifications?\b/i],
+  ["offline_mode", /\boffline\b/i],
+  ["admin_panel", /\badmin\b/i],
+  ["core_screens", /\bscreens?\b/i],
+  ["colours", /\bcolou?rs?\b/i],
+  ["typography", /\b(?:fonts?|typography|lettering)\b/i],
+  ["file_formats", /\b(?:formats?|png|svg|pdf)\b/i],
+  ["logo_deliverables", /\b(?:versions?|icon)\b/i],
+  ["revision_rounds", /\b(?:revisions?|rounds?)\b/i],
+  ["usage_rights", /\b(?:rights|ownership|source\s+files?)\b/i],
 ];
 
 /** Words of a question, not of its topic. */
@@ -244,7 +259,7 @@ export function askRequestOf(book: AskBook, question: string) {
       const note = [...new Set(Object.values(notes))].map((n) => (n === "waiting for you" ? NOT_ACCEPTED : n)).join("; ");
       return { id, text, ...(note && { note }) };
     }),
-    facts: book.facts.map(({ id, name, value, status }) => ({ id, name, value, status })),
+    facts: book.facts.map(({ id, name, value, status, confirmed }) => ({ id, name, value: [value, confirmed && `(${confirmed})`].filter(Boolean).join(" ") || null, status })),
     open: book.open.map((q) => q.text),
   };
 }

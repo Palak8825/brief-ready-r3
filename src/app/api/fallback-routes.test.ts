@@ -16,7 +16,9 @@ vi.mock("@/lib/gemini", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/gemini")>();
   return {
     ...actual,
-    createGeminiCall: (_key: string, model: string, spec?: { systemInstruction: string }) => async () => {
+    createGeminiCall: (_key: string, model: string, spec?: { systemInstruction: string; name?: string }) => async () => {
+      // The small project-type call never decides anything here: left out of the log, and it finds nothing.
+      if (spec === actual.CLASSIFY_SPEC) return "{}";
       log.push({ model, spec: Boolean(spec) });
       const custom = behaviour.get(`${model}:${spec ? "spec" : "extract"}`);
       if (custom) return custom();

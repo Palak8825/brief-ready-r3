@@ -75,7 +75,7 @@ describe("buildDecisionHistory", () => {
     const h = buildDecisionHistory(brief, withSampleReply());
     const reply = h.entries.find((e) => e.kind === "reply")!;
     const items = reply.kind === "reply" ? reply.groups.flatMap((g) => g.items) : [];
-    expect(items.find((i) => i.decision === "Launch date")?.quotes).toEqual([{ sentenceId: "R1", quote: "live by 15 January" }]);
+    expect(items.find((i) => i.decision === "Launch date")?.quotes).toEqual([{ sentenceId: "R1", quote: "We'd like it live by 15 January." }]);
     for (const i of items) {
       for (const q of i.quotes) expect(SAMPLE_REPLY, i.decision).toContain(q.quote);
       expect(i.quotes.every((q) => /^R\d+$/.test(q.sentenceId))).toBe(true);
@@ -88,7 +88,7 @@ describe("buildDecisionHistory", () => {
     expect(pages.passages?.length).toBeGreaterThan(1);
     const reply = buildDecisionHistory(brief, s).entries.find((e) => e.kind === "reply")!;
     const item = reply.kind === "reply" ? reply.groups.flatMap((g) => g.items).find((i) => i.proposalId === pages.id) : undefined;
-    expect(item?.quotes).toEqual([{ sentenceId: "R3", quote: "home, menu, contact" }]);
+    expect(item?.quotes).toEqual([{ sentenceId: "R3", quote: "Pages: home, menu, contact." }]);
   });
 
   it("Accept all clear: the three clear answers accepted; the vague style and the payment conflict still pending", () => {

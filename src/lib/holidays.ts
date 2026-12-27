@@ -53,9 +53,27 @@ export interface NamedDay {
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
-/** The fixed-date day a launch is tied to, or null: none named, more than one, a moving festival beside it, or words that mean another day. */
+/** "in Q1", "by Q2 2027", "the first quarter": the last day of that quarter (Q1 is January to March), the next one that hasn't ended. */
+const QUARTER = new RegExp(String.raw`\b(?:(?:by|in|within|during|(?:by\s+)?(?:the\s+)?end\s+of)\s+)?(?:the\s+)?(?:Q([1-4])|(first|second|third|fourth)\s+quarter)\b(?:,?\s*(?:of\s+)?(20\d\d))?(?:\s+(?:tak|mein|me)\b)?`, "i");
+/** "Before Q2" or "after Q1" is another day; "early Q2" is not the end of it; "first quarter payment" isn't a time. */
+const NOT_ITS_END = /\b(?:before|after|until|till|early|start(?:ing)?|beginning|mid(?:dle)?|post|not|from|since|se|baad)\b/i;
+const ORDINALS = ["first", "second", "third", "fourth"];
+
+function parseQuarter(text: string, ref: Date): NamedDay | null {
+  const m = QUARTER.exec(text);
+  if (!m || NOT_ITS_END.test(text) || QUARTER.test(text.slice(m.index + m[0].length))) return null;
+  const q = m[1] ? Number(m[1]) : ORDINALS.indexOf(m[2].toLowerCase()) + 1;
+  const month = q * 3 - 1;
+  const day = q === 1 || q === 4 ? 31 : 30;
+  const year = m[3] ? Number(m[3]) : ref.getFullYear() + (month < ref.getMonth() ? 1 : 0);
+  const date = iso(year, month, day);
+  return { name: `Q${q}`, date, latest: date, exact: false, phrase: m[0].trim(), means: `Q${q} ends ${day} ${MONTH_NAMES[month]}` };
+}
+
+/** The fixed-date day (or the end of the quarter) a launch is tied to, or null: none named, more than one, a moving festival beside it, or words that mean another day. */
 export function parseNamedDay(text: string, ref: Date): NamedDay | null {
   const named = FIXED_DAYS.filter((d) => anyOf(d.words).test(text));
+  if (named.length === 0 && !MOVING_NAME.test(text)) return parseQuarter(text, ref);
   if (named.length !== 1 || MOVING_NAME.test(text) || OTHER_DAY.test(text)) return null;
   const { name, month, day, words } = named[0];
 
