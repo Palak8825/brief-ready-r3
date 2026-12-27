@@ -229,6 +229,8 @@ No sideways scrolling and no console errors in the demos.
 
 ## Speed and accessibility
 
+**PageSpeed Insights on the live site** (27 December 2026, mobile, middle of the runs): landing **100**, sign-off demo **95**, and 100 for accessibility, best practices and SEO on both ([table](../README.md#phone-speed)). The rest of this section is Lighthouse on our own computer, which scores lower when the computer is busy.
+
 Lighthouse on the local production build. Targets: performance 90, accessibility 95, best practices 95. The phone is a simulated mid-range one: the middle of three runs, with the lowest and highest. Desktop is one run.
 
 | Page | Phone performance | Desktop performance |

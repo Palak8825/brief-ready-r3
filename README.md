@@ -214,6 +214,15 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 
 **Where it falls short** is in the open too: the trust report lists every message that wasn't fully right. The Round 2 baseline, with its misses, is in [live-results.md](docs/live-results.md).
 
+### Phone speed
+
+PageSpeed Insights on the live site, 27 December 2026, mobile (emulated Moto G Power, slow 4G), middle of the runs:
+
+| Page | Performance | Accessibility | Best practices | SEO | First paint | Largest paint | Blocking time | Layout shift |
+|---|---|---|---|---|---|---|---|---|
+| Landing (`/`) | **100** (100, 96, 100) | 100 | 100 | 100 | 0.9 s | 0.9 s | 0 ms | 0 |
+| Sign-off demo (`/?demo=confirmation`) | **95** (95, 95) | 100 | 100 | 100 | 0.9 s | 2.9 s | 30 to 90 ms | 0 |
+
 ## Tech stack
 
 | Part | What we used |
@@ -282,7 +291,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 - **Free-tier AI:** if Gemini is busy or slow, the app switches at once to a second model, when `GEMINI_FALLBACK_MODEL` is set as in `.env.example` (`gemini-3.1-flash-lite`). The free limit on the main model is 500 requests a day. If that fails too, or nothing comes back in 20 seconds, you get a quick check made by keyword and date rules in your browser: clearly labelled, nothing Confirmed, with a button to run the full analysis again. The fallback model is safe (it held every rule in a side-by-side test) but can be slightly less complete on long chats. The rate limit is per server instance, so it's a soft guard.
 
 - **Not tested on a real phone export or with real client recordings.** The demo files are made up.
-- **Phone speed:** most pages, including the landing and demo pages, score below our target of 90 in Lighthouse on a simulated phone ([scores](docs/r3-testing.md#speed-and-accessibility)).
+- **Phone speed:** local Lighthouse on a busy PC scores lower (~80s); [the figures above](#phone-speed) are from PageSpeed Insights on the live site.
 
 Measured examples from Round 2: [docs/live-results.md](docs/live-results.md). Full technical detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#known-limitations).
 
