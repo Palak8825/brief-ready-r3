@@ -141,3 +141,35 @@ test("the judges' page and the trust report open, and every live check passes", 
   await expect(page.locator("[data-measure]").first()).toBeVisible();
   expect(await fits(page)).toBe(true);
 });
+
+test("the sign-off demo, for a first-time visitor: Client reply is open, and the tour only starts when asked", async ({ page: sized, browser, baseURL }) => {
+  // No storage at all: the other tests start with the tour already seen.
+  const context = await browser.newContext({ baseURL, viewport: sized.viewportSize() });
+  const page = await context.newPage();
+  const tour = page.locator(".driver-popover");
+  const open = async () => {
+    await expect(tab(page, /^Client reply/)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Try a sample reply" })).toBeInViewport({ ratio: 1 });
+    await expect(tour).toHaveCount(0);
+  };
+  await page.goto("/?demo=confirmation");
+  await open();
+  // Long enough for a tour that starts by itself, and for the other tabs' code.
+  await page.waitForTimeout(3500);
+  await open();
+  await page.reload();
+  await open();
+  await page.locator("[data-offer-tour]").click();
+  await expect(tour).toBeVisible();
+  await context.close();
+});
+
+test("a demo link opens where it says: the example and the logo on Review, the mixed one on its conversation", async ({ page }) => {
+  for (const id of ["bakery", "cafe"]) {
+    await page.goto(`/?demo=${id}`);
+    await expect(tab(page, /^Review/)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("[data-readiness]")).toBeVisible();
+  }
+  await page.goto("/?demo=mixed");
+  await expect(page.getByRole("heading", { name: "Check the conversation" })).toBeInViewport();
+});

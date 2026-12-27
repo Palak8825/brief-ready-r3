@@ -32,6 +32,7 @@
 - One decision is now one item. The model splits lists as it likes, so code joins the parts again, using only the client's exact words.
 - Small talk is recognised by code before any AI call. The rule is narrow on purpose: any word about work sends the message to the AI.
 - Polish, with no change to the rules: a stage rail on desktop, one set of icons, grey shapes instead of "Loading", a logo mark, and helper text behind (i). Before and after pictures are in `docs/screenshots/polish/`.
+- Sign-off demo opened on Review and the tour pulled it back; now opens on Client reply. The tour is offered there in a link.
 - The docs said "Both" after "Cash or UPI?" stays Unclear. It gives "Cash and UPI", and they now say so.
 
 **Not done yet:** a repeat of the full trust run, uploads and a real phone on the deployed site, a chat exported from a real phone. See `docs/r3-testing.md`.

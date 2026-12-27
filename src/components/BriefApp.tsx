@@ -168,6 +168,9 @@ function sessionFlag(key: string, on?: boolean): boolean {
   return false;
 }
 
+/** This tab opened the sign-off demo: the guided tour is offered, never started by itself. */
+const OFFER_TOUR_KEY = "briefready:offer-tour";
+
 /** One per page load: with storage blocked, the guided tour still auto-starts at most once per load. */
 const autoTour = createAutoTourGate();
 
@@ -261,7 +264,10 @@ export default function BriefApp() {
   // One guided tour across the tabs: Review → Client reply → Brief. It starts by itself once per browser,
   // the first time a brief's Review tab is on screen; "How it works" runs it again from the current tab.
   // ?notour (screenshots) stops it starting by itself. Skipping on any step ends the whole tour.
-  const [notour] = useState(() => params.has(NOTOUR_PARAM));
+  // Nor on a link that names what it opens: a saved brief, or the sign-off demo, which is about its Client reply tab.
+  const [notour] = useState(() => params.has(NOTOUR_PARAM) || intent.open !== null);
+  // The sign-off demo offers the tour in a link instead, also after a refresh of this tab.
+  const [offerTour, setOfferTour] = useState(() => sessionFlag(OFFER_TOUR_KEY, fromLink ? intent.demo === "confirmation" : undefined) || intent.demo === "confirmation");
   const [tour, setTourState] = useState<TourState | null>(null);
   // driver.js buttons call back long after their render: they read the tour from here.
   const tourRef = useRef<TourState | null>(null);
@@ -288,6 +294,8 @@ export default function BriefApp() {
 
   /** "How it works": the full tour, from the tab on screen. */
   function requestTour() {
+    setOfferTour(false);
+    sessionFlag(OFFER_TOUR_KEY, false);
     hideTourStep();
     beginTour(false);
   }
@@ -337,12 +345,12 @@ export default function BriefApp() {
   // (never during "Opening the example…": that is the landing page). Remembered before it runs.
   useEffect(() => {
     if (view !== "review" || !result || loading || tourRef.current) return;
-    if (!autoTour.shouldStart(browserStorage(), { notour })) return;
+    if (!autoTour.shouldStart(browserStorage(), { notour: notour || offerTour })) return;
     autoTour.started(browserStorage());
     // Starting the tour is this effect's outcome: the first step shows after the next render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     autoStartTour();
-  }, [view, result, loading, notour]);
+  }, [view, result, loading, notour, offerTour]);
 
   // Shows the current step once its tab has rendered (two frames). A step whose element is missing is passed over.
   const shownTour = useRef<TourState | null>(null);
@@ -472,6 +480,7 @@ export default function BriefApp() {
     setRestored(false);
     setReplyOpen(true);
     setView("reply");
+    setMoved(false);
   }
 
   function runJudgeDemo(demo: JudgeDemo) {
@@ -484,7 +493,12 @@ export default function BriefApp() {
     else if (demo === "cafe") {
       setText(CAFE_LOGO_REQUEST);
       void analyze(CAFE_LOGO_REQUEST);
-    } else runConfirmationDemo();
+    } else {
+      // Its tab's code first, so it opens there at once and Review isn't drawn on the way.
+      const { ready, load } = TAB_PARTS.reply;
+      if (ready()) runConfirmationDemo();
+      else void load().then(runConfirmationDemo, runConfirmationDemo);
+    }
   }
 
 
@@ -968,6 +982,14 @@ export default function BriefApp() {
           )}
         </div>
         <div key={view} className={`${moved ? "fade-in " : ""}${wide ? "flex flex-col gap-4 print:gap-0" : "flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"}`}>
+          {offerTour && !tour && autoTour.shouldStart(browserStorage()) && (
+            <p className="text-sm text-muted print:hidden">
+              New here?{" "}
+              <button type="button" data-offer-tour className="inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-4 pointer-fine:min-h-7" onClick={requestTour}>
+                Take the 1-minute tour
+              </button>
+            </p>
+          )}
           {view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
             <ExampleBanner
               onDismiss={() => {

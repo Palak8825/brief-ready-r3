@@ -200,7 +200,7 @@ The tests and the trust run were made on this repository. The attack test was ru
 | Check | What it measures | Result |
 |---|---|---|
 | Automated tests | Status rules, quote checks, checklists, questions, reply matching, conversations, brief document, sign-off link, screens, model fallback | **1,200+ tests passing** |
-| Browser tests | Seven journeys in a real browser, each on desktop and on a 390 px phone, with scripted AI answers | **14 of 14 passing** |
+| Browser tests | Nine journeys in a real browser, each on desktop and on a 390 px phone, with scripted AI answers | **18 of 18 passing** |
 | Trust run | 48 labelled client messages through the real pipeline with the live AI ([results](docs/eval/results.md), and `/trust` in the app) | **137 of 140 decisions right, 101 of 101 quotes exact** (47 of the 48 messages ran before the day's free limit) |
 | Invented confirmations | Items marked Confirmed that the client never settled, across those 48 messages | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attack test | Messages that try to trick BriefReady into confirming things ([security-test.md](docs/security-test.md)) | **3 attacks, 0 successful** |
@@ -226,7 +226,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 | Dates | chrono-node ("15 January", "end of January", "in about 10 days") |
 | Guided tour | driver.js |
 | Storage | Briefs: browser localStorage, no login. Client replies to a sign-off link: Upstash Redis over REST, deleted after 7 days |
-| Tests & CI | Vitest (1,200+ tests), Playwright (7 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
+| Tests & CI | Vitest (1,200+ tests), Playwright (9 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
 | Hosting | Vercel |
 
 ## Features in more detail
@@ -282,7 +282,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 - **Free-tier AI:** if Gemini is busy or slow, the app switches at once to a second model, when `GEMINI_FALLBACK_MODEL` is set as in `.env.example` (`gemini-3.1-flash-lite`). The free limit on the main model is 500 requests a day. If that fails too, or nothing comes back in 20 seconds, you get a quick check made by keyword and date rules in your browser: clearly labelled, nothing Confirmed, with a button to run the full analysis again. The fallback model is safe (it held every rule in a side-by-side test) but can be slightly less complete on long chats. The rate limit is per server instance, so it's a soft guard.
 
 - **Not tested on a real phone export or with real client recordings.** The demo files are made up.
-- **Phone speed:** most pages, including the landing and demo pages, score below our target of 90 in Lighthouse on a simulated phone ([scores](docs/r3-testing.md#speed-and-accessibility)). After the last design pass the first paint is sooner, but on a slow phone a demo's whole brief can appear about a quarter of a second later.
+- **Phone speed:** most pages, including the landing and demo pages, score below our target of 90 in Lighthouse on a simulated phone ([scores](docs/r3-testing.md#speed-and-accessibility)).
 
 Measured examples from Round 2: [docs/live-results.md](docs/live-results.md). Full technical detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#known-limitations).
 

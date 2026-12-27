@@ -599,6 +599,23 @@ export function ReplyMatcher({
 
   const quoted = (ids: readonly string[]) => ids.map((id) => `${source(id)} “${replies.sentences.find((s) => s.id === id)?.text}”`).join(" · ");
 
+  const sampleButton = sampleReply && (
+    <button
+      type="button"
+      data-tour="sample-reply"
+      className={btnSecondary}
+      disabled={loading}
+      onClick={() => {
+        fillSample();
+        box.current?.focus();
+      }}
+    >
+      Try a sample reply
+    </button>
+  );
+  // In a demo waiting for its first reply, the sample is the thing to do: above the box, not under it.
+  const sampleFirst = waitingForReply && !last;
+
   const pasteBox = (
     <section aria-labelledby={last ? "paste-heading" : "reply-heading"} className={`${card} flex flex-col gap-3 px-5 py-4`}>
       <div className="flex flex-col gap-1">
@@ -621,9 +638,10 @@ export function ReplyMatcher({
       </div>
 
       {waitingForReply && (
-        <p data-waiting className="rounded-[10px] bg-selected px-3.5 py-2.5 text-[15px] text-body">
-          Your sign-off link is out. The client’s reply appears here by itself when they send it; nothing to paste.
-        </p>
+        <div data-waiting className="flex flex-col items-start gap-2 rounded-[10px] bg-selected px-3.5 py-2.5 text-[15px] text-body">
+          <p>Your sign-off link is out. The client’s reply appears here by itself when they send it; nothing to paste.</p>
+          {sampleFirst && sampleButton}
+        </div>
       )}
       <div data-tour="reply-box" className="flex flex-col gap-3">
         <label htmlFor="reply" className="sr-only">
@@ -652,20 +670,7 @@ export function ReplyMatcher({
             <button type="button" data-tour="match-reply" className={btnPrimary} onClick={() => void match()} disabled={!canMatch}>
               Match client reply <span aria-hidden>→</span>
             </button>
-            {sampleReply && (
-              <button
-                type="button"
-                data-tour="sample-reply"
-                className={btnSecondary}
-                disabled={loading}
-                onClick={() => {
-                  fillSample();
-                  box.current?.focus();
-                }}
-              >
-                Try a sample reply
-              </button>
-            )}
+            {!sampleFirst && sampleButton}
           </span>
           <p id="reply-count" className={`text-xs ${text.length > MAX_REPLY_CHARS ? "text-out-fg" : "text-muted"}`}>
             {text.length} / {MAX_REPLY_CHARS}

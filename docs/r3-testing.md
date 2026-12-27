@@ -19,7 +19,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 61 |
 | Stage rail, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 15 |
 
-`npm run test:e2e` (Playwright): **14 of 14 pass**. Seven journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **18 of 18 pass**. Nine journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
@@ -27,6 +27,8 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Conversation Builder | The mixed example opens with no AI call, and the later message wins |
 | Project Checklists | Changing the checklist changes the questions, not the client's words, with no new AI call |
 | A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)" |
+| Sign-off demo, first visit | Client reply is open with the sample reply in view, the tour starts only when asked, and a refresh stays there |
+| Demo links | The bakery and logo demos open on Review, the mixed one on its conversation |
 | Refresh and Back | The tab and the brief are kept |
 | Pages that don't exist, a brief that isn't here, a cut link | Each says so |
 | Judges' page and trust report | Every live check on the Proof tab passes |
@@ -246,17 +248,16 @@ The landing and demo phone scores are from after a speed fix: less code to downl
 
 **On the deployed site**, phone, three runs each. Before the speed fix: landing **74** (66 to 78), bakery demo **75** (70 to 78), client's page 90 (82 to 91). After it: landing **89** (88 to 96), bakery demo **87** (85 to 89). Accessibility and best practices were 100 every time.
 
-**After the polish pass**, the sign-off demo and the landing page were measured against the version before it. Five Lighthouse phone runs each, in turn, on the same computer, which was busy, so compare the two columns with each other and not with the table above. Middle values:
+**After the polish pass**, the landing page and the sign-off demo were measured against the version before it. Five Lighthouse phone runs each, in turn, on the same computer, which was busy, so compare the two sides with each other and not with the table above. Middle values:
 
 | | Landing, before → after | Sign-off demo, before → after |
 |---|---|---|
-| Score | 82 → 83 | 67 → 69 |
-| First paint | 917 → 766 ms | 913 → 764 ms |
-| Largest paint | 3,475 → 3,403 ms | 4,458 → 4,302 ms |
-| Blocking time | 404 → 372 ms | 404 → **511 ms** |
-| JavaScript | 321 → 309 KB | 386 → 366 KB |
+| Score | 82 → 83 | 65 → 78 |
+| First paint | 917 → 766 ms | 918 → 763 ms |
+| Largest paint | 3,475 → 3,403 ms | 4,476 → 4,186 ms |
+| Blocking time | 404 → 372 ms | 352 → 315 ms |
 
-The demo's blocking time went up. The runs overlap (350 to 683 ms before, 463 to 653 ms after). In a separate timing with the processor slowed four times, the first thing on screen came sooner (1,228 → 288 ms), but the whole brief came later (1,628 → 1,883 ms).
+Most of the demo's gain is one change: it now opens straight on Client reply, with no extra redraw and no tour starting by itself. The polish alone had raised its blocking time (404 → 511 ms).
 
 ## Not tested yet
 
