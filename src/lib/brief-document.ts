@@ -1,4 +1,5 @@
-import { DECISION_LABELS, EMPTY_EDITS, projectName, type BriefDoc, type BriefEdits, type DocLine, type DocQuestion } from "./brief-doc";
+import type { AgreementRecord } from "./agreement";
+import { DECISION_LABELS, EMPTY_EDITS, lineItemId, projectName, type BriefDoc, type BriefEdits, type DocLine, type DocQuestion } from "./brief-doc";
 import type { ChecklistDecision, ChecklistRow } from "./checklist";
 import { formatIsoDate, primaryReason } from "./copy";
 import { relabel, sourceLabel } from "./conversation";
@@ -93,6 +94,8 @@ export interface BriefDocument {
   deliverables: DocumentLine[];
   /** Everything that is yours, not the client's: values you set, deliverables you added. */
   additions: { decisions: DecisionRow[]; deliverables: DocumentLine[] };
+  /** Every decision once, with your values in place (the confirmation link's rows). */
+  allDecisions: DecisionRow[];
   scope: {
     outOfScope: DocumentLine[];
     later: DocumentLine[];
@@ -110,6 +113,10 @@ export interface BriefDocument {
   original: { request: OriginalText[]; replies: OriginalText[][] };
   /** Lines you hid: on screen only, never exported. */
   hidden: DocLine[];
+  /** Your name, as on your confirmation links. */
+  by?: string;
+  /** The agreement record's lines (agreement.ts), at the foot of the screen and of every export. */
+  agreement: readonly string[];
 }
 
 export interface DocumentInput {
@@ -122,6 +129,8 @@ export interface DocumentInput {
   edits: BriefEdits;
   /** Matched replies, as pasted, and their sentences R1…. */
   replies: { texts: readonly string[]; sentences: readonly Sentence[] };
+  by?: string;
+  agreement?: AgreementRecord | null;
 }
 
 /** The decisions every website needs, then the ones a feature triggers, in document order. */
@@ -287,7 +296,7 @@ function lineQuote(line: DocLine, item: BriefItem | undefined): string | null {
 }
 
 function documentLine(line: DocLine, byId: ReadonlyMap<string, BriefItem>, settled: boolean): DocumentLine {
-  const item = byId.get(line.id.replace(/^item:/, ""));
+  const item = byId.get(lineItemId(line.id));
   if (line.userAdded) return { line, tag: "Added by you", quote: null };
   if (line.edited) return { line, tag: "Set by you", quote: lineQuote(line, item) };
   if (item?.settledByYou) return { line, tag: "Settled by you", quote: item.quote };
@@ -402,7 +411,7 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
   const mine = edits.summary?.trim();
   const deliverables = visible("deliverables")
     .filter((l) => {
-      const item = byId.get(l.id.replace(/^item:/, ""));
+      const item = byId.get(lineItemId(l.id));
       // Features and pages; or what "Use the reply" brought into scope (online payments), from the structured flag.
       return !!item && (DELIVERABLE_DECISIONS.has(item.decision) || !!item.intoScope);
     })
@@ -411,6 +420,7 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
   const scopeLines = (section: DocLine["section"]) => visible(section).map((l) => documentLine(l, byId, false));
   const open = doc.questions.filter((q) => !q.answeredIn);
   const questions = doc.questions.filter((q) => q.included);
+  const by = input.by?.trim();
   return withSourceLabels([...analysis.sentences, ...input.replies.sentences], {
     title: input.title,
     date: isoDate(input.date),
@@ -420,6 +430,7 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
     decisions,
     deliverables: deliverables.filter((l) => l.tag !== "Added by you"),
     additions: { decisions: own, deliverables: deliverables.filter((l) => l.tag === "Added by you") },
+    allDecisions,
     scope: {
       outOfScope: scopeLines("outOfScope"),
       later: scopeLines("later"),
@@ -433,6 +444,8 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
     original: originalText(analysis, input.replies),
     // Only lines this document would otherwise show.
     hidden: doc.lines.filter((l) => l.hidden && (l.section === "deliverables" || l.section === "outOfScope" || l.section === "later" || l.section === "waiting" || l.section === "notes")),
+    ...(by && { by }),
+    agreement: input.agreement?.lines ?? [],
   });
 }
 
@@ -453,6 +466,7 @@ function withSourceLabels(sentences: readonly Sentence[], d: BriefDocument): Bri
     decisions: d.decisions.map(row),
     deliverables: d.deliverables.map(line),
     additions: { decisions: d.additions.decisions.map(row), deliverables: d.additions.deliverables.map(line) },
+    allDecisions: d.allDecisions.map(row),
     scope: {
       outOfScope: d.scope.outOfScope.map(line),
       later: d.scope.later.map(line),
@@ -524,9 +538,12 @@ function decisionMarkdown(r: DecisionRow): string {
   return `- ${r.name}: ${r.value ?? NO_VALUE} — ${decisionDetail(r)}${src ? ` (${src})` : ""}`;
 }
 
+/** Under the title, once you gave your name for your links. */
+export const preparedBy = (name: string) => `Prepared by ${name}`;
+
 /** Copy brief and Download .md: the document as Markdown, section by section. */
 export function documentToMarkdown(d: BriefDocument): string {
-  const out = [`# ${d.title}`, "", headerLine(d)];
+  const out = [`# ${d.title}`, "", headerLine(d), ...(d.by ? [preparedBy(d.by)] : [])];
   const section = (key: DocumentSection) => out.push("", `## ${SECTION_TITLE[key]}`);
   const none = (xs: readonly unknown[]) => (xs.length ? [] : ["- None"]);
 
@@ -570,6 +587,7 @@ export function documentToMarkdown(d: BriefDocument): string {
   section("original");
   out.push(...d.original.request.map((s) => `${s.id} ${s.text}`));
   d.original.replies.forEach((r, i) => out.push("", `### Client reply ${i + 1}`, ...r.map((s) => `${s.id} ${s.text}`)));
+  if (d.agreement.length) out.push("", "---", ...d.agreement);
   return out.join("\n");
 }
 

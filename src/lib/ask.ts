@@ -1,5 +1,6 @@
 import type { DecisionKey, DecisionRow, DecisionStatus } from "./brief-document";
 import { formatDay } from "./briefs";
+import { isConfirmationReply } from "./confirmation";
 import { sourceLabel } from "./conversation";
 import { passagesOf, replyBase, type ReplyState } from "./reply";
 import { isFreelancerLine } from "./sentences";
@@ -22,6 +23,8 @@ export interface AskLine {
   text: string;
   /** The day it was added to the brief; absent when no time was saved. */
   date?: string;
+  /** From the client's confirmation link. */
+  viaLink?: boolean;
   /** The decisions the brief uses this line for. */
   about: string[];
   /** What happened to it, per decision: "replaced by R5", "waiting for you". */
@@ -59,10 +62,10 @@ export interface AskInput {
   analysis: AnalyzeResponse;
   /** The brief's decision rows, as the Brief tab shows them. */
   decisions: readonly DecisionRow[];
-  replies: Pick<ReplyState, "texts" | "sentences" | "proposals">;
+  replies: Pick<ReplyState, "texts" | "sentences" | "proposals" | "times">;
   questions: readonly { text: string; answeredIn: string | null; id: string }[];
   createdAt?: string;
-  /** Only the latest reply's time is saved: an earlier reply's lines carry no date. */
+  /** For briefs saved before each reply kept its own time. */
   lastReplyAt?: string;
 }
 
@@ -78,9 +81,20 @@ export function askBook({ analysis, decisions, replies, questions, createdAt, la
   const roundOf = (start: number) => ends.findIndex((e) => start < e) + 1;
 
   const lines: AskLine[] = [];
-  const add = (id: string, text: string, date: string | undefined) => lines.push({ id, source: label(id), text: text.trim(), ...(date && { date: formatDay(date) }), about: [], notes: {} });
+  const add = (id: string, text: string, date: string | undefined, viaLink = false) =>
+    lines.push({ id, source: label(id), text: text.trim(), ...(date && { date: formatDay(date) }), ...(viaLink && { viaLink }), about: [], notes: {} });
   for (const s of analysis.sentences) if (!isFreelancerLine(s)) add(s.id, s.text, createdAt);
-  for (const s of replies.sentences) add(s.id, s.text, roundOf(s.start) === replies.texts.length ? lastReplyAt : undefined);
+  for (const s of replies.sentences) {
+    const round = roundOf(s.start);
+    const at = replies.times?.[round - 1] || (round === replies.texts.length ? lastReplyAt : undefined);
+    if (!isConfirmationReply(replies.texts[round - 1] ?? "")) {
+      add(s.id, s.text, at);
+      continue;
+    }
+    // A link reply repeats our own labels: only the words the client typed are theirs.
+    const typed = replies.proposals.find((p) => p.sentenceId === s.id && p.confirmation && p.confirmation.action !== "confirm");
+    if (typed) add(s.id, typed.quote, at, true);
+  }
   const lineOf = new Map(lines.map((l) => [l.id, l]));
 
   const uses = (sentenceId: string, key: string, note?: string) => {

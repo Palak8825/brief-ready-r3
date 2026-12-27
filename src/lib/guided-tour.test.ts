@@ -132,7 +132,7 @@ describe("one guided tour across the tabs", () => {
       ["Decisions", "Each decision with its value, source and status. Only the client’s: anything you add is listed apart, under Your additions."],
       ["Deliverables", "What you’ll build, with the client’s words. Tick when delivered."],
       ["Open questions", "The questions still open. Edit them, then Copy client message."],
-      ["Copy, PDF or .md", "Copy or download the whole brief. Your additions stay marked as yours."],
+      ["Share, Copy, PDF or .md", "Send the client a link to confirm, or copy and download the whole brief. Your additions stay marked as yours."],
     ]);
     // Next on the first four; the last keeps "Done. Try your own request →" and Close.
     expect(brief.slice(0, 4).every((s) => s.action.kind === "next")).toBe(true);

@@ -1,4 +1,6 @@
+import { recordLine } from "./agreement";
 import type { SavedBrief } from "./briefs";
+import type { ConfirmReplyRecord } from "./confirmation";
 import { decisionName } from "./copy";
 import { passagesOf, type Proposal, type ReplyState } from "./reply";
 
@@ -46,6 +48,8 @@ export type HistoryEntry =
   | { kind: "copied"; title: string; at: string }
   /** The client's message said two things and you picked one; or you took a decision back. */
   | { kind: "choice" | "undone"; title: string; at: string }
+  /** The agreement record: the client confirmed a version through the link. */
+  | { kind: "confirmed"; title: string; round: number; at: string }
   /** `at`: only the last reply has a timestamp (lastReplyAt). */
   | { kind: "reply"; title: string; round: number; at?: string; groups: HistoryGroup[] };
 
@@ -117,23 +121,26 @@ function groupsOf(proposals: readonly Proposal[], sentences: ReplyState["sentenc
  * Request analysed, questions copied, then each reply with its proposed updates
  * grouped by outcome. messageCopiedAt is the last copy: when it is later than
  * the last reply, it is listed after that reply; otherwise it follows the analysis.
+ * A reply from the confirmation link is followed by its agreement record.
  */
-export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, choices: readonly { title: string; at: string }[] = []): DecisionHistory {
+export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, choices: readonly { title: string; at: string }[] = [], confirmations: readonly ConfirmReplyRecord[] = []): DecisionHistory {
   const rounds = replies.texts.length;
-  const replyEntries: HistoryEntry[] = Array.from({ length: rounds }, (_, i) => {
+  const replyEntries: HistoryEntry[] = Array.from({ length: rounds }, (_, i): HistoryEntry[] => {
     const round = i + 1;
     const last = round === rounds;
-    return {
+    const records = confirmations.filter((c) => c.round === round && c.appliedVersion !== undefined);
+    const matched: HistoryEntry = {
       kind: "reply",
       title: `Reply ${round} matched`,
       round,
-      ...(last && brief.lastReplyAt && { at: brief.lastReplyAt }),
+      ...((replies.times?.[i] || (last && brief.lastReplyAt)) && { at: replies.times?.[i] || brief.lastReplyAt }),
       groups: groupsOf(
         replies.proposals.filter((p) => p.round === round),
         replies.sentences,
       ),
     };
-  });
+    return [matched, ...records.map((c): HistoryEntry => ({ kind: "confirmed", title: recordLine(c, replies), round, at: c.receivedAt }))];
+  }).flat();
   const analysed: HistoryEntry = { kind: "analysed", title: "Request analysed", at: brief.createdAt };
   const copied: HistoryEntry[] = brief.messageCopiedAt ? [{ kind: "copied", title: "Questions copied for the client", at: brief.messageCopiedAt }] : [];
   const copiedAfterLastReply = Boolean(brief.messageCopiedAt && brief.lastReplyAt && rounds > 0 && brief.messageCopiedAt > brief.lastReplyAt);

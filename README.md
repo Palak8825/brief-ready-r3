@@ -27,6 +27,8 @@ The usual fix is a long call or a questionnaire the client never fills in. Brief
 - **Mixed client conversations.** Add a voice note (English or Hinglish), up to 3 chat screenshots, a WhatsApp chat export and pasted text together. BriefReady writes out the voice note, removes messages repeated where screenshots overlap and lists everything in order. You check and fix the words first; only then is anything analysed. Later messages replace earlier ones, and every item names its source (V1, SS2·L3).
 - **Ready to quote?** The first thing on Review: "Not ready to quote · 3 blockers: Pages (Missing) · Launch date (Unclear) · Order handling (Missing)". Worked out by code.
 - **The evidence check, on every item.** "Exact words found ✓ · no hedging · AI review: kept", or what lowered it: "vague word: “modern”".
+- **Client confirmation link.** "Share for confirmation" makes a link. Your client opens it without an account, sees each point beside their own words, and marks it correct, to be changed or not sure. One reply comes back to your Client reply tab by itself; a change waits for your Accept and touches only that item. The brief then carries a dated record: "Confirmed by Riya Sharma on … · version v581525a8 · 5 of 6 points agreed, 1 changed". Turn the link off any time; it stops by itself after 7 days, and after two days without an answer BriefReady writes a reminder for you to send.
+- **Replies in any form.** The client's answer can be pasted text, a voice note or a chat screenshot.
 - **Conflicts are yours to settle.** When the client's own message says two opposite things, both quotes are shown side by side and you pick one. The choice is recorded in the history.
 - **One next step.** A single card says what to do now: send the questions (copy, WhatsApp or your own email app), paste the reply, or open the brief.
 - **Undo** for ten seconds after any decision, and it is noted in the decision history.
@@ -37,6 +39,8 @@ The usual fix is a long call or a questionnaire the client never fills in. Brief
 - **A new interface** for every screen, on desktop and phone.
 
 ![Check the conversation: a voice note and three screenshots combined into one ordered list, each line with its speaker and source](docs/screenshots/08-check-conversation.jpg)
+
+![The client's page: each point with their own words and Correct, Change or Not sure, and one reply to send](docs/screenshots/09-client-confirms.jpg)
 
 ## What it does
 
@@ -132,15 +136,20 @@ flowchart LR
     subgraph Browser
       UI["Next.js / React UI"] --- LS[("My briefs<br/>localStorage")]
     end
+    CP["Client's page /confirm<br/>(the brief is in the link)"]
     subgraph Vercel["Server (Vercel)"]
       API["/api/analyze<br/>/api/match-reply<br/>/api/ask<br/>/api/read-screenshot<br/>/api/transcribe"] --- RL["Rate limit<br/>+ result cache"]
+      CR["/api/confirm-reply"]
     end
     UI -- "text, screenshots,<br/>voice notes" --> API
     API -- "API key stays here" --> G["Google Gemini<br/>3.5 Flash Lite"]
     API -- "voice notes" --> V["Sarvam AI<br/>speech to text"]
+    CP -- "answers only" --> CR
+    CR -- "7 days" --> K[("Upstash Redis")]
+    UI -- "any reply yet?" --> CR
 ```
 
-No database and no accounts. Briefs are saved in your browser only. The API key never reaches the browser.
+No accounts. Briefs are saved in your browser only; the one thing stored on a server is a client's reply to a confirmation link, for up to 7 days. The API key never reaches the browser.
 
 ## Proof, not promises
 
@@ -148,7 +157,7 @@ The tests run on this repository. The live evaluation and the attack test were r
 
 | Check | What it measures | Result |
 |---|---|---|
-| Automated tests | Status rules, quote checks, checklist, questions, reply matching, speakers, mixed conversations, brief document, screens, model fallback; run on every push in GitHub Actions | **1,040+ tests passing** |
+| Automated tests | Status rules, quote checks, checklist, questions, reply matching, speakers, mixed conversations, brief document, confirmation link, screens, model fallback; run on every push in GitHub Actions | **1,090+ tests passing** |
 | Live evaluation | 9 live scenarios on the deployed app, incl. two-sided WhatsApp chats and Hinglish ([live-results.md](docs/live-results.md)) | **6 pass, 3 partial** |
 | Invented confirmations | Items marked Confirmed that the client never said, across those 9 scenarios | **0** |
 | Attack test | Messages that try to trick BriefReady into confirming things ([security-test.md](docs/security-test.md)) | **3 attacks, 0 successful** |
@@ -173,8 +182,8 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 | Validation | Zod (every model response and request body) |
 | Dates | chrono-node ("15 January", "end of January", "in about 10 days") |
 | Guided tour | driver.js |
-| Storage | Browser localStorage (no database, no login) |
-| Tests & CI | Vitest (1,040+ tests), GitHub Actions: lint, typecheck, tests, build on every push |
+| Storage | Briefs: browser localStorage, no login. Client replies to a confirmation link: Upstash Redis over REST, deleted after 7 days |
+| Tests & CI | Vitest (1,090+ tests), GitHub Actions: lint, typecheck, tests, build on every push |
 | Hosting | Vercel |
 
 ## Features in more detail
@@ -204,7 +213,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 - **Trust over cleverness.** A freelancer has to be able to show the client "you said this". So the AI never gets the final word: quotes are checked character by character, and statuses come from rules you can read.
 - **Repeatable decisions.** Temperature 0 and strict output schemas reduce model variation; the evidence checks, status rules and acceptance workflow are deterministic code.
 - **Nothing changes behind your back.** Client replies are only proposals until you accept them.
-- **Minimal data.** No accounts and no database: briefs live only in your browser. The message text does go to Gemini for analysis, and the server holds results briefly in memory (see Privacy).
+- **Minimal data.** No accounts; briefs live only in your browser. The server stores only a client's reply to a confirmation link, for up to 7 days. The message text does go to Gemini for analysis, and the server holds results briefly in memory (see Privacy).
 
 ## Privacy
 
@@ -212,7 +221,8 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 - **Saved only in your browser.** Briefs live in localStorage; delete any of them from My briefs.
 - **Sent to Google Gemini only to analyse it.** Request and reply text, screenshots and questions to "Ask your brief" that need AI go to Gemini's free tier. Per [Google's terms](https://ai.google.dev/gemini-api/terms), free-tier content may be used to improve Google's products and may be reviewed by people, so don't paste confidential or personal details. Phone numbers and email addresses in the text are swapped for stand-ins before it leaves your browser and put back in your brief; the ones inside a screenshot or a voice note can't be. The API key stays on the server.
 - **Voice notes go to Sarvam AI** to be written out, or to Gemini if Sarvam can't take them (for example, over 30 seconds). BriefReady does not store the audio.
-- **No database.** Nothing is written to a database or to disk. To avoid repeat AI calls, the server keeps analysis results in memory for up to 24 hours, then drops them. Screenshots and audio are not kept.
+- **Confirmation links.** The brief travels inside the link (after the `#`, which browsers don't send to servers), so anyone with the link can read it. Our server stores only the client's reply (item ids, marks and their own words), the name they type and when they first opened the link, for up to 7 days. Stop sharing deletes them and leaves only a note that the link is off. The API refuses any other field.
+- **Nothing else is stored.** To avoid repeat AI calls, the server keeps analysis results in memory for up to 24 hours, then drops them. Screenshots and audio are not kept.
 
 ## Limitations (honest list)
 
@@ -223,6 +233,7 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 - **Some dates aren't understood:** "Q1", "this summer", "in six weeks".
 - **Screenshots and voice notes:** up to 3 screenshots (PNG/JPG) and one voice note of up to 2 minutes; tested on a limited number of real chats. Transcripts can be wrong, which is why you check them first.
 - **Contacts in images and audio** can't be hidden before they are sent.
+- **Confirmation links are a record, not a signature.** Nobody checks who typed the name. Turning a link off closes our page for it, but the brief text is inside the link itself.
 - **Browser-only storage:** briefs don't sync across devices, and clearing site data deletes them.
 - **Free-tier AI:** if Gemini is busy or slow, the app switches at once to a second model (`gemini-3.1-flash-lite`). If that fails too, or nothing comes back in 20 seconds, you get a quick check made by keyword and date rules in your browser: clearly labelled, nothing Confirmed, with a button to run the full analysis again. The fallback model is safe (it held every rule in a side-by-side test) but can be slightly less complete on long chats. The rate limit is per server instance, so it's a soft guard.
 
@@ -234,7 +245,7 @@ Measured examples of each: [docs/live-results.md](docs/live-results.md). Full te
 |---|---|
 | 1. Mixed client conversations, with evidence | **Built.** Try it with "Try the mixed example" on the landing page: a voice note asks for online payments, a later screenshot says "let's start with COD, online payments later". The brief shows cash on delivery Confirmed and online payments Later, each linked to its source. |
 | 2. Project-aware checklists (website, app, logo) | Not built yet |
-| 3. Client confirmation link | Not built yet |
+| 3. Client confirmation link | **Built.** Try both sides without a client: "See what your client sees" on the landing page, or `/confirm#sample`; mark a few points, send, then "See your freelancer's side". |
 
 Shipped in Round 2: several client replies, before/after view, accept/reject, undo, and the read-only decision history.
 
@@ -263,6 +274,7 @@ npm run build
 | `GEMINI_MODEL` | no | Defaults to `gemini-3.5-flash-lite` |
 | `GEMINI_FALLBACK_MODEL` | no | Model for the one retry after a busy (503), quota (429) or timeout error, e.g. `gemini-3.1-flash-lite`. Free-tier quota is per model. Unset or equal to `GEMINI_MODEL`: the retry uses the same model. The timing line then shows `<id> (fallback)` |
 | `REVIEW_ENABLED` | no | `false` turns off the AI review step |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | no | Upstash Redis (free plan), where client replies to a confirmation link wait. Server-side only. Without them: in memory on localhost; on a hosted app the client is asked to copy their reply and send it to you |
 
 ## Project structure
 

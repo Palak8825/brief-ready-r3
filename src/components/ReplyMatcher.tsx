@@ -9,6 +9,7 @@ import { useRelabel, useSourceLabel } from "@/components/SourceLabels";
 import { btnMuted, btnPrimary, btnSecondary, card, monoLabel, Pill } from "@/components/ui";
 import { decisionName, formatIsoDate, primaryReason, reasonLabel, reasonLabels } from "@/lib/copy";
 import {
+  findContradictions,
   followUpFor,
   isClearToAccept,
   MAX_REPLY_CHARS,
@@ -24,6 +25,9 @@ import {
   type UnverifiedReason,
 } from "@/lib/reply";
 import type { ReplyTourCommand } from "@/lib/guided-tour";
+import { ReplyMedia, useReplyMedia } from "@/components/ReplyMedia";
+import type { ReplySource } from "@/lib/reply-media";
+import { isFreelancerLine } from "@/lib/sentences";
 import { CONTACTS_HIDDEN } from "@/lib/contact-mask";
 import { itemValue, NO_VALUE } from "@/lib/brief-document";
 import { changedItems } from "@/lib/reply-lines";
@@ -72,6 +76,16 @@ function afterText(effective: AnalyzeResponse, p: Proposal): { headline: string;
     };
   }
   if (p.status === "Ambiguous") return { headline: "No change · the question stays open" };
+  // A change the client asked for through the confirmation link: only the item they marked is replaced.
+  if (p.confirmation?.action === "change" && p.status === "Clear" && !p.kind) {
+    const earlier = p.confirmation.targets.map((id) => effective.items.find((i) => i.id === id)).filter((i) => i !== undefined);
+    return {
+      headline: `Changed by the client · ${p.label}${date}`,
+      detail: earlier.length
+        ? `Replaces ${earlier.map((i) => `“${i.quote}” (${i.sentenceId})`).join(", ")}, kept as evidence, marked changed. Nothing else in the brief changes.`
+        : "Nothing else in the brief changes.",
+    };
+  }
   // "28 January" inside "by the end of January": the date becomes more specific.
   if (p.narrows?.length) {
     const earlier = p.narrows.map((id) => effective.items.find((i) => i.id === id)?.sentenceId).filter(Boolean).join(", ");
@@ -166,6 +180,22 @@ function ProposalCard({
   const topic = decisionName(p.decision, p.label);
   const replyEvidence = { id: `P:${p.id}`, quote: p.quote, sentenceId: p.sentenceId, offsets: p.offsets, label: p.label };
 
+  if (p.state === "confirms" && p.confirmation) {
+    return (
+      <li id={proposalCardId(p.id)} tabIndex={-1} data-client-confirmed className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 py-2.5 text-[15px]">
+        <span aria-hidden className="text-ok-dot">
+          ✓
+        </span>
+        <span className="font-medium text-ink">{p.label.replace(/^Client confirmed · /, "")}</span>
+        {(p.agreesWith ?? []).map((e) => (
+          <span key={e.sentenceId + e.quote} className="text-muted">
+            “{e.quote}” <span className="text-xs">{source(e.sentenceId)}</span>
+          </span>
+        ))}
+      </li>
+    );
+  }
+
   if (p.state === "confirms") {
     return (
       <li id={proposalCardId(p.id)} tabIndex={-1} className={`${card} flex flex-col gap-1 px-[18px] py-3 text-sm`}>
@@ -209,6 +239,8 @@ function ProposalCard({
   }
 
   const changes = changedItems(p, effective.items);
+  // A change asked for through the link may contradict nothing in code: then it is a plain accept or reject underneath.
+  const conflict = findContradictions(p, effective.items).length > 0;
   const after = afterText(effective, p);
   const reasons = reasonLabels(p.reasons.filter((r) => !r.startsWith("stated as ") && r !== "explicit exclusion" && !isDayReason(r)));
   const ask = (verb: string) => `${verb}: ${p.label}`;
@@ -221,7 +253,7 @@ function ProposalCard({
     ? passages.map((x, i) => ({ id: `P:${p.id}:${i}`, quote: x.quote, sentenceId: x.sentenceId, offsets: x.offsets, label: p.label }))
     : [replyEvidence];
   // An answer to one of your questions with nothing special about it: before "To be confirmed", after its value.
-  const plain = p.status === "Clear" && !p.kind && !p.narrows?.length && !p.extends?.length && p.itemStatus !== "OutOfScope";
+  const plain = p.status === "Clear" && !p.kind && !p.narrows?.length && !p.extends?.length && p.confirmation?.action !== "change" && p.itemStatus !== "OutOfScope";
   const followUp = changed ? null : followUpFor(p);
   // A Partial answer to a plain question: accepting keeps the words and asks the follow-up. "Ask again" says so.
   const asksAgain = p.status === "Partial" && !p.kind && !p.narrows?.length && partsOf(p).length === 0 && followUp !== null;
@@ -242,7 +274,8 @@ function ProposalCard({
             <Evidence label="Client’s words" item={replyEvidence} />
           ))}
         <p className="text-[15px] text-ink">
-          <span className="text-sm text-muted">Proposed answer (AI summary) </span>
+          {/* A confirmation-link line is read by code: its answer is the client's own note, not an AI summary. */}
+          <span className="text-sm text-muted">{p.confirmation ? "Proposed answer (the client’s note) " : "Proposed answer (AI summary) "}</span>
           {p.answer || p.label}
         </p>
         {p.modelStatus !== p.status && <p className="text-muted">AI said {p.modelStatus}; the wording checks lowered it</p>}
@@ -304,10 +337,10 @@ function ProposalCard({
               <Side title="After" items={evidence} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={btnPrimary} aria-label={ask("Use the reply")} onClick={() => onAction({ type: "useReply", id: p.id })}>
+              <button type="button" className={btnPrimary} aria-label={ask("Use the reply")} onClick={() => onAction({ type: conflict ? "useReply" : "accept", id: p.id })}>
                 Use the reply
               </button>
-              <button type="button" className={btnSecondary} aria-label={ask("Keep the original")} onClick={() => onAction({ type: "keepOriginal", id: p.id })}>
+              <button type="button" className={btnSecondary} aria-label={ask("Keep the original")} onClick={() => onAction({ type: conflict ? "keepOriginal" : "reject", id: p.id })}>
                 Keep the original
               </button>
               <span className="text-sm text-muted">You choose. The AI never picks.</span>
@@ -406,6 +439,7 @@ export function ReplyMatcher({
   sampleReply,
   onSampleFilled,
   tourCommand = null,
+  waitingForReply = false,
   replyLines,
   originalRequest,
 }: {
@@ -422,7 +456,10 @@ export function ReplyMatcher({
   onSampleFilled?: () => void;
   /** The guided tour's "Fill it for me" / "Match it for me". */
   tourCommand?: ReplyTourCommand | null;
-  onMatch: (reply: string) => Promise<void>;
+  /** Resolves with a line to show when there was nothing to add ("Already applied…"). */
+  onMatch: (reply: string, sources?: readonly ReplySource[]) => Promise<string | void>;
+  /** A confirmation link is out and not answered yet. */
+  waitingForReply?: boolean;
   onAction: (action: ReplyAction) => void;
   /** The left column: the reply's lines (once there is a reply) and the original request. */
   replyLines?: ReactNode;
@@ -432,11 +469,19 @@ export function ReplyMatcher({
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   // A second click before React re-renders the disabled button must not send a second request.
   const matching = useRef(false);
   const length = text.trim().length;
-  const canMatch = !loading && length >= MIN_REPLY_CHARS && text.length <= MAX_REPLY_CHARS;
+  const media = useReplyMedia({
+    setText,
+    // What the client already said, in the request and in earlier replies: a screenshot often shows it again.
+    alreadyRead: [...effective.sentences.filter((s) => !isFreelancerLine(s)), ...replies.sentences].map((s) => s.text),
+    named: [...effective.sentences, ...replies.sentences],
+    onAdded: () => box.current?.focus(),
+  });
+  const canMatch = !loading && !media.busy && length >= MIN_REPLY_CHARS && text.length <= MAX_REPLY_CHARS;
   const pending = replies.proposals.filter((p) => p.state === "pending").length;
   // Every proposal that needed a choice has one ("confirms" needs none).
   const allHandled = replies.proposals.some((p) => p.state !== "confirms") && pending === 0;
@@ -447,6 +492,10 @@ export function ReplyMatcher({
     ...lastRound.filter((p) => p.state === "pending" || p.state === "confirms"),
     ...replies.proposals.filter((p) => p.round !== last?.round && p.state === "pending"),
   ].sort((a, b) => rank(a, effective.items) - rank(b, effective.items));
+  // Items the client marked correct through the link: one compact card, nothing to accept.
+  const confirmed = waiting.filter((p) => p.state === "confirms" && p.confirmation);
+  const updates = waiting.filter((p) => !confirmed.includes(p));
+  const link = last?.confirmation;
   // One folded list: everything already accepted, rejected or kept, from every reply.
   // "Accept all clear (N)": Clear answers with no conflict of any kind; the rest need their own decision.
   const clearCount = replies.proposals.filter((p) => isClearToAccept(p, effective.items)).length;
@@ -489,8 +538,10 @@ export function ReplyMatcher({
     matching.current = true;
     setLoading(true);
     setError(null);
+    setNote(null);
     try {
-      await onMatch(input);
+      setNote((await onMatch(input, media.sources)) ?? null);
+      media.reset();
       setText("");
     } catch (e) {
       setError(plainError(e));
@@ -510,8 +561,8 @@ export function ReplyMatcher({
         </h2>
         <p className="text-sm leading-relaxed text-body">
           {last
-            ? "Paste what the client wrote back. BriefReady matches it against the open questions and proposes updates. "
-            : "Sent your questions? When the client answers, paste the reply here. "}
+            ? "Paste what the client wrote back, or add their voice note or a screenshot. BriefReady matches it against the open questions and proposes updates. "
+            : "Sent your questions? When the client answers, paste the reply here, or add their voice note or a screenshot. "}
           Nothing changes in the brief until you accept each one.
         </p>
         {last && (
@@ -522,6 +573,11 @@ export function ReplyMatcher({
         )}
       </div>
 
+      {waitingForReply && (
+        <p data-waiting className="rounded-[10px] bg-selected px-3.5 py-2.5 text-[15px] text-body">
+          Your confirmation link is out. The client’s reply appears here by itself when they send it; nothing to paste.
+        </p>
+      )}
       <div data-tour="reply-box" className="flex flex-col gap-3">
         <label htmlFor="reply" className="sr-only">
           The client’s reply
@@ -529,15 +585,21 @@ export function ReplyMatcher({
         <textarea
           id="reply"
           ref={box}
-          rows={3}
+          // Read from a file: room to check the words.
+          rows={media.added.length ? 7 : 3}
           className="w-full resize-y rounded-[10px] border border-line-strong bg-field p-3 text-[16px] leading-relaxed text-ink placeholder:text-missing disabled:opacity-60"
           value={text}
           maxLength={MAX_REPLY_CHARS}
           disabled={loading}
           aria-describedby="reply-count"
           placeholder="Paste the client’s reply here…"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            // Emptied: the same screenshot can be added again.
+            if (!e.target.value.trim()) media.reset();
+          }}
         />
+        <ReplyMedia media={media} text={text} disabled={loading} samples={!!sampleReply} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex flex-wrap gap-2">
             <button type="button" data-tour="match-reply" className={btnPrimary} onClick={() => void match()} disabled={!canMatch}>
@@ -564,6 +626,11 @@ export function ReplyMatcher({
           </p>
         </div>
         {loading && <LoadingSteps what="reply" />}
+        {note && (
+          <p role="status" data-already-applied className="rounded-[10px] bg-selected px-3.5 py-2.5 text-[15px] text-body">
+            {note}
+          </p>
+        )}
         {error && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-out-line bg-out-card px-4 py-3 text-out-fg">
             <span>{error}</span>
@@ -573,7 +640,7 @@ export function ReplyMatcher({
           </div>
         )}
         <p className="text-sm text-muted">
-          The reply is sent to Google Gemini, like the original request. Don’t paste confidential details. {CONTACTS_HIDDEN}.
+          The reply is sent to Google Gemini, like the original request; a voice note goes to Sarvam AI to be written out. Audio and images aren’t stored. Don’t paste confidential details. A reply from your confirmation link is read in this browser, with no AI call. {CONTACTS_HIDDEN}.
         </p>
       </div>
     </section>
@@ -605,6 +672,35 @@ export function ReplyMatcher({
                 </button>
               )}
             </div>
+            {last.confirmation && (
+              <div data-confirmation-reply className="flex flex-col gap-2 rounded-xl border border-line bg-white px-[18px] py-3 text-sm">
+                <p className="text-body">
+                  <span className="font-semibold text-ink">Confirmation reply</span> · version <span>v{last.confirmation.version}</span> · read by code, no AI call. Changes wait for your Accept.
+                </p>
+                {last.confirmation.mismatch && (
+                  <p role="alert" data-version-mismatch className="rounded-[10px] bg-unclear-bg px-3 py-2 text-unclear-fg">
+                    The brief changed after this link was made. Items were still matched by their id; check each update before you accept it.
+                  </p>
+                )}
+                {last.confirmation.notMatched.length + last.confirmation.other.length > 0 && (
+                  <div data-not-matched className="flex flex-col gap-1">
+                    <h3 className="font-semibold text-ink">Not matched ({last.confirmation.notMatched.length + last.confirmation.other.length}) · nothing was changed</h3>
+                    <ul className="flex flex-col gap-0.5 text-body">
+                      {last.confirmation.notMatched.map((n) => (
+                        <li key={n.id}>
+                          <span className="text-xs text-muted">{n.id}</span> {n.label} · <span className="text-muted">{n.reason}</span>
+                        </li>
+                      ))}
+                      {last.confirmation.other.map((line, i) => (
+                        <li key={`o${i}`}>
+                          “{line}” · <span className="text-muted">not an item line</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
             {allHandled && (
               <p role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ok-bg px-[18px] py-3 text-[15px] text-ok-fg">
                 <span>All updates reviewed.</span>
@@ -616,13 +712,39 @@ export function ReplyMatcher({
               </p>
             )}
             {lastRound.length === 0 && <p className="text-[15px] text-body">No answers to open questions were found in this reply.</p>}
-            {waiting.length > 0 && (
+            {updates.length > 0 && (
               <ul className="flex flex-col gap-3.5">
-                {waiting.map((p) => (
+                {updates.map((p) => (
                   <ProposalCard key={p.id} p={p} effective={effective} onAction={onAction} />
                 ))}
               </ul>
             )}
+            {(link?.unsure ?? []).length > 0 && (
+              <section data-client-unsure className={`${card} flex flex-col gap-1.5 px-[18px] py-4`}>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <Pill tone="unclear">Not sure</Pill>
+                  <h3 className="text-[15px] font-semibold text-ink">{link!.unsure!.map((u) => u.label).join(", ")}</h3>
+                </div>
+                <p className="text-[15px] text-muted">The client isn’t sure about {link!.unsure!.length === 1 ? "this" : "these"}. The brief is unchanged: talk it through with them.</p>
+              </section>
+            )}
+            {confirmed.length > 0 && (
+              <section aria-labelledby="client-confirmed" className={`${card} px-[18px] py-4`}>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <Pill tone="confirmed">Client confirmed</Pill>
+                  <h3 id="client-confirmed" className="text-[15px] font-semibold text-ink">
+                    {confirmed.length} {confirmed.length === 1 ? "item" : "items"} marked correct
+                  </h3>
+                  <span className="text-[15px] text-muted">Nothing to accept; no status changes</span>
+                </div>
+                <ul className="mt-1.5 flex flex-col divide-y divide-line-soft">
+                  {confirmed.map((p) => (
+                    <ProposalCard key={p.id} p={p} effective={effective} onAction={onAction} />
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {reviewed.length > 0 && (
               <details className={`${card} px-[18px] py-1`}>
                 <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-semibold text-ink">
@@ -637,6 +759,16 @@ export function ReplyMatcher({
             )}
 
             <div className="flex flex-col gap-2 px-0.5 text-sm leading-relaxed text-muted">
+              {(link?.skipped ?? []).length > 0 && (
+                <p data-skipped>
+                  <span className="font-medium text-body">Not answered by the client ({link!.skipped!.length}):</span> {link!.skipped!.join(", ")} · unchanged in the brief
+                </p>
+              )}
+              {(link?.already ?? []).length > 0 && (
+                <p data-already>
+                  <span className="font-medium text-body">Already decided by you:</span> {link!.already!.map((a) => a.label).join(", ")} · the client sent the same change again, nothing was added twice
+                </p>
+              )}
               {(last.unused ?? []).length > 0 && (
                 <p data-unused>
                   <span className="font-medium text-body">Not matched:</span> {quoted(last.unused)} · check {last.unused.length === 1 ? "it" : "these"} yourself; nothing was changed

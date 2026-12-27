@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { REPLY_TTL_DAYS } from "@/lib/confirm-send";
 import { InputScreen } from "@/components/InputScreen";
 import { FAQ, GEMINI_TERMS, PRIVACY, STORY } from "@/components/LandingStory";
 import { analyzeText, matchText } from "@/lib/api-client";
@@ -122,7 +123,8 @@ describe("FAQ and Privacy: no numbers that could drift from the data", () => {
   it("the privacy facts match the code: the cache lifetime, local-only briefs, the free-tier terms link", () => {
     const text = PRIVACY.map((p) => textOf(renderToStaticMarkup(createElement("p", null, p.body)))).join(" ");
     expect(text).toContain(`up to ${CACHE_TTL_MS / 3_600_000} hours`);
-    for (const n of text.match(/\d+/g) ?? []) expect([String(CACHE_TTL_MS / 3_600_000)]).toContain(n);
+    for (const n of text.match(/\d+/g) ?? []) expect([String(CACHE_TTL_MS / 3_600_000), String(REPLY_TTL_DAYS)]).toContain(n);
+    expect(text).toContain(`for up to ${REPLY_TTL_DAYS} days`); // a client's reply to a confirmation link
     expect(text).toContain("local storage");
     expect(text).toContain("avoid pasting confidential or personal details");
     expect(renderToStaticMarkup(createElement("p", null, PRIVACY.at(-1)!.body))).toContain(`href="${GEMINI_TERMS}"`);

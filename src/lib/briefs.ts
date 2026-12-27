@@ -3,6 +3,8 @@ import { loadDraft, looksLikeAnalysis, looksLikeEdits, looksLikeReplies, without
 import { isExampleRequest } from "./example";
 import { EMPTY_REPLIES, withReplies, type ReplyState } from "./reply";
 import type { AnalyzeResponse } from "./types";
+import { UNTITLED } from "./brief-title";
+import type { ConfirmationState } from "./confirmation";
 
 /**
  * "My briefs": every analysed request, saved only in this browser
@@ -25,6 +27,8 @@ export interface SavedBrief {
   messageCopiedAt?: string;
   /** When the last client reply was matched. */
   lastReplyAt?: string;
+  /** Confirmation links made for this brief and the replies read from them (agreement state). */
+  confirmation?: ConfirmationState;
 }
 
 export interface BriefStore {
@@ -70,7 +74,7 @@ export function newBriefId(): string {
 export function defaultTitle(request: string, analysis: AnalyzeResponse): string {
   if (isExampleRequest(request)) return EXAMPLE_TITLE;
   const name = projectName(buildBriefDoc(analysis, EMPTY_EDITS));
-  return name === "Untitled project" ? "Untitled brief" : name;
+  return name === "Untitled project" ? UNTITLED : name;
 }
 
 function parseBrief(v: unknown): SavedBrief | null {
@@ -87,7 +91,12 @@ function parseBrief(v: unknown): SavedBrief | null {
     replies: looksLikeReplies(v.replies) ? v.replies : EMPTY_REPLIES,
     ...(isIso(v.messageCopiedAt) && { messageCopiedAt: v.messageCopiedAt }),
     ...(isIso(v.lastReplyAt) && { lastReplyAt: v.lastReplyAt }),
+    ...(looksLikeConfirmation(v.confirmation) && { confirmation: v.confirmation }),
   };
+}
+
+function looksLikeConfirmation(v: unknown): v is ConfirmationState {
+  return isObject(v) && Array.isArray(v.shares) && Array.isArray(v.replies);
 }
 
 function parseStore(raw: string | null | undefined): BriefStore | null {
@@ -231,6 +240,7 @@ export function mergeExampleCopies(store: BriefStore): BriefStore {
   if (!keep) {
     delete merged.messageCopiedAt;
     delete merged.lastReplyAt;
+    delete merged.confirmation;
   }
   const removed = new Set(copies.map((b) => b.id));
   const briefs = [merged, ...store.briefs.filter((b) => !removed.has(b.id))];
@@ -238,7 +248,7 @@ export function mergeExampleCopies(store: BriefStore): BriefStore {
   return { ...store, currentId, briefs };
 }
 
-type BriefPatch = Partial<Pick<SavedBrief, "request" | "analysis" | "edits" | "replies" | "messageCopiedAt">>;
+type BriefPatch = Partial<Pick<SavedBrief, "request" | "analysis" | "edits" | "replies" | "messageCopiedAt" | "confirmation">>;
 
 /**
  * Autosave of the open brief. updatedAt changes only when something really
@@ -275,6 +285,8 @@ export function duplicateBrief(store: BriefStore, id: string, now: Date = new Da
   if (!original || store.briefs.length >= MAX_BRIEFS) return null;
   const at = now.toISOString();
   const copy: SavedBrief = { ...structuredClone(original), id: newId, title: `Copy of ${original.title}`, createdAt: at, updatedAt: at };
+  // The client's link stays with the original: its reply arrives there, not twice.
+  if (copy.confirmation) copy.confirmation.shares = copy.confirmation.shares.map((s) => ({ ...s, linkId: undefined, key: undefined }));
   return { ...store, briefs: [copy, ...store.briefs] };
 }
 
@@ -295,7 +307,8 @@ export function briefStatus(brief: SavedBrief): BriefStatus {
   if (pending > 0) return { kind: "review", label: `${pending} update${pending === 1 ? "" : "s"} to review`, pending };
   const doc = buildBriefDoc(withReplies(brief.analysis, brief.replies), brief.edits);
   if (!doc.questions.some((q) => !q.answeredIn)) return { kind: "ready", label: "Brief ready" };
-  const copied = brief.messageCopiedAt;
+  // Sent to the client: the questions copied, or a confirmation link shared, whichever is later.
+  const copied = [brief.messageCopiedAt, brief.confirmation?.shares.at(-1)?.sentAt].filter((t) => t !== undefined).sort().at(-1);
   if (copied && (!brief.lastReplyAt || brief.lastReplyAt < copied)) return { kind: "waiting", label: "Waiting for reply" };
   // After a reply, what is still open is a follow-up.
   return { kind: "send", label: brief.replies.texts.length > 0 ? "Follow-up questions to send" : "Questions to send" };
@@ -318,6 +331,15 @@ export function formatDayTime(iso: string): string {
 }
 
 /** "New request": closes the open brief, which stays in the list. Nothing is deleted. */
+/** "10:42" today, "21 Dec, 10:42" on any other day. */
+export function shortTime(iso: string, now: Date = new Date()): string {
+  const full = formatDayTime(iso);
+  const time = full.slice(full.lastIndexOf(",") + 2);
+  const day = formatDay(iso);
+  if (day === formatDay(now.toISOString())) return time;
+  return `${day.replace(new RegExp(` ${now.getFullYear()}$`), "")}, ${time}`;
+}
+
 export function startNewRequest(store: BriefStore): BriefStore {
   return { ...store, currentId: null, pendingRequest: "" };
 }
@@ -332,12 +354,14 @@ export function openingState(
   store: BriefStore,
   params: { get(name: string): string | null; has(name: string): boolean },
 ): {
-  intent: { open: string | null; fresh: boolean; example: boolean };
+  intent: { open: string | null; fresh: boolean; example: boolean; confirmationDemo: boolean };
   brief: SavedBrief | null;
   text: string;
   restored: boolean;
 } {
-  const intent = { open: params.get("brief"), fresh: params.has("new") || params.has("example"), example: params.has("example") };
+  // /?demo=confirmation: the bakery example with its confirmation link already shared (confirm-demo.ts).
+  const confirmationDemo = params.get("demo") === "confirmation";
+  const intent = { open: params.get("brief"), fresh: params.has("new") || params.has("example") || confirmationDemo, example: params.has("example"), confirmationDemo };
   if (intent.fresh) return { intent, brief: null, text: "", restored: false };
   const brief = store.briefs.find((b) => b.id === (intent.open ?? store.currentId)) ?? null;
   if (intent.open) return { intent, brief, text: brief?.request ?? "", restored: false };

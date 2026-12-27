@@ -1,7 +1,7 @@
 import { RATE_LIMITED, type RateLimitedResponse } from "./rate-limit-message";
 
 /**
- * Server-only. Per-IP sliding-window limits for the AI routes, held in
+ * Server-only. Per-IP sliding-window limits for the AI routes and the confirmation replies, held in
  * memory per server instance: a soft guard against one network burning the
  * Gemini quota, not a hard quota (see README, Known limitations).
  * Nothing here is logged: no IP, no request text.
@@ -16,6 +16,10 @@ export const RATE_LIMITS = {
   "read-screenshot": 10,
   transcribe: 10,
   ask: 20,
+  "confirm-reply": 20,
+  "confirm-seen": 30,
+  // A shared brief asks every 20 s (30 in the window): room for a few open tabs behind one network.
+  "confirm-reply-read": 150,
 } as const;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;

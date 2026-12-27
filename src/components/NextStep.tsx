@@ -75,7 +75,7 @@ export function NextStep(props: NextStepProps) {
       )}
       {step === "brief" && (
         <>
-          <p className="text-[15px] text-body">No questions are waiting to be sent. Open the brief to check it, then copy or download it.</p>
+          <p className="text-[15px] text-body">No questions are waiting to be sent. Open the brief and share it with your client to confirm.</p>
           <button type="button" className={wide} onClick={onOpenBrief}>
             Open the final brief <span aria-hidden>→</span>
           </button>

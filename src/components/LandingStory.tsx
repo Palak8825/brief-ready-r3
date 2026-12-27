@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { SAMPLE_FRAGMENT } from "@/lib/confirm-link";
 import { ClientMessage } from "@/components/ClientMessage";
 import { btnSecondary, monoLabel, pageTitle, Pill } from "@/components/ui";
 import { exampleStory, type ExampleStory } from "@/lib/example-story";
@@ -107,6 +108,9 @@ export function Walkthrough({ story = STORY }: { story?: ExampleStory | null }) 
                 {paused ? "Play" : "Pause"}
               </button>
             )}
+            <a href={`/confirm#${SAMPLE_FRAGMENT}`} data-client-sample className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline underline-offset-4 pointer-fine:min-h-9">
+              See what your client sees <span aria-hidden className="ml-1">→</span>
+            </a>
           </div>
         </div>
 
@@ -176,11 +180,11 @@ export const GEMINI_TERMS = "https://ai.google.dev/gemini-api/terms";
 export const PRIVACY: { title: string; body: ReactNode }[] = [
   {
     title: "In your browser",
-    body: "Briefs are saved in this browser’s local storage only. Delete any of them from My briefs.",
+    body: "Briefs are saved in this browser’s local storage only. Delete any of them from My briefs. A confirmation link carries the brief inside itself: the brief travels inside the link and is never stored on our server. Anyone with the link can read it.",
   },
   {
     title: "On our server",
-    body: "There is no database, and nothing is written to disk: not the brief, chats, audio or screenshots. To skip repeat AI calls, results stay in memory for up to 24 hours, then are dropped. A WhatsApp chat export is opened in your browser; only the messages you check are sent.",
+    body: "We store only the client’s reply to a confirmation link, with the name they typed and when they first opened it, for up to 7 days, so you can see it. If you turn a link off, we keep only a note of that, for as long. Never the brief, chats, audio or screenshots. To skip repeat AI calls, results stay in memory for up to 24 hours, then are dropped. A WhatsApp chat export is opened in your browser; only the messages you check are sent.",
   },
   {
     title: "AI providers",
@@ -244,6 +248,10 @@ export const FAQ: [string, string][] = [
   ],
   ["Does it mix up my lines with the client’s?", "No. In a two-sided chat, your own lines are context only, never evidence."],
   ["Do I need an account?", "No. Briefs are saved in this browser only."],
+  [
+    "How does my client confirm the brief?",
+    "Share for confirmation makes a link. Your client sees each item beside their own words, marks it correct or to be changed, and sends one reply back; no account needed. The reply appears in your Client reply tab by itself, and you accept or reject each change. The brief travels inside the link and is never stored on our server. Anyone with the link can read it. We store only the client’s reply, for up to seven days, so you can see it.",
+  ],
   [
     "Can I use voice notes and screenshots?",
     "Yes. Add a Hinglish or English voice note and a few chat screenshots. BriefReady writes out the voice note (Sarvam AI, or Gemini if Sarvam can’t take it), merges overlapping screenshots and lists everything in order. You fix any word before analysis, and every item shows where it came from: the voice note, or the screenshot and line. The audio is not stored.",

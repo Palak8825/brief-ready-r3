@@ -6,6 +6,8 @@ import { ReplyMatcher } from "@/components/ReplyMatcher";
 import { SourceProvider, useOptionalHighlight } from "@/components/SourceHighlight";
 import { SourceLabels } from "@/components/SourceLabels";
 import { card, monoLabel } from "@/components/ui";
+import { shortTime } from "@/lib/briefs";
+import type { ReplySource } from "@/lib/reply-media";
 import { relabel } from "@/lib/conversation";
 import type { ReplyTourCommand } from "@/lib/guided-tour";
 import { segmentToned, type ToneSpan } from "@/lib/highlight";
@@ -19,7 +21,10 @@ export interface ReplyProps {
   /** "Match client reply" was pressed on the Brief tab: focus the reply box. */
   replyOpen: boolean;
   onReplyOpenChange: (open: boolean) => void;
-  onMatchReply: (reply: string) => Promise<void>;
+  /** Resolves with a line to show when there was nothing to add ("Already applied…"). */
+  onMatchReply: (reply: string, sources?: readonly ReplySource[]) => Promise<string | void>;
+  /** A confirmation link is out and not answered yet. */
+  waitingForReply?: boolean;
   onReplyAction: (action: ReplyAction) => void;
   /** Switches to the Brief tab. */
   onOpenBrief?: () => void;
@@ -129,6 +134,7 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
           focusRequested={reply.replyOpen}
           onFocusHandled={() => reply.onReplyOpenChange(false)}
           onMatch={reply.onMatchReply}
+          waitingForReply={reply.waitingForReply}
           onAction={reply.onReplyAction}
           onOpenBrief={reply.onOpenBrief}
           sampleReply={reply.sampleReply}
@@ -141,6 +147,14 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
                   <h2 id="reply-lines-heading" className={`${monoLabel} text-muted`}>
                     Client’s reply · {replies.sentences.some((s) => s.source) ? `${ids.length} ${ids.length === 1 ? "line" : "lines"}` : ids.length > 1 ? `${ids[0]}–${ids.at(-1)}` : ids[0]}
                   </h2>
+                  {replies.last?.confirmation?.receivedAt ? (
+                    <span data-received className="inline-flex items-center gap-1.5 text-[13px] text-ok-dot">
+                      <span aria-hidden className="size-1.5 rounded-full bg-ok-dot" />
+                      Received from your link · {shortTime(replies.last.confirmation.receivedAt)}
+                    </span>
+                  ) : (
+                    replies.last?.confirmation && <span className="text-xs text-muted">via confirmation link</span>
+                  )}
                 </div>
                 <ol className="flex flex-col gap-2 text-[15px] leading-relaxed text-ink">
                   <Words sentences={replies.sentences} spans={replyLineSpans(replies, result.items)} />
