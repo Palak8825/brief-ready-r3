@@ -11,7 +11,7 @@ const NAV: [string, string][] = [
 
 export function LandingHeader() {
   return (
-    <header className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-1 px-5 py-4 text-sm">
+    <header className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-1 max-sm:gap-x-2 px-5 py-4 text-sm">
       <Wordmark />
       <nav aria-label="On this page" className="flex items-center gap-x-5 max-sm:order-last max-sm:w-full sm:ml-auto sm:gap-x-6">
         {NAV.map(([href, label]) => (
@@ -21,10 +21,10 @@ export function LandingHeader() {
         ))}
       </nav>
       <div className="flex items-center gap-2 max-sm:ml-auto">
-        <a href="/confirm" data-client-link className="inline-flex min-h-11 items-center rounded-full border border-ink px-4 font-medium text-ink hover:bg-white pointer-fine:min-h-[34px]">
+        <a href="/confirm" data-client-link className="inline-flex min-h-11 items-center rounded-full border border-ink px-4 font-medium max-sm:px-3 text-ink hover:bg-white pointer-fine:min-h-[34px]">
           I’m a client
         </a>
-        <a href="/judges" data-judges-link className="inline-flex min-h-11 items-center rounded-full border border-ink px-4 font-medium text-ink hover:bg-white pointer-fine:min-h-[34px]">
+        <a href="/judges" data-judges-link className="inline-flex min-h-11 items-center rounded-full border border-ink px-4 font-medium max-sm:px-3 text-ink hover:bg-white pointer-fine:min-h-[34px]">
           For judges
         </a>
       </div>
