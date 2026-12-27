@@ -905,7 +905,9 @@ describe("My briefs dashboard", () => {
     const [b] = briefs(1);
     const card = textOf(dash([{ ...b, lastReplyAt: "2026-12-21T10:00:00Z" }]));
     expect(card).toContain("Brief 1");
-    expect(card).toMatch(/Created 21 Dec 2026 · Updated 21 Dec 2026, \d\d:\d\d · Last reply 21 Dec 2026/);
+    expect(card).toMatch(/Created 21 Dec 2026 · Updated 21 Dec 2026, \d\d:\d\d/);
+    // The last thing that happened, first: the reply, not only its date.
+    expect(card).toMatch(/Client replied · \S/);
     const a = analysis();
     expect(card).toContain(`${a.resolution.num} of ${a.resolution.den} decisions settled`);
     expect(card).toContain("Questions to send");

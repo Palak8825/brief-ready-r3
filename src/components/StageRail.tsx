@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, FileText, Plus } from "@/components/icons";
-import Link from "next/link";
+import { Check, Clock, Lightbulb, MessageCircleQuestionMark } from "@/components/icons";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { View } from "@/components/AppHeader";
-import { card } from "@/components/ui-classes";
+import type { AskState } from "@/components/AskBrief";
+import { card, railGroup, railLink, railRow, railTint as tint } from "@/components/ui-classes";
+import { WorkspaceNav } from "@/components/WorkspaceNav";
 
 const WIDE = "(min-width: 1024px)";
 const subscribeWide = (changed: () => void) => {
@@ -70,14 +71,24 @@ const Mark = ({ stage, here, n }: { stage: Stage; here: boolean; n: number }) =>
 );
 
 const anchorOf = (id: Stage["id"]) => (id === "reply" ? "tab-reply" : id === "brief" ? "tab-brief" : undefined);
-const railRow = "flex min-h-11 w-full items-center gap-3 rounded-[10px] px-2.5 text-left text-[15px] font-medium";
-const tint = (here: boolean, done = false) => (here ? "bg-selected text-ink" : `${done ? "text-body" : "text-muted"} hover:bg-field hover:text-ink`);
 
-/** Desktop: the four stages down the left, each with its state. Every stage can always be opened: nothing is locked. */
-export function StageRail({ view, status, onView, onSend, onNewBrief, briefCount = 0 }: StagesProps & { onNewBrief: () => void; briefCount?: number }) {
+interface RailProps extends StagesProps {
+  onNewBrief: () => void;
+  briefCount?: number;
+  onAsk: () => void;
+  ask: AskState;
+  /** Opens the Decision history on the Brief. Absent: the brief isn't saved, so it has none. */
+  onHistory?: () => void;
+  onName?: (name: string) => void;
+}
+
+/** Desktop: this brief's four stages down the left, each with its state, then what else belongs to it, then the workspace. Nothing is locked. */
+export function StageRail({ view, status, onView, onSend, onNewBrief, briefCount = 0, onAsk, ask, onHistory, onName }: RailProps) {
+  const icon = "mx-1 size-4 shrink-0";
   return (
-    <aside data-stage-rail className="sticky top-[76px] flex w-[220px] shrink-0 flex-col gap-3 self-start print:hidden">
+    <aside data-stage-rail className="sticky top-[76px] flex max-h-[calc(100dvh-84px)] w-[220px] shrink-0 flex-col gap-2 self-start overflow-y-auto pb-1 [scrollbar-width:thin] print:hidden">
       <nav aria-label="Stages" className={`${card} p-2`}>
+        <p className={railGroup}>This brief</p>
         <ol className="flex flex-col gap-0.5">
           {stagesOf(status).map((s, i) => {
             const here = s.id === view;
@@ -95,24 +106,26 @@ export function StageRail({ view, status, onView, onSend, onNewBrief, briefCount
             );
           })}
         </ol>
-        {/* Not a stage: BriefReady's own ideas, apart from the client's words. */}
-        <button type="button" aria-current={view === "suggestions" ? "step" : undefined} className={`${railRow} mt-1 border-t border-line-soft ${tint(view === "suggestions")}`} onClick={() => onView("suggestions")}>
-          <span className="flex-1 pl-9">Suggestions</span>
-          {status.suggestions > 0 && <Badge count={status.suggestions} title={SUGGESTIONS_TITLE} />}
-        </button>
+        {/* Not stages: BriefReady's own ideas (apart from the client's words), questions about this brief, and how it got here. */}
+        <div className="mt-1 flex flex-col gap-0.5 border-t border-line-soft pt-1">
+          <button type="button" aria-current={view === "suggestions" ? "step" : undefined} className={`${railLink} ${tint(view === "suggestions")}`} onClick={() => onView("suggestions")}>
+            <Lightbulb aria-hidden className={icon} />
+            <span className="flex-1">Suggestions</span>
+            {status.suggestions > 0 && <Badge count={status.suggestions} title={SUGGESTIONS_TITLE} />}
+          </button>
+          <button type="button" data-ask-open aria-expanded={ask === "open"} className={`${railLink} ${tint(false)}`} onClick={onAsk}>
+            <MessageCircleQuestionMark aria-hidden className={icon} />
+            {ask === "failed" ? "Couldn’t load. Try again" : "Ask your brief"}
+          </button>
+          {onHistory && (
+            <button type="button" className={`${railLink} ${tint(false)}`} onClick={onHistory}>
+              <Clock aria-hidden className={icon} />
+              Decision history
+            </button>
+          )}
+        </div>
       </nav>
-      <div className="flex flex-col gap-0.5 px-2">
-        <Link href="/briefs" className={`${railRow} ${tint(false)}`}>
-          <FileText aria-hidden className="mx-1 size-4 shrink-0" />
-          <span className="flex-1">All briefs</span>
-          {briefCount > 0 && <span className="text-sm">{briefCount}</span>}
-        </Link>
-        {/* Nothing is lost: the open brief stays under All briefs, so no confirmation. */}
-        <button type="button" className={`${railRow} ${tint(false)}`} onClick={onNewBrief}>
-          <Plus aria-hidden className="mx-1 size-4 shrink-0" />
-          New brief
-        </button>
-      </div>
+      <WorkspaceNav briefCount={briefCount} onNewBrief={onNewBrief} onName={onName} />
     </aside>
   );
 }

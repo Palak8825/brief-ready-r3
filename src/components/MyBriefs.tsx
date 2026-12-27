@@ -4,46 +4,38 @@ import { FileText, Search } from "@/components/icons";
 import Link from "next/link";
 import { use, useEffect, useState, type FormEvent } from "react";
 import { browser } from "react-dom";
-import { BriefsTop, StorageNote } from "@/components/BriefsShell";
-import { downloadText } from "@/components/export";
+import { BriefsFrame, BriefsTop, StorageNote } from "@/components/BriefsShell";
+import { Backup, useBackup, type BackupActions } from "@/components/Backup";
 import { btnMuted, btnPrimary, btnQuiet, btnSecondary, EmptyState, Pill, type Tone } from "@/components/ui";
 import {
   briefSettled,
-  briefStatus,
   byUpdated,
-  deleteAllBriefs,
   deleteBrief,
   duplicateBrief,
-  exportBriefs,
   formatDay,
   formatDayTime,
-  importBriefs,
-  importLine,
-  MAX_BACKUP_BYTES,
   MAX_BRIEFS,
-  parseBackup,
   readStore,
   renameBrief,
   SAVE_ERROR,
   updateStore,
-  type BriefStatus,
   type BriefStore,
   type SavedBrief,
 } from "@/lib/briefs";
+import { FILTERS, inFilter, lastActivity, standingOf, timeAgo, type FilterId, type Standing } from "@/lib/brief-home";
 import { browserStorage } from "@/lib/draft";
 
 /** Search appears once there are more than this many briefs. */
 export const SEARCH_FROM = 6;
 
-export const BACKUP_NOTE = "The file holds your clients’ words and your sign-off links. Keep it private.";
-export const BACKUP_WRONG = "That isn’t a BriefReady backup. Choose the .json file you got from Export all.";
 export const DELETE_CONFIRM = "Delete this brief? This can't be undone.";
 
-const STATUS_TONE: Record<BriefStatus["kind"], Tone> = {
+const STATUS_TONE: Record<Standing["kind"], Tone> = {
   send: "added",
   waiting: "dormant",
   review: "unclear",
   ready: "confirmed",
+  agreed: "confirmed",
 };
 
 /** /briefs: renders only in the browser, because the briefs live in localStorage. */
@@ -59,43 +51,26 @@ export default function MyBriefs() {
     setStore(readStore(browserStorage()));
   }, []);
 
-  const [imported, setImported] = useState<string | null>(null);
-
-  async function restore(file: File) {
-    const backup = file.size > MAX_BACKUP_BYTES ? null : parseBackup(await file.text());
-    if (!backup) {
-      setImported(BACKUP_WRONG);
-      return;
-    }
-    let line = "";
-    change((s) => {
-      const next = importBriefs(s, backup.briefs);
-      line = importLine(next.count, backup.unreadable);
-      return next.store;
-    });
-    setImported(line);
-  }
-
   function change(fn: (s: BriefStore) => BriefStore) {
     const { store: next, result } = updateStore(browserStorage(), fn);
     setStore(next);
     setSaveError(result.ok ? null : SAVE_ERROR[result.reason]);
   }
 
+  const backup = useBackup(change);
+  // "Settings & backup" in the rail works on the same saved briefs.
+  const reread = () => setStore(readStore(browserStorage()));
+
   return (
     <BriefsDashboard
       briefs={store.briefs}
+      currentId={store.currentId}
       saveError={saveError}
       onRename={(id, title) => change((s) => renameBrief(s, id, title))}
       onDuplicate={(id) => change((s) => duplicateBrief(s, id) ?? s)}
       onDelete={(id) => change((s) => deleteBrief(s, id))}
-      onExport={() => downloadText(`briefready-briefs-${new Date().toISOString().slice(0, 10)}.json`, exportBriefs(readStore(browserStorage()).briefs), "application/json")}
-      onImport={(file) => void restore(file)}
-      importNote={imported}
-      onDeleteAll={() => {
-        setImported(null);
-        change(deleteAllBriefs);
-      }}
+      backup={backup}
+      onSettingsClosed={reread}
     />
   );
 }
@@ -103,34 +78,36 @@ export default function MyBriefs() {
 /** The dashboard itself, from props (rendered by the tests). */
 export function BriefsDashboard({
   briefs,
+  currentId = null,
   saveError = null,
   onRename,
   onDuplicate,
   onDelete,
-  onExport,
-  onImport,
-  onDeleteAll,
-  importNote = null,
+  backup,
+  onSettingsClosed,
 }: {
   briefs: readonly SavedBrief[];
+  /** The brief open on the main page: one click away in the rail. */
+  currentId?: string | null;
   saveError?: string | null;
   onRename: (id: string, title: string) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
-  onExport?: () => void;
-  onImport?: (file: File) => void;
-  onDeleteAll?: () => void;
-  /** What the last import did, or why it couldn't. */
-  importNote?: string | null;
+  backup?: BackupActions;
+  /** Settings was closed: briefs may have been imported or deleted there. */
+  onSettingsClosed?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const searchable = briefs.length >= SEARCH_FROM;
   const q = searchable ? query.trim().toLowerCase() : "";
-  const shown = byUpdated(briefs).filter((b) => !q || b.title.toLowerCase().includes(q));
+  const [filter, setFilter] = useState<FilterId>("all");
+  const listed = byUpdated(briefs).map((brief) => ({ brief, standing: standingOf(brief) }));
+  const shown = listed.filter((b) => inFilter(filter, b.standing) && (!q || b.brief.title.toLowerCase().includes(q)));
+  const open = briefs.find((b) => b.id === currentId);
   const full = briefs.length >= MAX_BRIEFS;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1180px] flex-col px-[5%] pb-16 break-words">
+    <BriefsFrame count={briefs.length} open={open} onSettingsClosed={onSettingsClosed}>
       <BriefsTop count={briefs.length > 0 && <span className="text-muted"> ({briefs.length})</span>}>
         {searchable && (
           <label className="flex w-full flex-col gap-1 sm:w-72">
@@ -169,99 +146,66 @@ export function BriefsDashboard({
               {MAX_BRIEFS} briefs is the most this browser keeps. A new analysis replaces the one untouched longest; delete briefs you no longer need to keep it.
             </p>
           )}
+          <div role="group" aria-label="Show" data-brief-filters className="mt-5 flex flex-wrap gap-2">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                data-filter={f.id}
+                aria-pressed={filter === f.id}
+                onClick={() => setFilter(f.id)}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium pointer-fine:min-h-9 ${filter === f.id ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-body hover:bg-field hover:text-ink"}`}
+              >
+                {f.label} <span className={filter === f.id ? "" : "text-muted"}>{listed.filter((b) => inFilter(f.id, b.standing)).length}</span>
+              </button>
+            ))}
+          </div>
           {shown.length === 0 ? (
-            <div className="mt-8">
-              <EmptyState icon={Search} title={`No briefs match “${query.trim()}”.`}>
-                <button type="button" className={btnSecondary} onClick={() => setQuery("")}>
-                  Clear the search
+            <div className="mt-5">
+              <EmptyState icon={q ? Search : FileText} title={q ? `No briefs match “${query.trim()}”.` : FILTERS.find((f) => f.id === filter)!.none}>
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  onClick={() => {
+                    setQuery("");
+                    setFilter("all");
+                  }}
+                >
+                  Show all briefs
                 </button>
               </EmptyState>
             </div>
           ) : (
-            <ul className="mt-8 grid gap-4 md:grid-cols-2">
-              {shown.map((b) => (
-                <BriefCard key={b.id} brief={b} canDuplicate={!full} onRename={onRename} onDuplicate={onDuplicate} onDelete={onDelete} />
+            <ul className="mt-5 grid gap-4 md:grid-cols-2">
+              {shown.map(({ brief, standing }) => (
+                <BriefCard key={brief.id} brief={brief} standing={standing} canDuplicate={!full} onRename={onRename} onDuplicate={onDuplicate} onDelete={onDelete} />
               ))}
             </ul>
           )}
         </>
       )}
 
-      {onExport && onImport && onDeleteAll && <Backup count={briefs.length} note={importNote} onExport={onExport} onImport={onImport} onDeleteAll={onDeleteAll} />}
-
-      <StorageNote />
-    </div>
-  );
-}
-
-/** Your data in your hands: a backup file, bringing it back, and clearing everything. */
-function Backup({ count, note, onExport, onImport, onDeleteAll }: { count: number; note: string | null; onExport: () => void; onImport: (file: File) => void; onDeleteAll: () => void }) {
-  const [confirming, setConfirming] = useState(false);
-  const all = count === 1 ? "your 1 brief" : `all ${count} briefs`;
-  return (
-    <section data-backup aria-labelledby="backup-heading" className="mt-12 flex flex-col gap-2">
-      <h2 id="backup-heading" className="text-[17px] font-semibold text-ink">
-        Back up or clear
-      </h2>
-      <p className="text-sm text-body">{BACKUP_NOTE}</p>
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        <button type="button" className={btnSecondary} disabled={count === 0} onClick={onExport}>
-          Export all (.json)
-        </button>
-        <label className={`${btnSecondary} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink`}>
-          Import a backup
-          <input
-            type="file"
-            accept=".json,application/json"
-            className="sr-only"
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0];
-              e.currentTarget.value = "";
-              if (file) onImport(file);
-            }}
-          />
-        </label>
-        {count > 0 && !confirming && (
-          <button type="button" className={btnMuted} onClick={() => setConfirming(true)}>
-            Delete all
-          </button>
-        )}
-      </div>
-      {confirming && count > 0 && (
-        <div role="group" aria-label="Confirm delete all" className="flex flex-wrap items-center gap-2 self-start rounded-lg border border-out-line bg-out-card px-3 py-2 text-sm text-out-fg">
-          <span className="mr-1">Delete {all} from this browser? This can’t be undone. Links you shared keep working until they expire.</span>
-          <button
-            type="button"
-            className="min-h-11 rounded-lg bg-out-fg px-3 font-semibold text-white"
-            onClick={() => {
-              setConfirming(false);
-              onDeleteAll();
-            }}
-          >
-            Delete {all}
-          </button>
-          <button type="button" className="min-h-11 rounded-lg border border-line-strong bg-white px-3 text-ink" onClick={() => setConfirming(false)}>
-            Cancel
-          </button>
+      {backup && (
+        <div className="mt-12">
+          <Backup count={briefs.length} {...backup} />
         </div>
       )}
-      {note && (
-        <p role="status" data-import-note className="text-sm font-medium text-ink">
-          {note}
-        </p>
-      )}
-    </section>
+
+      <StorageNote />
+    </BriefsFrame>
   );
 }
 
 function BriefCard({
   brief,
+  standing,
   canDuplicate,
   onRename,
   onDuplicate,
   onDelete,
 }: {
   brief: SavedBrief;
+  standing: Standing;
   canDuplicate: boolean;
   onRename: (id: string, title: string) => void;
   onDuplicate: (id: string) => void;
@@ -269,7 +213,7 @@ function BriefCard({
 }) {
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const status = briefStatus(brief);
+  const activity = lastActivity(brief);
   const settled = briefSettled(brief);
 
   function submitRename(e: FormEvent<HTMLFormElement>) {
@@ -306,13 +250,15 @@ function BriefCard({
         ) : (
           <h2 className="min-w-0 flex-[1_1_12rem] text-lg leading-snug font-semibold text-ink">{brief.title}</h2>
         )}
-        <Pill tone={STATUS_TONE[status.kind]}>{status.label}</Pill>
+        <Pill tone={STATUS_TONE[standing.kind]}>{standing.label}</Pill>
       </div>
+      <p data-activity className="text-[15px] text-body">
+        {activity.text} <span className="text-muted">· {timeAgo(activity.at)}</span>
+      </p>
       <p className="text-sm text-muted">
         Created {formatDay(brief.createdAt)} · Updated {formatDayTime(brief.updatedAt)}
-        {brief.lastReplyAt && <> · Last reply {formatDay(brief.lastReplyAt)}</>}
       </p>
-      <p className="font-mono text-[13px] text-body">
+      <p className="text-sm text-body">
         {settled.num} of {settled.den} decisions settled
       </p>
       {confirming ? (

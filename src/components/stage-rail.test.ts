@@ -17,12 +17,17 @@ describe("the stage rail (1024 px and wider)", () => {
     ["everything agreed", { sent: true, ready: true, replies: 1, agreed: true }, "Review ✓ | Send ✓ | Client reply ✓ | Brief ✓"],
   ])("%s", (_, status, expected) => expect(row(status)).toBe(expected));
 
-  const props = { onView: noop, onSend: noop, onNewBrief: noop };
+  const props = { onView: noop, onSend: noop, onNewBrief: noop, onAsk: noop, ask: "closed" as const, onHistory: noop };
   const rail = (status: Partial<StageStatus>, view: "review" | "suggestions" = "review") => renderToStaticMarkup(createElement(StageRail, { ...props, view, status: at(status), briefCount: 3 }));
 
   it("no stage is ever disabled, and a finished one says so to a screen reader", () => {
     expect(rail({ sent: true })).not.toContain("disabled");
     expect(rail({ sent: true })).toContain("· done");
+  });
+
+  it("two groups: this brief, then the workspace, each item once", () => {
+    const text = rail({ suggestions: 7 }).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    expect(text).toBe("This brief 1 Review 2 Send 3 Client reply 4 Brief Suggestions 7 Ask your brief Decision history Workspace All briefs 3 New brief Trust report For judges Settings &amp; backup");
   });
 
   it("one stage is the current one, and all briefs and a new one are under the stages", () => {

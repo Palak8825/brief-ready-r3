@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { fits, REQUEST, scriptAi, tab, test } from "./fixtures";
 
@@ -109,6 +110,19 @@ test("a demo opened twice is one brief, and an accepted change ends in Agreed", 
   await expect(page.locator("[data-readiness]")).toContainText("still open");
   await expect(page.locator("[data-main-action] button")).toHaveText("Download PDF");
   await expect(page.getByRole("button", { name: "Share for confirmation" })).toHaveCount(1);
+
+  // My briefs: the same frame, and each filter shows its own briefs.
+  await page.goto("/briefs");
+  await expect(page.locator("[data-brief]")).toHaveCount(2);
+  await expect(page.locator("[data-briefs-rail]")).toBeVisible({ visible: page.viewportSize()!.width >= 1024 });
+  await page.locator('[data-filter="agreed"]').click();
+  await expect(page.locator("[data-brief]")).toHaveCount(1);
+  await expect(page.locator("[data-brief]")).toContainText("Client replied");
+  await page.locator('[data-filter="review"]').click();
+  await expect(page.locator("[data-empty]")).toContainText("No updates to review.");
+  await page.getByRole("button", { name: "Show all briefs" }).click();
+  await expect(page.locator("[data-brief]")).toHaveCount(2);
+  expect(await fits(page)).toBe(true);
 });
 
 test("a refresh keeps the tab and the brief; Back leaves nothing broken", async ({ page }) => {
@@ -208,4 +222,73 @@ test("a demo link opens where it says: the example and the logo on Review, the m
   }
   await page.goto("/?demo=mixed");
   await expect(page.getByRole("heading", { name: "Check the conversation" })).toBeInViewport();
+});
+
+test("every item in the rail opens what it names", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 1024, "the rail is for wide screens; phones keep the stage bar and the floating button");
+  const rail = page.locator("[data-stage-rail]");
+  const item = (name: string | RegExp) => rail.getByRole("button", { name }).or(rail.getByRole("link", { name }));
+  await page.goto("/?demo=confirmation&notour");
+  for (const [name, seen] of [
+    [/^Review/, "[data-readiness]"],
+    [/^Send/, "#client-questions"],
+    [/^Client reply/, "#reply"],
+    [/^Brief/, "[data-print-brief]"],
+  ] as const) {
+    await item(name).click();
+    await expect(page.locator(seen).first()).toBeInViewport();
+  }
+  await item(/^Suggestions/).click();
+  await expect(item(/^Suggestions/)).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("[data-print-brief]")).toHaveCount(0);
+
+  // The panel opens from the rail, and closing it leads back there.
+  await expect(page.locator("[data-ask-open]")).toHaveCount(1);
+  await item("Ask your brief").click();
+  await expect(page.getByRole("heading", { name: "Ask your brief" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Ask your brief" })).toHaveCount(0);
+  await expect(item("Ask your brief")).toBeFocused();
+
+  await item("Decision history").click();
+  await expect(page.locator("[data-decision-history]")).toHaveAttribute("open", "");
+  await expect(page.locator("[data-decision-history] summary")).toBeInViewport();
+
+  // Settings: the name is kept, and the backup is the one from My briefs.
+  await item("Settings & backup").click();
+  const settings = page.locator("[data-settings]");
+  await settings.getByLabel("Your name").fill("Asha");
+  await settings.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(settings.getByRole("button", { name: "Saved" })).toBeVisible();
+  const file = page.waitForEvent("download");
+  await settings.getByRole("button", { name: "Export all (.json)" }).click();
+  const backup = await (await file).path();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  await expect(page.locator("[data-prepared-by]")).toContainText("Asha");
+
+  for (const [name, seen] of [
+    ["Trust report", "[data-measure]"],
+    ["For judges", "h1"],
+  ] as const) {
+    await item(name).click();
+    await expect(page).toHaveURL(name === "For judges" ? /\/judges$/ : /\/trust$/);
+    await expect(page.locator(seen).first()).toBeVisible();
+    await page.goBack();
+    await expect(rail).toBeVisible();
+  }
+  await item(/^All briefs/).click();
+  await expect(page.locator("[data-brief]")).toHaveCount(1);
+
+  // The same workspace links there. Delete all, then the backup brings the brief back.
+  const workspace = page.locator("[data-briefs-rail]");
+  await workspace.getByRole("button", { name: "Settings & backup" }).click();
+  await settings.getByRole("button", { name: "Delete all" }).click();
+  await settings.getByRole("button", { name: "Delete your 1 brief" }).click();
+  await settings.locator('input[type="file"]').setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: readFileSync(backup) });
+  await expect(settings.locator("[data-import-note]")).toContainText("1 added");
+  await settings.getByRole("button", { name: "See your briefs" }).click();
+  await expect(page.locator("[data-brief]")).toHaveCount(1);
+  await workspace.getByRole("link", { name: "New brief" }).click();
+  await expect(page.locator("#request, textarea").first()).toBeVisible();
 });
