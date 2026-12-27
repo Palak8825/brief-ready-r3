@@ -957,6 +957,7 @@ export default function BriefApp() {
       ),
     );
   const askState = ask.brief === currentId ? ask.state : "closed";
+  const docked = wide && askState === "open";
   const setAskState = (state: AskState) => setAsk({ brief: currentId, state });
   const action = mainAction();
   const stages = {
@@ -989,7 +990,8 @@ export default function BriefApp() {
 
   return (
     // --bar: how much of the screen's bottom the main action and Ask your brief take, for the toasts above them.
-    <div className="flex flex-1 flex-col [--bar:7rem] lg:[--bar:0rem]">
+    // data-docked: Ask your brief is open at the right (AskPanel, 380 px wide); from 1280 px the page makes room for it.
+    <div data-docked={docked || undefined} className={`flex flex-1 flex-col [--bar:7rem] lg:[--bar:0rem] ${docked ? "[--dock:380px]" : ""}`}>
       <AppHeader
         project={headerTitle(currentId, briefTitle, doc)}
         onRename={renameOpenBrief}
@@ -1014,7 +1016,7 @@ export default function BriefApp() {
         }
       />
       {!wide && <StageBar {...stages} />}
-      <div className={wide ? "mx-auto flex w-full max-w-[1440px] items-start gap-5 px-6 pt-3 print:block print:p-0" : "contents"}>
+      <div className={wide ? `mx-auto flex w-full items-start gap-5 px-6 pt-3 print:block print:p-0 ${docked ? "max-w-[1820px] xl:pr-[404px]" : "max-w-[1440px]"}` : "contents"}>
       {wide && (
         <StageRail
           {...stages}
@@ -1121,6 +1123,7 @@ export default function BriefApp() {
           {view === "brief" && (
             <BriefScreen
               key={nameSet}
+              docked={docked}
               onAskClient={openQuestions}
               result={effective}
               doc={doc}

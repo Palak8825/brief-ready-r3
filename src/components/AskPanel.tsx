@@ -51,10 +51,10 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
     }
   }
 
-  // On a phone the panel covers the page: it steps aside for what it opens.
+  // Until it is docked (1280 px) the panel covers the page: it steps aside for what it opens.
   const leave = (go: () => void) => {
     go();
-    if (window.matchMedia("(max-width: 639px)").matches) onClose();
+    if (window.matchMedia("(max-width: 1279px)").matches) onClose();
   };
   const actions: Actions = { openLine: (id) => leave(() => onOpenLine(id)), openReview: () => leave(onOpenReview), addQuestion: onAddQuestion };
 
@@ -65,7 +65,7 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}
-      className="fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] flex-col rounded-t-2xl border border-line-strong bg-white shadow-lg sm:inset-x-auto sm:right-5 sm:bottom-5 sm:h-[min(640px,85dvh)] sm:w-[420px] sm:rounded-xl print:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] flex-col rounded-t-2xl border border-line-strong bg-white shadow-lg sm:inset-x-auto sm:right-5 sm:bottom-5 sm:h-[min(640px,85dvh)] sm:w-[420px] sm:rounded-xl lg:top-[65px] lg:right-0 lg:bottom-0 lg:h-auto lg:w-[380px] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-line xl:z-20 xl:shadow-none print:hidden"
     >
       <header className="flex items-start justify-between gap-3 border-b border-line px-5 pt-4 pb-3">
         <div>

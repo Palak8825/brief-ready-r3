@@ -705,9 +705,9 @@ export function ReplyMatcher({
 
   // Desktop: the client's words on the left, the updates on the right. Phones: reply lines, updates, then the rest.
   return (
-    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[320px_minmax(0,760px)] xl:grid-rows-[auto_1fr] xl:gap-x-5">
-      {replyLines && <div className="min-w-0 xl:col-start-1 xl:row-start-1">{replyLines}</div>}
-      <div id="client-reply" className="min-w-0 scroll-mt-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+    <div className="grid grid-cols-1 items-start gap-4 roomy:grid-cols-[320px_minmax(0,760px)] roomy:grid-rows-[auto_1fr] roomy:gap-x-5">
+      {replyLines && <div className="min-w-0 roomy:col-start-1 roomy:row-start-1">{replyLines}</div>}
+      <div id="client-reply" className="min-w-0 scroll-mt-4 lg:scroll-mt-20 roomy:col-start-2 roomy:row-span-2 roomy:row-start-1">
         {last ? (
           <section aria-labelledby="reply-heading" data-tour="reply-updates" className="flex flex-col gap-3.5">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -872,7 +872,7 @@ export function ReplyMatcher({
           {pending > 0 ? `${pending} proposed ${pending === 1 ? "update" : "updates"} waiting` : ""}
         </span>
       </div>
-      <div className="flex min-w-0 flex-col gap-4 xl:col-start-1">
+      <div className="flex min-w-0 flex-col gap-4 roomy:col-start-1">
         {originalRequest}
         {last && pasteBox}
       </div>

@@ -48,7 +48,7 @@ export function AppHeader({
 }) {
   return (
     <header className="border-b border-line bg-white print:hidden lg:sticky lg:top-0 lg:z-30">
-      <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:min-h-16">
+      <div className="mx-auto flex w-full max-w-[1440px] in-data-docked:max-w-[1820px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:min-h-16">
         <Wordmark size="md" />
         {/* The project title keeps at least ~14 characters (then an ellipsis; the full name on hover); hidden below 768px. */}
         {wide && onRename ? (

@@ -1,6 +1,23 @@
 @import "tailwindcss";
 
 /*
+ * Two columns inside a brief: from 1280 px, or from 1660 px while "Ask your
+ * brief" is docked beside it (data-docked; the same numbers as useSideRoom).
+ */
+@custom-variant roomy {
+  @media (min-width: 1280px) {
+    &:not([data-docked] *) {
+      @slot;
+    }
+  }
+  @media (min-width: 1660px) {
+    &:is([data-docked] *) {
+      @slot;
+    }
+  }
+}
+
+/*
  * Design tokens (Round 3, design/r3): the one place colours, fonts and radii
  * are set. Neutral ink on a warm canvas; colour is used ONLY for status, plus
  * indigo for what you added yourself.
