@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,240 tests pass** (67 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,258 tests pass** (69 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -84,7 +84,7 @@ Replies were kept in this computer's memory. The same flow through a real Upstas
 
 ## Trust run: 48 messages on the live AI
 
-`npm run eval` sends 48 labelled, made-up client messages through the real pipeline. The full list, with every miss, is in [results.md](eval/results.md) and on `/trust`. The numbers are written by the script. The labels were drafted by Claude Code.
+`npm run eval` sends 48 labelled, made-up client messages through the real pipeline. The full list, with every miss, is in [results.md](eval/results.md) and on `/trust`. The numbers are written by the script. The messages and expected answers were drafted by Claude Code, then reviewed by Palak Agarwal on 27 December 2026: 13 of 48 changed ([the changes](eval/label-review.md)). The run below was scored before that review.
 
 The last run got through 47 of the 48 messages before the free AI limit for the day ran out. The missing one is a message with instructions aimed at the AI.
 
@@ -177,7 +177,11 @@ Each has an automated test. The sign-off fixes, the small talk check and the jud
 | "Partially agreed" after every change was accepted | "Agreed (3 changes accepted)" |
 | "4 of 11 settled" beside 5 Confirmed | "4 of 11 decisions settled". A feature, such as online ordering, is an item but not one of the checklist's decisions, and the info button says so |
 | Every click on a demo added another brief | One brief for each demo, started afresh |
-| The judges' sample link could come back with an earlier reply | Once it is answered, "Open as the client" makes a new link |
+| The judges' sample link could come back with an earlier reply | Once it is answered, "Open as the client" makes a new link; a day later the demo starts afresh |
+| "Agreed" stood beside "Not ready to quote" on the final brief | "Client agreed", then what is still open by name |
+| "Online payments" among the points marked correct, though the client agreed to leave it out | "No online payments" |
+| "Link made 15:55 · Seen 12:33" when the same link was made again later | "Seen 12:33 · Replied 12:33 · Link made again 15:55" |
+| The header said "Paste a reply instead" right above the box, and "Share for confirmation" after the client had agreed | No second button before a reply; "Download PDF" once agreed |
 | The trust report's misses were folded away | "What it got wrong" is on the page, with the reasons and why one message is missing |
 | "Accepted · Undo" covered buttons, the source was repeated on every sentence, and the message scrolled inside the page | All three fixed |
 

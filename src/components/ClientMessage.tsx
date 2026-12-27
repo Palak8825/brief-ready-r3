@@ -91,7 +91,7 @@ export function ClientMessage({
   const all = [...sentences, ...replySentences];
   const spans = [...toneSpans(all, items), ...replyToneSpans(all, proposals, items)];
   const lit = active?.spans ?? [];
-  const marks = markedLines(proposals);
+  const marks = markedLines(proposals, items);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);

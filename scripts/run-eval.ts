@@ -23,6 +23,8 @@ import { geminiReviewSchema, REVIEW_INSTRUCTION } from "../src/lib/review";
 const OUT = "docs/eval/results.json";
 /** Every finished run's table, oldest first: a rule fixed after a run is visible as a new line, not a changed one. */
 const RUNS = "docs/eval/runs.json";
+/** The labels a run was scored with, kept beside it: a later change to the labels never rescores a published run. */
+const LABELS = "docs/eval/results-labels.json";
 const RAW = "docs/eval/plain-raw.json";
 /** Free tier: a pause between messages, so the limit per minute is never the thing being measured. */
 const PAUSE_MS = 11_000;
@@ -37,7 +39,9 @@ if (existsSync(".env.local")) {
   }
 }
 
-const { cases } = JSON.parse(readFileSync("data/eval/cases.json", "utf8")) as { cases: EvalCase[] };
+const labelFile = readFileSync("data/eval/cases.json", "utf8");
+// --score only writes the saved run's table again: with the labels that run had.
+const { cases } = JSON.parse(process.argv.includes("--score") ? readFileSync(LABELS, "utf8") : labelFile) as { cases: EvalCase[] };
 const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -62,6 +66,7 @@ function saved(): EvalRun | null {
 function write(run: EvalRun) {
   const { scores, table } = measures(cases, run);
   writeFileSync(OUT, `${JSON.stringify(run, null, 1)}\n`);
+  if (!process.argv.includes("--score")) writeFileSync(LABELS, labelFile);
   const lines = [
     "# Trust run",
     "",
@@ -73,7 +78,7 @@ function write(run: EvalRun) {
     "",
     "## Messages that weren't fully right",
     "",
-    ...scores.filter((s) => !s.passed).map((s) => `- \`${s.id}\`: ${[...s.rows.filter((r) => !r.ok).map((r) => `${r.decision} expected ${r.expected}, got ${r.actual}`), ...s.invented.map((l) => `confirmed "${l}"`)].join("; ")}`),
+    ...scores.filter((s) => !s.passed).map((s) => `- \`${s.id}\`: ${[...s.rows.filter((r) => !r.ok).map((r) => `${r.decision} expected ${r.expected}, got ${r.actual}${r.note ? ` (${r.note})` : ""}`), ...s.invented.map((l) => `confirmed "${l}"`)].join("; ")}`),
     ...(scores.every((s) => s.passed) ? ["None."] : []),
   ];
   writeFileSync("docs/eval/results.md", `${lines.join("\n")}\n`);
@@ -106,6 +111,7 @@ async function main() {
   const version = codeVersion();
   const before = process.argv.includes("--rest") ? saved() : null;
   if (before && before.codeVersion !== version) throw new Error("The code changed since that run: start a new one");
+  if (before && JSON.stringify(JSON.parse(readFileSync(LABELS, "utf8"))) !== JSON.stringify(JSON.parse(labelFile))) throw new Error("The labels changed since that run: start a new one");
   const run: EvalRun = { ranAt: new Date().toISOString(), model, promptVersion: PROMPT_VERSION, codeVersion: version, actuals: before?.actuals ?? [] };
 
   const waiting = cases.filter((c) => !run.actuals.some((a) => a.id === c.id));

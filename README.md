@@ -94,7 +94,7 @@ Everything here works in the [live app](https://brief-ready-r3.vercel.app). **[R
 
 ## Try it in 60 seconds
 
-Open the [sign-off demo](https://brief-ready-r3.vercel.app/?demo=confirmation). It is a saved example, so it works even when the AI is busy.
+Open the [sign-off demo](https://brief-ready-r3.vercel.app/?demo=confirmation). It is a saved example, so it works even when the AI is busy. Opened it before in this browser? A private window starts it fresh.
 
 1. Click **Try a sample reply**: the client answered your link, and wants one change.
 2. Click **Match client reply**: the change appears beside what they said before.
@@ -179,7 +179,7 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,240 passing** |
+| Unit tests | **1,258 passing** |
 | Browser tests: ten journeys, each on a desktop and a 390 px phone | **20 of 20 passing** |
 | Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **137 of 140** decisions right, **101 of 101** quotes exact. 47 of the 48 messages ran before the day's free limit |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |

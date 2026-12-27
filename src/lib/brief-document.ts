@@ -412,6 +412,9 @@ export function projectNoun(label: string): string | null {
 /** "Cash payment at the counter" → "cash at the counter": the row already says Payment. */
 const paymentPhrase = (value: string) => lowerFirst(value.replace(/\s+payments?\b(?=\s)/i, ""));
 
+/** "Home, Menu, Order and Contact" keeps its capital: lowering only the first of a list of names reads as a slip. */
+const inSentence = (value: string) => (/(?:,|\band)\s+\p{Lu}/u.test(value) ? value : lowerFirst(value));
+
 /** One short sentence per settled decision: "Launch: 15 Jan 2027." "Payment: cash at the counter." "Pickup only." */
 function decisionSentence(d: DecisionRow): string {
   const values = d.settledValues;
@@ -424,7 +427,7 @@ function decisionSentence(d: DecisionRow): string {
     case "fulfilment":
       return values.length === 1 ? `${upperFirst(values[0])} only.` : `${upperFirst(listOf(values))}.`;
     default:
-      return `${d.name}: ${listOf(values.map(lowerFirst))}.`;
+      return `${d.name}: ${listOf(values.map(inSentence))}.`;
   }
 }
 
@@ -555,7 +558,7 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
     questions,
     unticked: open.length - questions.length,
     notes: edits.notes ?? "",
-    original: originalText(analysis, input.replies, markedLines(input.history?.replies.proposals ?? [])),
+    original: originalText(analysis, input.replies, markedLines(input.history?.replies.proposals ?? [], analysis.items)),
     // Only lines this document would otherwise show.
     hidden: doc.lines.filter((l) => l.hidden && (l.section === "deliverables" || l.section === "outOfScope" || l.section === "later" || l.section === "waiting" || l.section === "notes")),
     ...(by && { by }),
@@ -652,7 +655,7 @@ export const questionTag = (q: Pick<DocQuestion, "edited" | "userAdded">): Prove
 /** Why the header's open count is higher than the questions listed ("+2 more open questions, not included in this brief."); null when they match. Screen, print, Copy and .md all use it. */
 export function untickedLine(unticked: number): string | null {
   if (unticked <= 0) return null;
-  return `+${unticked} more open question${unticked === 1 ? "" : "s"}, not included in this brief.`;
+  return unticked === 1 ? "1 more question is open but wasn’t chosen for this list." : `${unticked} more questions are open but weren’t chosen for this list.`;
 }
 
 /** "- Pages: To be confirmed — Missing". */

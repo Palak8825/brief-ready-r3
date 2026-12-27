@@ -39,7 +39,7 @@ import { briefIdFor, capVictim, createBrief, defaultTitle, headerTitle, renameBr
 import { EXAMPLE_REQUEST, isExampleRequest, SAMPLE_REPLY } from "@/lib/example";
 import { conversationText, labelSentences, type ConversationMessage } from "@/lib/conversation";
 import { useScreenTitle } from "@/lib/screen-title";
-import { CAFE_LOGO_REQUEST, confirmationDemo, sampleLinkId, type JudgeDemo } from "@/lib/judge-demo";
+import { CAFE_LOGO_REQUEST, confirmationDemo, sampleLink, type JudgeDemo } from "@/lib/judge-demo";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
 import { dismissExampleBanner, showExampleBanner, startExample } from "@/lib/example-intro";
 import {
@@ -466,6 +466,7 @@ export default function BriefApp() {
     const analysis = precomputedAnalysis(EXAMPLE_REQUEST);
     if (!analysis) return runExample();
     const demo = confirmationDemo(analysis);
+    const sample = sampleLink();
     const id = briefIdFor(EXAMPLE_REQUEST);
     persist((s) => createBrief(s, { request: EXAMPLE_REQUEST, analysis }, new Date(), id).store);
     setCurrentId(id);
@@ -474,7 +475,7 @@ export default function BriefApp() {
     setResult(analysis);
     setEdits(EMPTY_EDITS);
     setReplies(EMPTY_REPLIES);
-    setConfirmation({ ...EMPTY_CONFIRMATION, shares: [{ version: demo.version, sentAt: new Date().toISOString(), refs: demo.refs, linkId: sampleLinkId() }] });
+    setConfirmation({ ...EMPTY_CONFIRMATION, shares: [{ version: demo.version, sentAt: sample.madeAt, refs: demo.refs, linkId: sample.id }] });
     setReplySample(demo.replyText);
     setRestored(false);
     setReplyOpen(true);
@@ -927,7 +928,8 @@ export default function BriefApp() {
     if (firstPending) return [`Review ${pending} update${pending === 1 ? "" : "s"}`, () => openProposal(firstPending.id)];
     if (view === "reply") {
       if (replies.texts.length > 0) return ["Open the final brief", () => setView("brief")];
-      return [waitingForReply ? "Paste a reply instead" : "Paste the client’s reply", openReplyBox];
+      // No reply yet: the box and its own button are right there.
+      return null;
     }
     const step = nextStep({ questions, pendingReplies: pending, messageCopied });
     if (step === "send") return ["Go to the questions", openQuestions];

@@ -33,7 +33,7 @@ import {
 import type { ReplyTourCommand } from "@/lib/guided-tour";
 import { itemValue, LEFT_TO_YOU, NO_VALUE } from "@/lib/brief-document";
 import { suggestedValue } from "@/lib/suggestions";
-import { changedItems } from "@/lib/reply-lines";
+import { changedItems, confirmedName } from "@/lib/reply-lines";
 import { NAMED_DAY_REASON, NEW_YEAR_REASON, type BriefItem } from "@/lib/status";
 import { isFreelancerLine } from "@/lib/sentences";
 import type { AnalyzeResponse } from "@/lib/types";
@@ -200,7 +200,7 @@ function ProposalCard({
         <span aria-hidden className="text-ok-dot">
           ✓
         </span>
-        <span className="font-medium text-ink">{p.label.replace(/^Client confirmed · /, "")}</span>
+        <span className="font-medium text-ink">{confirmedName(p, effective.items)}</span>
         {(p.agreesWith ?? []).map((e) => (
           <span key={e.sentenceId + e.quote} className="text-muted">
             “{e.quote}” <span className="text-xs">{source(e.sentenceId)}</span>

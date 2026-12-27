@@ -32,6 +32,13 @@ export interface Readiness {
   settled: Ratio;
 }
 
+/** "Order handling still open": what a price still waits for, in words that don't argue with "Client agreed". */
+export function stillOpen(blockers: readonly Pick<Blocker, "name">[]): string {
+  if (blockers.length > 3) return `${blockers.length} decisions still open before a quote`;
+  const names = blockers.map((b) => b.name);
+  return `${names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`} still open`;
+}
+
 export function readiness(analysis: AnalyzeResponse, edits: Pick<BriefEdits, "decisions" | "suggestions">): Readiness {
   const needed = NEEDED_TO_QUOTE[typeOf(analysis)];
   const byId = new Map(analysis.items.map((i) => [i.id, i]));

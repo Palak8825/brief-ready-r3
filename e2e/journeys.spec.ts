@@ -104,6 +104,11 @@ test("a demo opened twice is one brief, and an accepted change ends in Agreed", 
   await expect(page.locator("[data-undo]")).toBeVisible();
   await tab(page, /^Brief/).click();
   await expect(page.locator('[data-agreement-record="screen"]')).toContainText("Agreed (1 change accepted)");
+  // Agreed first, then what is open; getting the PDF is the main action, sharing again the second.
+  await expect(page.locator("[data-agreement]")).toHaveText("Client agreed");
+  await expect(page.locator("[data-readiness]")).toContainText("still open");
+  await expect(page.locator("[data-main-action] button")).toHaveText("Download PDF");
+  await expect(page.getByRole("button", { name: "Share for confirmation" })).toHaveCount(1);
 });
 
 test("a refresh keeps the tab and the brief; Back leaves nothing broken", async ({ page }) => {
@@ -136,9 +141,9 @@ test("the stages: the current one is marked, the next one opens, and a refresh s
   await tab(page, /^Client reply/).click();
   await expect(current).toHaveText(/Client reply/);
   await expect(current).toBeInViewport({ ratio: 1 });
-  await expect(action).toHaveText(/Paste the client’s reply/);
-  await action.click();
-  await expect(page.locator("#reply")).toBeFocused();
+  // Before a reply the box and its Match button are the action: no second button for the same thing.
+  await expect(page.locator("#reply")).toBeVisible();
+  await expect(action).toHaveCount(0);
   await page.reload();
   await expect(current).toHaveText(/Client reply/);
   await expect(page.locator("#reply")).toBeVisible();
