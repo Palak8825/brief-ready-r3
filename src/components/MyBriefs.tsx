@@ -4,16 +4,23 @@ import Link from "next/link";
 import { use, useEffect, useState, type FormEvent } from "react";
 import { browser } from "react-dom";
 import { BriefsTop, StorageNote } from "@/components/BriefsShell";
+import { downloadText } from "@/components/export";
 import { btnMuted, btnPrimary, btnQuiet, btnSecondary, Pill, type Tone } from "@/components/ui";
 import {
-  briefScores,
+  briefSettled,
   briefStatus,
   byUpdated,
+  deleteAllBriefs,
   deleteBrief,
   duplicateBrief,
+  exportBriefs,
   formatDay,
   formatDayTime,
+  importBriefs,
+  importLine,
+  MAX_BACKUP_BYTES,
   MAX_BRIEFS,
+  parseBackup,
   readStore,
   renameBrief,
   SAVE_ERROR,
@@ -27,6 +34,8 @@ import { browserStorage } from "@/lib/draft";
 /** Search appears once there are more than this many briefs. */
 export const SEARCH_FROM = 6;
 
+export const BACKUP_NOTE = "The file holds your clients’ words and your sign-off links. Keep it private.";
+export const BACKUP_WRONG = "That isn’t a BriefReady backup. Choose the .json file you got from Export all.";
 export const DELETE_CONFIRM = "Delete this brief? This can't be undone.";
 
 const STATUS_TONE: Record<BriefStatus["kind"], Tone> = {
@@ -49,6 +58,23 @@ export default function MyBriefs() {
     setStore(readStore(browserStorage()));
   }, []);
 
+  const [imported, setImported] = useState<string | null>(null);
+
+  async function restore(file: File) {
+    const backup = file.size > MAX_BACKUP_BYTES ? null : parseBackup(await file.text());
+    if (!backup) {
+      setImported(BACKUP_WRONG);
+      return;
+    }
+    let line = "";
+    change((s) => {
+      const next = importBriefs(s, backup.briefs);
+      line = importLine(next.count, backup.unreadable);
+      return next.store;
+    });
+    setImported(line);
+  }
+
   function change(fn: (s: BriefStore) => BriefStore) {
     const { store: next, result } = updateStore(browserStorage(), fn);
     setStore(next);
@@ -62,6 +88,13 @@ export default function MyBriefs() {
       onRename={(id, title) => change((s) => renameBrief(s, id, title))}
       onDuplicate={(id) => change((s) => duplicateBrief(s, id) ?? s)}
       onDelete={(id) => change((s) => deleteBrief(s, id))}
+      onExport={() => downloadText(`briefready-briefs-${new Date().toISOString().slice(0, 10)}.json`, exportBriefs(readStore(browserStorage()).briefs), "application/json")}
+      onImport={(file) => void restore(file)}
+      importNote={imported}
+      onDeleteAll={() => {
+        setImported(null);
+        change(deleteAllBriefs);
+      }}
     />
   );
 }
@@ -73,12 +106,21 @@ export function BriefsDashboard({
   onRename,
   onDuplicate,
   onDelete,
+  onExport,
+  onImport,
+  onDeleteAll,
+  importNote = null,
 }: {
   briefs: readonly SavedBrief[];
   saveError?: string | null;
   onRename: (id: string, title: string) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
+  onExport?: () => void;
+  onImport?: (file: File) => void;
+  onDeleteAll?: () => void;
+  /** What the last import did, or why it couldn't. */
+  importNote?: string | null;
 }) {
   const [query, setQuery] = useState("");
   const searchable = briefs.length >= SEARCH_FROM;
@@ -139,8 +181,70 @@ export function BriefsDashboard({
         </>
       )}
 
+      {onExport && onImport && onDeleteAll && <Backup count={briefs.length} note={importNote} onExport={onExport} onImport={onImport} onDeleteAll={onDeleteAll} />}
+
       <StorageNote />
     </div>
+  );
+}
+
+/** Your data in your hands: a backup file, bringing it back, and clearing everything. */
+function Backup({ count, note, onExport, onImport, onDeleteAll }: { count: number; note: string | null; onExport: () => void; onImport: (file: File) => void; onDeleteAll: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const all = count === 1 ? "your 1 brief" : `all ${count} briefs`;
+  return (
+    <section data-backup aria-labelledby="backup-heading" className="mt-12 flex flex-col gap-2">
+      <h2 id="backup-heading" className="text-[17px] font-semibold text-ink">
+        Back up or clear
+      </h2>
+      <p className="text-sm text-body">{BACKUP_NOTE}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <button type="button" className={btnSecondary} disabled={count === 0} onClick={onExport}>
+          Export all (.json)
+        </button>
+        <label className={`${btnSecondary} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink`}>
+          Import a backup
+          <input
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (file) onImport(file);
+            }}
+          />
+        </label>
+        {count > 0 && !confirming && (
+          <button type="button" className={btnMuted} onClick={() => setConfirming(true)}>
+            Delete all
+          </button>
+        )}
+      </div>
+      {confirming && count > 0 && (
+        <div role="group" aria-label="Confirm delete all" className="flex flex-wrap items-center gap-2 self-start rounded-lg border border-out-line bg-out-card px-3 py-2 text-sm text-out-fg">
+          <span className="mr-1">Delete {all} from this browser? This can’t be undone. Links you shared keep working until they expire.</span>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg bg-out-fg px-3 font-semibold text-white"
+            onClick={() => {
+              setConfirming(false);
+              onDeleteAll();
+            }}
+          >
+            Delete {all}
+          </button>
+          <button type="button" className="min-h-11 rounded-lg border border-line-strong bg-white px-3 text-ink" onClick={() => setConfirming(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {note && (
+        <p role="status" data-import-note className="text-sm font-medium text-ink">
+          {note}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -160,7 +264,7 @@ function BriefCard({
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const status = briefStatus(brief);
-  const { settled } = briefScores(brief);
+  const settled = briefSettled(brief);
 
   function submitRename(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

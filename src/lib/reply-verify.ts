@@ -23,6 +23,8 @@ import {
   markMissingParts,
   MATCH_STATUS_RANK,
   NEW_TARGET,
+  OWNED,
+  PART_WORDS,
   summarise,
   type MatchQuestion,
   type Passage,
@@ -204,6 +206,61 @@ export function applyModelStatus(passages: readonly Passage[], modelStatus: Matc
   return passages.map((x) => ({ ...x, status: lower(x.status, modelStatus) }));
 }
 
+/** "We bought the domain", "domain is sweetcrumbs.in", "host it on Vercel": this part has its answer. */
+const PART_SETTLED = new RegExp(
+  [
+    OWNED.source,
+    String.raw`\b(?:we|i|we['’]ve|i['’]ve)\s+(?:have\s+)?(?:bought|purchased|registered|booked|own|have|got)\b`,
+    String.raw`\bdomain(?:\s+name)?\s*(?:is|:|will\s+be)\s*[a-z0-9-]+\.[a-z]{2,}`,
+    String.raw`\b(?:domain|hosting)\b.*\b(?:le\s+li(?:ya|ye)|khar[ie]+d\s+li(?:ya|ye))\b`,
+    String.raw`\bhost(?:ing|ed)?\s+(?:it\s+)?(?:on|with|at)\s+\S+`,
+  ].join("|"),
+  "i",
+);
+/** "We don't need hosting": ruled out. "We don't have a domain" is not. */
+const NOT_NEEDED = /\b(?:don['’]?t|do\s+not|no)\s+(?:need|want)\b|\bnot\s+needed\b|\bnahi\s+chahiye\b/i;
+const NEGATED = /\b(?:no|not|never|without|nahi|nahin)\b|n['’]t\b/i;
+/** A clause code reads as about the domain or hosting even when the AI skipped it: an address alone ("hi@shop.in", "like nike.com") isn't enough. */
+const NAMES_PART = /\b(?:domains?|host(?:ing|ed)?|web\s*address)\b/i;
+const OWNS_ADDRESS = (clause: string) => OWNED.test(clause) && !/@/.test(clause) && PART_WORDS.domain.test(clause);
+
+/**
+ * Domain and hosting: which clauses are about them is decided here, not by the
+ * AI. A clause naming either that the AI skipped (or filed as something new)
+ * is added to the domain question, so the same reply always splits the same way.
+ */
+function withDomainClauses(matches: MatchOutput["matches"], sentences: readonly Sentence[], questions: readonly MatchQuestion[]): MatchOutput["matches"] {
+  const question = questions.find((q) => q.decision === "domain_hosting" && !q.dormant && !q.isNew);
+  if (!question) return matches;
+  const isNew = new Set(questions.filter((q) => q.isNew).map((q) => q.id));
+  const plain = (t: string) => t.replace(/\s+/g, " ").replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+  const out = [...matches];
+  for (const s of sentences) {
+    for (const span of clauseSpans(s.text)) {
+      const clause = s.text.slice(span.start, span.end).trim();
+      // A question back to you ("Do we need hosting?") is not an answer.
+      if (!(NAMES_PART.test(clause) || OWNS_ADDRESS(clause)) || /\?\s*$/.test(clause)) continue;
+      const covers = (m: MatchOutput["matches"][number]) => m.sentenceId === s.id && (plain(m.quote).includes(plain(clause).replace(/[.,;!]+$/, "")) || plain(clause).includes(plain(m.quote)));
+      if (out.some((m) => m.questionId === question.id && m.kind !== "none" && covers(m))) continue;
+      const filedAsNew = out.findIndex((m) => isNew.has(m.questionId) && covers(m) && plain(clause).includes(plain(m.quote)));
+      const quote = clause.replace(/[.,;!\s]+$/, "");
+      const match = { questionId: question.id, sentenceId: s.id, quote, answer: quote, label: "Domain and hosting", modality: "required" as const, status: "clear" as const, contradicts: false, vagueTerms: [] };
+      if (filedAsNew >= 0) out[filedAsNew] = { ...match, quote: out[filedAsNew].quote };
+      else out.push(match);
+    }
+  }
+  return out;
+}
+
+/** Domain and hosting passages keep the status their words give: the AI's own reading only counts where the words settle nothing. */
+function applyPartStatus(passages: readonly Passage[], modelStatus: MatchStatus): Passage[] {
+  const settled = (x: Passage) => x.part && x.status === "Clear" && PART_SETTLED.test(x.clause) && !NEGATED.test(x.clause);
+  if (!passages.some((x) => x.part)) return applyModelStatus(passages, modelStatus);
+  // "We already have a domain, smithlaw.in": the second clause belongs to the part the first one settles.
+  const parts = new Set(passages.filter(settled).map((x) => x.part));
+  return passages.map((x) => (parts.has(x.part) || x.status !== "Clear" ? x : { ...x, status: lower(x.status, modelStatus === "Clear" ? "Clear" : "Partial") }));
+}
+
 /**
  * Deterministic: keeps a match only if its question was sent and its quote is
  * an exact substring of the cited reply sentence (same normalisation as the
@@ -222,7 +279,7 @@ export function verifyMatches(
   const unverified: UnverifiedMatch[] = [];
   const seen = new Set<string>();
 
-  for (const m of output.matches) {
+  for (const m of withDomainClauses(output.matches, sentences, questions)) {
     const asked = byId.get(m.questionId);
     if (!asked) {
       unverified.push({ questionId: m.questionId, question: null, sentenceId: m.sentenceId, quote: m.quote, reason: "unknown_question" });
@@ -263,11 +320,13 @@ export function verifyMatches(
         ...CODE_VAGUE_WORDS.filter((w) => containsWord(c.matchedText, w)),
       ].map((t) => t.toLowerCase())),
     ].filter((t) => style?.kind !== "option" || !isOptionWord(t)); // picking "Clean and minimal" is a choice, not a vague word
-    const checked = assignParts(question.decision, checkPassages(reply, sentence, c, question.decision, m.modality, vague, referenceDate));
+    // Domain and hosting are read by their words alone: the AI's own flag never colours one part with the other.
+    const inParts = question.decision === "domain_hosting";
+    const checked = assignParts(question.decision, checkPassages(reply, sentence, c, question.decision, inParts ? (NOT_NEEDED.test(c.matchedText) ? "excluded" : "required") : m.modality, inParts ? vague.filter((t) => CODE_VAGUE_WORDS.includes(t)) : vague, referenceDate));
     // "In about 10 days": code counted the day, so it is Partial (a day to lock in), never Ambiguous, whatever the model said.
     const approximateDay = checked.some((x) => x.reasons.some(isApproximateDateReason)) && checked.every((x) => x.status !== "Ambiguous");
     const modelStatus = approximateDay && STATUS[m.status] === "Ambiguous" ? "Partial" : STATUS[m.status];
-    const passages = styleDelegation(applyModelStatus(checked, modelStatus), style);
+    const passages = styleDelegation(inParts ? applyPartStatus(checked, modelStatus) : applyModelStatus(checked, modelStatus), style);
     const whole = summarise(passages);
     const multiple = passages.length > 1 || passages.some((x) => x.part);
 

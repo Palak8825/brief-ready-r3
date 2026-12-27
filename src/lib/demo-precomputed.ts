@@ -1,0 +1,51 @@
+import { looksLikeAnalysis } from "./draft";
+import { CAFE_LOGO_REQUEST } from "./judge-demo";
+import type { ConversationPart } from "./conversation";
+import { PROMPT_VERSION } from "./prompt-version";
+import type { AnalyzeResponse } from "./types";
+
+/**
+ * The café logo and mixed-conversation demos, from the real pipeline's saved
+ * output (scripts/generate-demo-fixtures.ts), so they run even when the AI is
+ * down or out of quota. Loaded only when a demo needs it. Only these exact
+ * texts are answered from here: any other text, or one word changed on "Check
+ * the conversation", goes to the live AI. A fixture made with an older prompt
+ * is never served.
+ */
+
+interface DemoFixtures {
+  promptVersion: string;
+  cafe: { request: string; analysis: AnalyzeResponse };
+  mixed: { engine: "sarvam" | "gemini"; seconds: number; parts: ConversationPart[]; request: string; analysis: AnalyzeResponse };
+}
+
+/** Set once a demo has asked for it: no other analysis ever waits for this file. */
+let loaded: DemoFixtures | null = null;
+
+async function load(): Promise<DemoFixtures | null> {
+  if (loaded) return loaded;
+  try {
+    const f = (await import("./demo-fixtures.json")).default as unknown as DemoFixtures;
+    if (f.promptVersion === PROMPT_VERSION) loaded = f;
+    return loaded;
+  } catch {
+    // Offline before the file was ever loaded: the live call runs, and says so if it can't.
+    return null;
+  }
+}
+
+/** The saved analysis of a demo's exact text, marked precomputed; null for anything else. */
+export async function demoAnalysis(text: string): Promise<AnalyzeResponse | null> {
+  // The mixed example loads the file when it opens; the café logo is known by its text.
+  const f = text === CAFE_LOGO_REQUEST ? await load() : loaded;
+  const demo = f && [f.cafe, f.mixed].find((d) => d.request === text);
+  if (!demo || !looksLikeAnalysis(demo.analysis)) return null;
+  const analysis = structuredClone(demo.analysis);
+  return { ...analysis, meta: { ...analysis.meta, precomputed: true } };
+}
+
+/** The mixed example's voice note as it was written out, and its screenshots as they were read. */
+export async function demoConversation(): Promise<Pick<DemoFixtures["mixed"], "parts" | "engine" | "seconds"> | null> {
+  const f = await load();
+  return f && { parts: structuredClone(f.mixed.parts), engine: f.mixed.engine, seconds: f.mixed.seconds };
+}

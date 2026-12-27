@@ -146,7 +146,8 @@ export function toneSpans(
 ): ToneSpan[] {
   const out: ToneSpan[] = [];
   for (const item of items) {
-    const tone = TONE_OF[item.status];
+    // Your decision doesn't make "u decide" a clear answer: the client's words stay amber.
+    const tone = "decidedValue" in item && item.decidedValue ? "unclear" : TONE_OF[item.status];
     const at = item.offsets;
     if (!tone || !at || at.start >= at.end) continue;
     const s = sentences.find((x) => x.start <= at.start && at.end <= x.end);

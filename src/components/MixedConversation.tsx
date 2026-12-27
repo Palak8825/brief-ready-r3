@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChatChoice } from "@/components/ChatChoice";
-import { btnPrimary, btnQuiet, btnSecondary, card, monoLabel, pageTitle, Wordmark } from "@/components/ui";
+import { btnPrimary, btnQuiet, btnSecondary, card, monoLabel, pageTitle, PrecomputedNote, Wordmark } from "@/components/ui";
 import {
   buildConversation,
   conversationSummary,
@@ -15,8 +15,10 @@ import {
 } from "@/lib/conversation";
 import { CHAT_ACCEPT, EXPORT_ERRORS, exportedMessages, MAX_EXPORT_BYTES, parseWhatsAppExport, sentAt, type WhatsAppExport } from "@/lib/whatsapp-export";
 import { chatFromZip } from "@/lib/whatsapp-zip";
-import { CONTACTS_HIDDEN } from "@/lib/contact-mask";
 import { audioSeconds, readScreenshotBubbles, transcribeVoiceNote } from "@/lib/conversation-client";
+import { CONTACTS_HIDDEN } from "@/lib/contact-mask";
+import { demoConversation } from "@/lib/demo-precomputed";
+import { useScreenTitle } from "@/lib/screen-title";
 import { SCREENSHOT_TYPES } from "@/lib/screenshot-limits";
 import { AUDIO_ACCEPT, DEVANAGARI_FLAG, hasDevanagari, MAX_SCREENSHOTS } from "@/lib/transcribe-limits";
 
@@ -65,9 +67,11 @@ export function partName(parts: readonly AddedPart[], index: number): string {
  * ordered list for "Check the conversation". Nothing is analysed until the
  * freelancer presses "Analyze" there.
  */
-export function useMixedConversation({ text }: {
+export function useMixedConversation({ text, autoExample = 0 }: {
   /** The request box: included as typed lines (T1, T2…) before the other parts when it has text. */
   text: string;
+  /** The judges' page: a new number starts the mixed example once. */
+  autoExample?: number;
 }) {
   const [parts, setParts] = useState<AddedPart[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -75,6 +79,8 @@ export function useMixedConversation({ text }: {
   const [checking, setChecking] = useState(false);
   // A WhatsApp export with more than one name: waiting for "Which one is your client?".
   const [chat, setChat] = useState<WhatsAppExport | null>(null);
+  // The mixed example, exactly as saved: any change to it is read by the live AI.
+  const [precomputed, setPrecomputed] = useState(false);
   const [messages, setMessagesState] = useState<ConversationMessage[]>([]);
   // The latest list, also for an edit made on blur just before "Analyze" is clicked.
   const latest = useRef<ConversationMessage[]>([]);
@@ -177,6 +183,7 @@ export function useMixedConversation({ text }: {
   /** Images are screenshots, a .txt or .zip is a WhatsApp chat, anything else a voice note (the readers check type and size). */
   async function add(files: File[]) {
     setError(null);
+    setPrecomputed(false);
     const images = files.filter((f) => f.type.startsWith("image/"));
     let list = parts;
     const chats = files.filter((f) => /\.(?:txt|zip)$/i.test(f.name));
@@ -185,6 +192,25 @@ export function useMixedConversation({ text }: {
     if (images.length) list = (await addScreenshots(images, list)) ?? list;
     // On the check page the new messages join the list at its end.
     if (checking && list !== parts) build(list, built.current?.text ?? text);
+  }
+
+  /** The mixed example from its saved reading (demo-precomputed.ts): no AI call, so it works when the AI is down. */
+  async function openSavedExample(): Promise<boolean> {
+    const saved = await demoConversation();
+    if (!saved) return false;
+    // Only for Play: the example works without it.
+    const voice = await sampleVoice().catch(() => null);
+    const list: AddedPart[] = saved.parts.map((part) => ({
+      part,
+      detail: part.kind === "voice" ? voiceDetail(saved.seconds, saved.engine) : part.kind === "screenshot" ? `${part.bubbles.length} messages` : "",
+      ...(part.kind === "voice" && voice && { audio: voice }),
+    }));
+    setParts(list);
+    setPrecomputed(true);
+    setBusy(null);
+    build(list, "");
+    setChecking(true);
+    return true;
   }
 
   /** "Use a sample": the voice note or the screenshots alone, through the same path as an upload. */
@@ -203,9 +229,11 @@ export function useMixedConversation({ text }: {
   async function tryExample() {
     setError(null);
     setChecking(false);
+    setPrecomputed(false);
     setParts([]);
     try {
       setBusy("Loading the mixed example…");
+      if (await openSavedExample()) return;
       const voice = await sampleVoice();
       const images = await sampleScreenshots();
       const withVoice = await addVoice(voice, []);
@@ -221,6 +249,14 @@ export function useMixedConversation({ text }: {
     }
   }
 
+  // The judges' page asks for the example: run it once per request (the uploads are the external system here).
+  const started = useRef(0);
+  useEffect(() => {
+    if (!autoExample || started.current === autoExample) return;
+    started.current = autoExample;
+    void tryExample();
+  });
+
   return {
     parts,
     busy,
@@ -234,8 +270,17 @@ export function useMixedConversation({ text }: {
     add,
     addSample,
     tryExample,
-    remove: (index: number) => setParts(parts.filter((_, i) => i !== index)),
-    edit: (e: ConversationEdit) => setMessages(editConversation(latest.current, e)),
+    remove: (index: number) => {
+      setPrecomputed(false);
+      setParts(parts.filter((_, i) => i !== index));
+    },
+    precomputed,
+    edit: (e: ConversationEdit) => {
+      const next = editConversation(latest.current, e);
+      // A box left as it was changes nothing.
+      if (JSON.stringify(next) !== JSON.stringify(latest.current)) setPrecomputed(false);
+      setMessages(next);
+    },
     check: () => {
       setError(null);
       build(parts, text);
@@ -313,6 +358,7 @@ export function CheckConversation({
   disabled = false,
   busy = null,
   status,
+  precomputed = false,
   onEdit,
   onAnalyze,
   onAdd,
@@ -325,6 +371,8 @@ export function CheckConversation({
   chatNames?: readonly string[] | null;
   onChooseClient?: (name: string) => void;
   onCancelChat?: () => void;
+  /** The mixed example as saved: labelled, and analysed without an AI call. */
+  precomputed?: boolean;
   messages: readonly ConversationMessage[];
   /** What was added, for the Sources card and Play. */
   parts?: readonly AddedPart[];
@@ -339,6 +387,7 @@ export function CheckConversation({
   onClose?: () => void;
 }) {
   const [showRepeated, setShowRepeated] = useState(false);
+  useScreenTitle("Check the conversation");
   const devanagari = messages.some((m) => hasDevanagari(m.text));
   const clientLines = messages.filter((m) => m.speaker === "client").length;
   const typed = messages.filter((m) => m.kind === "text").length;
@@ -365,6 +414,9 @@ export function CheckConversation({
               <span aria-hidden className="mr-1.5">←</span> Back<span className="max-sm:sr-only">&nbsp;to your message</span>
             </button>
           )}
+          <a href="/judges" className={`${btnSecondary} ml-auto text-sm`}>
+            For judges
+          </a>
         </div>
       </header>
 
@@ -372,6 +424,7 @@ export function CheckConversation({
         <h1 ref={heading} tabIndex={-1} className={`${pageTitle} text-[38px] leading-[1.1] outline-none! sm:text-[46px]`}>
           Check the conversation
         </h1>
+        {precomputed && <PrecomputedNote className="mt-3" />}
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           {messages.length > 0 && `${sentenceList(conversationSummary(messages))}, combined in order. `}
           Fix anything before it’s analysed: nothing here is a requirement yet.
@@ -522,7 +575,7 @@ export function CheckConversation({
                     />
                   </label>
                 )}
-                <p className="order-last basis-full text-sm text-muted">{CONTACTS_HIDDEN} in this text.</p>
+                <p className="order-last basis-full text-[13px] text-muted">{CONTACTS_HIDDEN} in this text.</p>
                 <button type="button" data-analyze-conversation className={btnPrimary} disabled={off || clientLines === 0} onClick={onAnalyze}>
                   Looks right · Analyze <span aria-hidden>→</span>
                 </button>

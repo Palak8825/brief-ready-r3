@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Wordmark } from "@/components/ui";
 import { projectName } from "@/lib/brief-doc";
 
 export { projectName };
-/** The tabs, in order. */
-export type View = "review" | "reply" | "brief";
+/** The tabs. Suggestions holds BriefReady's own ideas, beside Review. */
+export type View = "review" | "suggestions" | "reply" | "brief";
 /** The tab's name in the browser tab's title: "Client reply · Website for our bakery". */
 export const viewTitle = (view: View, project: string) => `${TABS.find(([id]) => id === view)![1]} · ${project}`;
 
 const TABS: [View, string][] = [
   ["review", "Review"],
+  ["suggestions", "Suggestions"],
   ["reply", "Client reply"],
   ["brief", "Brief"],
 ];
@@ -20,7 +22,7 @@ const quiet = "inline-flex min-h-11 items-center rounded-full px-2.5 text-sm fon
 const outlined =
   "inline-flex min-h-11 items-center rounded-full border border-line-strong bg-white px-3.5 text-sm font-medium whitespace-nowrap text-ink hover:bg-field pointer-fine:min-h-9";
 
-/** White top bar: wordmark, project, the tabs as one segmented control, then My briefs, How it works and New request. */
+/** White top bar: wordmark, project, the tabs as one segmented control, then the checklist, My briefs, How it works, New request and For judges. */
 export function AppHeader({
   project,
   view,
@@ -29,6 +31,8 @@ export function AppHeader({
   onHowItWorks,
   pendingReplies = 0,
   briefCount = 0,
+  openSuggestions = 0,
+  checklist,
 }: {
   project: string;
   view: View;
@@ -40,8 +44,12 @@ export function AppHeader({
   pendingReplies?: number;
   /** Saved briefs in this browser: the "My briefs" link's count. */
   briefCount?: number;
+  /** Suggestions not yet used or dismissed: the Suggestions tab's badge. */
+  openSuggestions?: number;
+  /** The Review tab's "Checklist: Website · change". */
+  checklist?: ReactNode;
 }) {
-  const badge = (id: View) => (id === "reply" ? pendingReplies : 0);
+  const badge = (id: View) => (id === "reply" ? pendingReplies : id === "suggestions" ? openSuggestions : 0);
   return (
     <header className="border-b border-line bg-white print:hidden">
       <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
@@ -66,8 +74,8 @@ export function AppHeader({
               {badge(id) > 0 && (
                 <span
                   data-badge
-                  title="Updates waiting for you"
-                  className="rounded-full bg-ink px-1.5 text-[11px] leading-[18px] font-semibold text-white"
+                  title={id === "reply" ? "Updates waiting for you" : "Suggestions you haven’t used or dismissed"}
+                  className={`rounded-full px-1.5 text-[11px] leading-[18px] font-semibold ${id === "reply" ? "bg-ink text-white" : "bg-line-strong text-ink max-sm:hidden"}`}
                 >
                   {badge(id)}
                 </span>
@@ -76,6 +84,7 @@ export function AppHeader({
           ))}
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-x-1 gap-y-1">
+          {checklist}
           <Link href="/briefs" className={quiet}>
             My briefs{briefCount > 0 && ` (${briefCount})`}
           </Link>
@@ -92,6 +101,9 @@ export function AppHeader({
           <button type="button" className={outlined} onClick={onNewRequest}>
             New request
           </button>
+          <Link href="/judges" className={`${outlined} ml-1 hidden xl:inline-flex`}>
+            For judges
+          </Link>
         </div>
       </div>
     </header>

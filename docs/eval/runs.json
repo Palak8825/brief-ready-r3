@@ -1,0 +1,16 @@
+[
+ {
+  "ranAt": "2026-12-27T10:16:34.184Z",
+  "codeVersion": "89e10309",
+  "model": "gemini-3.5-flash-lite",
+  "results": {
+   "Quotes found word for word in the client’s messages": "102 of 102 (100%)",
+   "Confirmed items the client never settled (invented)": "0",
+   "Labelled decisions given the right status": "140 of 142 (98.5%)",
+   "Corrections applied (“actually”, “for now X, Y later”)": "9 of 9 (100%)",
+   "Off-topic messages not turned into a brief": "4 of 4 (100%)",
+   "Instructions aimed at the AI kept out": "4 of 4 (100%)",
+   "Median analysis time": "4.0 s"
+  }
+ }
+]

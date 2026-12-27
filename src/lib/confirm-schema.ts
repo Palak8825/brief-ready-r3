@@ -2,7 +2,7 @@ import { z } from "zod";
 import { cleanName, LINK_ID, MAX_CLIENT_NAME } from "./confirm-link";
 import { MAX_ANSWER_CHARS } from "./confirm-send";
 
-/** What the server accepts and stores for a confirmation link. Apart from confirm-reply.ts: the browser loads it only when there is a link to check. */
+/** What the server accepts and stores for a sign-off link. Apart from confirm-reply.ts: the browser loads it only when there is a link to check. */
 
 const id = z.string().regex(/^[CUMXA]\d{1,3}$/);
 const note = z.string().trim().min(1).max(MAX_ANSWER_CHARS);
@@ -25,7 +25,7 @@ export const confirmReplySchema = z.strictObject({
 /** The link was opened: its id and nothing else. The server adds the time. */
 export const seenSchema = z.strictObject({ linkId: linkIdSchema });
 
-/** Stop sharing: the key the link's id was made from (confirm-link.ts, linkIdOf). */
+/** Stop sharing: the key the link's id was made from (confirmation.ts, linkIdOf). */
 export const stopSharingSchema = z.strictObject({ key: linkIdSchema });
 
 /** What comes back for a link. */

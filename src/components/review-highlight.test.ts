@@ -28,7 +28,7 @@ describe("verified quote spans in the client's message", () => {
     };
     expect(spans.map((s) => [s.itemId, s.tone, text(s)])).toEqual([
       ["I2", "confirmed", "Customers should be able to order cakes online for pickup"],
-      ["I3", "unclear", "Maybe a blog later"],
+      ["I3", "unclear", "Maybe a blog"],
       ["I4", "out", "We don't want online payments"],
       ["I5", "confirmed", "we'll take cash at the counter"],
       ["I6", "unclear", "modern"],

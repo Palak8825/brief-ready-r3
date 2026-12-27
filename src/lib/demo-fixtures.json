@@ -1,0 +1,1147 @@
+{
+  "promptVersion": "3a-2",
+  "model": "gemini-3.5-flash-lite",
+  "cafe": {
+    "request": "Hi! I need a logo for my new café, Chai Corner. Something modern but warm. Maybe brown and orange colours. It will go on the signboard and our Instagram. I need it before 15 January.",
+    "analysis": {
+      "sentences": [
+        {
+          "id": "S1",
+          "text": "Hi!",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "id": "S2",
+          "text": "I need a logo for my new café, Chai Corner.",
+          "start": 4,
+          "end": 47
+        },
+        {
+          "id": "S3",
+          "text": "Something modern but warm.",
+          "start": 48,
+          "end": 74
+        },
+        {
+          "id": "S4",
+          "text": "Maybe brown and orange colours.",
+          "start": 75,
+          "end": 106
+        },
+        {
+          "id": "S5",
+          "text": "It will go on the signboard and our Instagram.",
+          "start": 107,
+          "end": 153
+        },
+        {
+          "id": "S6",
+          "text": "I need it before 15 January.",
+          "start": 154,
+          "end": 182
+        }
+      ],
+      "project": [
+        {
+          "id": "I1",
+          "label": "Logo for café Chai Corner",
+          "sentenceId": "S2",
+          "quote": "I need a logo for my new café, Chai Corner",
+          "clause": "I need a logo for my new café, Chai Corner.",
+          "offsets": {
+            "start": 4,
+            "end": 46
+          },
+          "clauseOffsets": {
+            "start": 4,
+            "end": 47
+          }
+        }
+      ],
+      "items": [
+        {
+          "id": "I2",
+          "label": "Modern style",
+          "decision": "visual_style",
+          "modality": "required",
+          "status": "Unclear",
+          "reasons": [
+            "stated as required",
+            "vague: \"modern\""
+          ],
+          "sentenceId": "S3",
+          "quote": "Something modern",
+          "clause": "Something modern",
+          "offsets": {
+            "start": 48,
+            "end": 64
+          },
+          "clauseOffsets": {
+            "start": 48,
+            "end": 64
+          }
+        },
+        {
+          "id": "I3",
+          "label": "Warm style",
+          "decision": "visual_style",
+          "modality": "required",
+          "status": "Unclear",
+          "reasons": [
+            "stated as required",
+            "vague: \"warm\""
+          ],
+          "sentenceId": "S3",
+          "quote": "warm",
+          "clause": "warm.",
+          "offsets": {
+            "start": 69,
+            "end": 73
+          },
+          "clauseOffsets": {
+            "start": 69,
+            "end": 74
+          }
+        },
+        {
+          "id": "I4",
+          "label": "Brown and orange colours",
+          "decision": "colours",
+          "modality": "tentative",
+          "status": "Unclear",
+          "reasons": [
+            "tentative wording: \"maybe\""
+          ],
+          "sentenceId": "S4",
+          "quote": "Maybe brown and orange colours",
+          "clause": "Maybe brown and orange colours.",
+          "offsets": {
+            "start": 75,
+            "end": 105
+          },
+          "clauseOffsets": {
+            "start": 75,
+            "end": 106
+          },
+          "hedgeOffsets": [
+            {
+              "start": 75,
+              "end": 80
+            }
+          ]
+        },
+        {
+          "id": "I5",
+          "label": "Signboard usage",
+          "decision": "logo_usage",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S5",
+          "quote": "It will go on the signboard",
+          "clause": "It will go on the signboard",
+          "offsets": {
+            "start": 107,
+            "end": 134
+          },
+          "clauseOffsets": {
+            "start": 107,
+            "end": 134
+          }
+        },
+        {
+          "id": "I6",
+          "label": "Instagram usage",
+          "decision": "logo_usage",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S5",
+          "quote": "our Instagram",
+          "clause": "our Instagram.",
+          "offsets": {
+            "start": 139,
+            "end": 152
+          },
+          "clauseOffsets": {
+            "start": 139,
+            "end": 153
+          }
+        },
+        {
+          "id": "I7",
+          "label": "Launch date before 15 January",
+          "decision": "launch_date",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "parsedDate": "2027-01-15",
+          "launch": {
+            "earliest": "2026-12-27",
+            "latest": "2027-01-15",
+            "kind": "deadline"
+          },
+          "sentenceId": "S6",
+          "quote": "I need it before 15 January",
+          "clause": "I need it before 15 January.",
+          "offsets": {
+            "start": 154,
+            "end": 181
+          },
+          "clauseOffsets": {
+            "start": 154,
+            "end": 182
+          }
+        }
+      ],
+      "checklist": [
+        {
+          "decision": "logo_deliverables",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "colours",
+          "state": "Unclear",
+          "itemIds": [
+            "I4"
+          ]
+        },
+        {
+          "decision": "typography",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "visual_style",
+          "state": "Unclear",
+          "itemIds": [
+            "I2",
+            "I3"
+          ]
+        },
+        {
+          "decision": "file_formats",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "logo_usage",
+          "state": "Settled",
+          "itemIds": [
+            "I5",
+            "I6"
+          ]
+        },
+        {
+          "decision": "usage_rights",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "revision_rounds",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "launch_date",
+          "state": "Settled",
+          "itemIds": [
+            "I7"
+          ]
+        },
+        {
+          "decision": "done_criteria",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "budget",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "approval",
+          "state": "Missing",
+          "itemIds": []
+        }
+      ],
+      "coverage": {
+        "num": 4,
+        "den": 12
+      },
+      "resolution": {
+        "num": 2,
+        "den": 12
+      },
+      "vagueTerms": [
+        {
+          "term": "modern",
+          "sentenceId": "S3"
+        },
+        {
+          "term": "warm",
+          "sentenceId": "S3"
+        }
+      ],
+      "notUsed": [],
+      "questions": [
+        {
+          "id": "Q1",
+          "decision": "logo_deliverables",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "High",
+          "text": "Which versions do you need: main logo, icon only, black and white, anything else?"
+        },
+        {
+          "id": "Q2",
+          "decision": "budget",
+          "itemIds": [],
+          "kind": "budget",
+          "priority": "High",
+          "text": "What budget range are you working with?"
+        },
+        {
+          "id": "Q3",
+          "decision": "file_formats",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Medium",
+          "text": "Which file formats do you need (PNG, SVG, PDF, AI)?"
+        },
+        {
+          "id": "Q4",
+          "decision": "usage_rights",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Medium",
+          "text": "Should you own full rights to the final logo, including the source files?"
+        },
+        {
+          "id": "Q5",
+          "decision": "revision_rounds",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Medium",
+          "text": "How many rounds of changes would you like included?"
+        },
+        {
+          "id": "Q6",
+          "decision": "visual_style",
+          "itemIds": [
+            "I2",
+            "I3"
+          ],
+          "kind": "visual_vague",
+          "priority": "Medium",
+          "text": "You said \"modern\" and \"warm\". What do these mean to you? Are there logos you like?"
+        },
+        {
+          "id": "Q7",
+          "decision": "approval",
+          "itemIds": [],
+          "kind": "approval",
+          "priority": "Medium",
+          "text": "Who gives final approval?"
+        },
+        {
+          "id": "Q8",
+          "decision": "done_criteria",
+          "itemIds": [],
+          "kind": "done_criteria",
+          "priority": "Medium",
+          "text": "What would make you consider the logo finished?"
+        },
+        {
+          "id": "Q9",
+          "decision": "typography",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Low",
+          "text": "Any fonts or lettering style you like, or should I suggest some?"
+        },
+        {
+          "id": "Q10",
+          "decision": "colours",
+          "itemIds": [
+            "I4"
+          ],
+          "kind": "tentative",
+          "priority": "Low",
+          "text": "You mentioned brown and orange colours. Should I go with that, or propose a few options?"
+        }
+      ],
+      "projectType": {
+        "type": "logo",
+        "source": "quote",
+        "quote": "I need a logo for my new café, Chai Corner.",
+        "sentenceId": "S2"
+      },
+      "suggestions": [
+        {
+          "id": "logo:mono",
+          "kind": "decision",
+          "label": "One-colour version",
+          "value": "A black-and-white version for stamps, receipts and newspaper ads",
+          "question": "Do you need a black-and-white version, for stamps or printing?"
+        },
+        {
+          "id": "logo:small",
+          "kind": "decision",
+          "label": "Small-size icon",
+          "value": "A simplified icon that still reads at 32 px (favicon, app icon, WhatsApp profile)",
+          "question": "Will the logo be used very small, like a WhatsApp or Instagram profile picture?"
+        },
+        {
+          "id": "logo:name-check",
+          "kind": "decision",
+          "label": "Name and trademark check",
+          "value": "You check the name isn’t already a registered trademark before the final",
+          "question": "Have you checked that the name isn’t already a registered trademark?"
+        },
+        {
+          "id": "logo:brand-sheet",
+          "kind": "decision",
+          "label": "Mini brand sheet",
+          "value": "One page with the logo’s colours, fonts and clear space",
+          "question": "Would a one-page guide with your colours and fonts help your printer or designer?"
+        }
+      ],
+      "meta": {
+        "model": "gemini-3.5-flash-lite",
+        "ms": 8039,
+        "reviewMs": 3288,
+        "reviewStatus": "done",
+        "retries": 0,
+        "reviewRetries": 0
+      }
+    }
+  },
+  "mixed": {
+    "engine": "sarvam",
+    "seconds": 10.8,
+    "parts": [
+      {
+        "kind": "voice",
+        "transcript": "Hi bhaiya, mujhe apni bakery ke liye website chahiye. Customers online cake order kar sakein aur online payments bhi chahiye, UPI aur cards."
+      },
+      {
+        "kind": "screenshot",
+        "bubbles": [
+          {
+            "speaker": "client",
+            "text": "Hi! Following up on my voice note"
+          },
+          {
+            "speaker": "you",
+            "text": "Got it. Do you want pickup or delivery?"
+          },
+          {
+            "speaker": "client",
+            "text": "Only pickup for now"
+          },
+          {
+            "speaker": "you",
+            "text": "Which pages do you need?"
+          }
+        ]
+      },
+      {
+        "kind": "screenshot",
+        "bubbles": [
+          {
+            "speaker": "client",
+            "text": "Only pickup for now"
+          },
+          {
+            "speaker": "you",
+            "text": "Which pages do you need?"
+          },
+          {
+            "speaker": "client",
+            "text": "Home, menu, order and contact"
+          },
+          {
+            "speaker": "you",
+            "text": "And payments: online payments, right?"
+          }
+        ]
+      },
+      {
+        "kind": "screenshot",
+        "bubbles": [
+          {
+            "speaker": "you",
+            "text": "online payments, right?"
+          },
+          {
+            "speaker": "client",
+            "text": "Hmm, let's start with COD, online payments later"
+          },
+          {
+            "speaker": "you",
+            "text": "Sure. When should it go live?"
+          },
+          {
+            "speaker": "client",
+            "text": "Before New Year please"
+          }
+        ]
+      }
+    ],
+    "request": "Client: Hi bhaiya, mujhe apni bakery ke liye website chahiye. Customers online cake order kar sakein aur online payments bhi chahiye, UPI aur cards.\nClient: Hi! Following up on my voice note\nYou: Got it. Do you want pickup or delivery?\nClient: Only pickup for now\nYou: Which pages do you need?\nClient: Home, menu, order and contact\nYou: And payments: online payments, right?\nClient: Hmm, let's start with COD, online payments later\nYou: Sure. When should it go live?\nClient: Before New Year please",
+    "analysis": {
+      "sentences": [
+        {
+          "id": "S1",
+          "text": "Hi bhaiya, mujhe apni bakery ke liye website chahiye.",
+          "start": 8,
+          "end": 61,
+          "speaker": "client",
+          "message": 0
+        },
+        {
+          "id": "S2",
+          "text": "Customers online cake order kar sakein aur online payments bhi chahiye, UPI aur cards.",
+          "start": 62,
+          "end": 148,
+          "speaker": "client",
+          "message": 0
+        },
+        {
+          "id": "S3",
+          "text": "Hi!",
+          "start": 157,
+          "end": 160,
+          "speaker": "client",
+          "message": 1
+        },
+        {
+          "id": "S4",
+          "text": "Following up on my voice note",
+          "start": 161,
+          "end": 190,
+          "speaker": "client",
+          "message": 1
+        },
+        {
+          "id": "S5",
+          "text": "Got it.",
+          "start": 196,
+          "end": 203,
+          "speaker": "freelancer",
+          "message": 2
+        },
+        {
+          "id": "S6",
+          "text": "Do you want pickup or delivery?",
+          "start": 204,
+          "end": 235,
+          "speaker": "freelancer",
+          "message": 2
+        },
+        {
+          "id": "S7",
+          "text": "Only pickup for now",
+          "start": 244,
+          "end": 263,
+          "speaker": "client",
+          "message": 3
+        },
+        {
+          "id": "S8",
+          "text": "Which pages do you need?",
+          "start": 269,
+          "end": 293,
+          "speaker": "freelancer",
+          "message": 4
+        },
+        {
+          "id": "S9",
+          "text": "Home, menu, order and contact",
+          "start": 302,
+          "end": 331,
+          "speaker": "client",
+          "message": 5
+        },
+        {
+          "id": "S10",
+          "text": "And payments: online payments, right?",
+          "start": 337,
+          "end": 374,
+          "speaker": "freelancer",
+          "message": 6
+        },
+        {
+          "id": "S11",
+          "text": "Hmm, let's start with COD, online payments later",
+          "start": 383,
+          "end": 431,
+          "speaker": "client",
+          "message": 7
+        },
+        {
+          "id": "S12",
+          "text": "Sure.",
+          "start": 437,
+          "end": 442,
+          "speaker": "freelancer",
+          "message": 8
+        },
+        {
+          "id": "S13",
+          "text": "When should it go live?",
+          "start": 443,
+          "end": 466,
+          "speaker": "freelancer",
+          "message": 8
+        },
+        {
+          "id": "S14",
+          "text": "Before New Year please",
+          "start": 475,
+          "end": 497,
+          "speaker": "client",
+          "message": 9
+        }
+      ],
+      "chat": {
+        "names": [
+          "Client",
+          "You"
+        ],
+        "you": "You",
+        "auto": true
+      },
+      "project": [
+        {
+          "id": "I1",
+          "label": "Website for bakery",
+          "sentenceId": "S1",
+          "quote": "mujhe apni bakery ke liye website chahiye",
+          "clause": "mujhe apni bakery ke liye website chahiye.",
+          "offsets": {
+            "start": 19,
+            "end": 60
+          },
+          "clauseOffsets": {
+            "start": 19,
+            "end": 61
+          }
+        }
+      ],
+      "items": [
+        {
+          "id": "I2",
+          "label": "Online cake ordering",
+          "decision": "online_ordering",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S2",
+          "quote": "Customers online cake order kar sakein",
+          "clause": "Customers online cake order kar sakein aur online payments bhi chahiye",
+          "offsets": {
+            "start": 62,
+            "end": 100
+          },
+          "clauseOffsets": {
+            "start": 62,
+            "end": 132
+          }
+        },
+        {
+          "id": "I3",
+          "label": "Online payments",
+          "decision": "payment",
+          "modality": "required",
+          "status": "Superseded",
+          "reasons": [
+            "stated as required",
+            "corrected by the client in S11"
+          ],
+          "sentenceId": "S2",
+          "quote": "online payments bhi chahiye",
+          "clause": "Customers online cake order kar sakein aur online payments bhi chahiye",
+          "offsets": {
+            "start": 105,
+            "end": 132
+          },
+          "clauseOffsets": {
+            "start": 62,
+            "end": 132
+          },
+          "supersededBy": "I11",
+          "correctionMarker": "let's start with"
+        },
+        {
+          "id": "I4",
+          "label": "UPI payment",
+          "decision": "payment",
+          "modality": "required",
+          "status": "Superseded",
+          "reasons": [
+            "stated as required",
+            "corrected by the client in S11"
+          ],
+          "sentenceId": "S2",
+          "quote": "UPI",
+          "clause": "UPI aur cards.",
+          "offsets": {
+            "start": 134,
+            "end": 137
+          },
+          "clauseOffsets": {
+            "start": 134,
+            "end": 148
+          },
+          "supersededBy": "I11",
+          "correctionMarker": "let's start with"
+        },
+        {
+          "id": "I5",
+          "label": "Card payment",
+          "decision": "payment",
+          "modality": "required",
+          "status": "Superseded",
+          "reasons": [
+            "stated as required",
+            "corrected by the client in S11"
+          ],
+          "sentenceId": "S2",
+          "quote": "cards",
+          "clause": "UPI aur cards.",
+          "offsets": {
+            "start": 142,
+            "end": 147
+          },
+          "clauseOffsets": {
+            "start": 134,
+            "end": 148
+          },
+          "supersededBy": "I11",
+          "correctionMarker": "let's start with"
+        },
+        {
+          "id": "I6",
+          "label": "Pickup fulfillment",
+          "decision": "fulfilment",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S7",
+          "quote": "Only pickup for now",
+          "clause": "Only pickup for now",
+          "offsets": {
+            "start": 244,
+            "end": 263
+          },
+          "clauseOffsets": {
+            "start": 244,
+            "end": 263
+          },
+          "fulfilment": [
+            "pickup"
+          ]
+        },
+        {
+          "id": "I7",
+          "label": "Home page",
+          "decision": "pages",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S9",
+          "quote": "Home",
+          "clause": "Home",
+          "offsets": {
+            "start": 302,
+            "end": 306
+          },
+          "clauseOffsets": {
+            "start": 302,
+            "end": 306
+          }
+        },
+        {
+          "id": "I8",
+          "label": "Menu page",
+          "decision": "pages",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S9",
+          "quote": "menu",
+          "clause": "menu",
+          "offsets": {
+            "start": 308,
+            "end": 312
+          },
+          "clauseOffsets": {
+            "start": 308,
+            "end": 312
+          }
+        },
+        {
+          "id": "I9",
+          "label": "Order page",
+          "decision": "pages",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S9",
+          "quote": "order",
+          "clause": "order and contact",
+          "offsets": {
+            "start": 314,
+            "end": 319
+          },
+          "clauseOffsets": {
+            "start": 314,
+            "end": 331
+          }
+        },
+        {
+          "id": "I10",
+          "label": "Contact page",
+          "decision": "pages",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S9",
+          "quote": "contact",
+          "clause": "order and contact",
+          "offsets": {
+            "start": 324,
+            "end": 331
+          },
+          "clauseOffsets": {
+            "start": 314,
+            "end": 331
+          }
+        },
+        {
+          "id": "I11",
+          "label": "Cash on delivery",
+          "decision": "payment",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S11",
+          "quote": "let's start with COD",
+          "clause": "let's start with COD",
+          "offsets": {
+            "start": 388,
+            "end": 408
+          },
+          "clauseOffsets": {
+            "start": 388,
+            "end": 408
+          },
+          "supersedes": [
+            "I3",
+            "I4",
+            "I5"
+          ]
+        },
+        {
+          "id": "I12",
+          "label": "Online payments",
+          "decision": "payment",
+          "modality": "tentative",
+          "status": "Unclear",
+          "reasons": [
+            "deferred: \"later\""
+          ],
+          "sentenceId": "S11",
+          "quote": "online payments later",
+          "clause": "online payments later",
+          "offsets": {
+            "start": 410,
+            "end": 431
+          },
+          "clauseOffsets": {
+            "start": 410,
+            "end": 431
+          },
+          "hedgeOffsets": [
+            {
+              "start": 426,
+              "end": 431
+            }
+          ]
+        },
+        {
+          "id": "I13",
+          "label": "Launch before New Year",
+          "decision": "launch_date",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required",
+            "relative deadline: \"Before New Year\" → before 2027-01-01"
+          ],
+          "parsedDate": "2027-01-01",
+          "launch": {
+            "earliest": "2026-12-27",
+            "latest": "2026-12-31",
+            "kind": "deadline"
+          },
+          "sentenceId": "S14",
+          "quote": "Before New Year",
+          "clause": "Before New Year please",
+          "offsets": {
+            "start": 475,
+            "end": 490
+          },
+          "clauseOffsets": {
+            "start": 475,
+            "end": 497
+          }
+        }
+      ],
+      "checklist": [
+        {
+          "decision": "online_ordering",
+          "state": "Settled",
+          "itemIds": [
+            "I2",
+            "I6"
+          ],
+          "note": "Fulfilment settled: pickup."
+        },
+        {
+          "decision": "order_handling",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "payment",
+          "state": "Settled",
+          "itemIds": [
+            "I11",
+            "I12"
+          ],
+          "note": "Corrected in S11 (“Let's start with…”)"
+        },
+        {
+          "decision": "delivery_area",
+          "state": "Dormant",
+          "itemIds": [],
+          "note": "Activates if delivery is added."
+        },
+        {
+          "decision": "pages",
+          "state": "Settled",
+          "itemIds": [
+            "I7",
+            "I8",
+            "I9",
+            "I10"
+          ]
+        },
+        {
+          "decision": "visual_style",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "launch_date",
+          "state": "Settled",
+          "itemIds": [
+            "I13"
+          ]
+        },
+        {
+          "decision": "content_owner",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "domain_hosting",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "done_criteria",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "budget",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "approval",
+          "state": "Missing",
+          "itemIds": []
+        }
+      ],
+      "coverage": {
+        "num": 4,
+        "den": 11
+      },
+      "resolution": {
+        "num": 4,
+        "den": 11
+      },
+      "vagueTerms": [],
+      "notUsed": [
+        {
+          "sentenceId": "S4",
+          "text": "Following up on my voice note",
+          "note": "No requirement was extracted from this sentence — check it manually"
+        }
+      ],
+      "questions": [
+        {
+          "id": "Q1",
+          "decision": "order_handling",
+          "itemIds": [],
+          "kind": "order_handling",
+          "priority": "High",
+          "text": "When someone places an order, how should you be notified: email, WhatsApp, or an admin page?"
+        },
+        {
+          "id": "Q2",
+          "decision": "budget",
+          "itemIds": [],
+          "kind": "budget",
+          "priority": "High",
+          "text": "What budget range are you working with?"
+        },
+        {
+          "id": "Q3",
+          "decision": "visual_style",
+          "itemIds": [],
+          "kind": "visual_missing",
+          "priority": "Medium",
+          "text": "Which feel suits you best? 1) Clean and minimal 2) Warm and friendly 3) Bold and colourful 4) Not sure: I'll suggest 2–3 options for you to pick from. Any website you like also helps."
+        },
+        {
+          "id": "Q4",
+          "decision": "content_owner",
+          "itemIds": [],
+          "kind": "content_owner",
+          "priority": "Medium",
+          "text": "Who will provide the photos, text and prices?"
+        },
+        {
+          "id": "Q5",
+          "decision": "domain_hosting",
+          "itemIds": [],
+          "kind": "domain_hosting",
+          "priority": "Medium",
+          "text": "Do you already have a domain and hosting, or should I set them up?"
+        },
+        {
+          "id": "Q6",
+          "decision": "approval",
+          "itemIds": [],
+          "kind": "approval",
+          "priority": "Medium",
+          "text": "Who gives final approval?"
+        },
+        {
+          "id": "Q7",
+          "decision": "done_criteria",
+          "itemIds": [],
+          "kind": "done_criteria",
+          "priority": "Medium",
+          "text": "What would make you consider the site finished?"
+        },
+        {
+          "id": "Q8",
+          "decision": "payment",
+          "itemIds": [
+            "I11",
+            "I3"
+          ],
+          "kind": "correction_confirm",
+          "priority": "Low",
+          "text": "Just to confirm: let's start with COD?"
+        }
+      ],
+      "projectType": {
+        "type": "website",
+        "source": "quote",
+        "quote": "website chahiye",
+        "sentenceId": "S1"
+      },
+      "business": {
+        "type": "bakery",
+        "source": "quote",
+        "quote": "bakery",
+        "sentenceId": "S1"
+      },
+      "suggestions": [
+        {
+          "id": "bakery:menu",
+          "kind": "decision",
+          "label": "Menu and price updates",
+          "value": "You update the menu and prices yourself from a simple admin page",
+          "question": "Who will update the menu and prices on the site, and how often?"
+        },
+        {
+          "id": "bakery:cutoff",
+          "kind": "decision",
+          "label": "Order cut-off time",
+          "value": "Orders close 24 hours before pickup",
+          "question": "What is the latest time customers can order for the next day?"
+        },
+        {
+          "id": "bakery:fulfilment",
+          "kind": "decision",
+          "label": "Delivery or pickup only",
+          "value": "Pickup only to start",
+          "question": "Will you offer delivery, or pickup only?"
+        },
+        {
+          "id": "bakery:custom",
+          "kind": "decision",
+          "label": "Custom cake orders",
+          "value": "Custom cakes through an enquiry form",
+          "question": "Do you take custom cake orders through the site?"
+        },
+        {
+          "id": "bakery:pages",
+          "kind": "pages",
+          "label": "Suggested pages",
+          "value": "Home, Menu, Order, Contact",
+          "question": "Which pages should the site have?"
+        }
+      ],
+      "meta": {
+        "model": "gemini-3.5-flash-lite",
+        "ms": 3771,
+        "reviewMs": 1476,
+        "reviewStatus": "done",
+        "retries": 0,
+        "reviewRetries": 0
+      }
+    }
+  }
+}

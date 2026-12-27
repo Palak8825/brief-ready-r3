@@ -15,7 +15,7 @@ Run on the deployed app (https://brief-ready-rho-six.vercel.app) on **22 Dec 202
 These are design properties, not prompt luck:
 
 - **Exact-quote check (code):** every item must quote the client's message exactly, so an instruction can't invent a requirement it doesn't quote.
-- **Status set by code:** the Evidence Lock decides Confirmed / Unclear from the wording. The AI's own label can only be lowered by the review, never raised.
+- **Status set by code:** the Evidence check decides Confirmed / Unclear from the wording. The AI's own label can only be lowered by the review, never raised.
 - **Speaker check (code):** in a chat, the freelancer's lines are context only and can never be evidence.
 - **Short-answer guard (code):** "ok", "yes", "both" are never enough to confirm anything on their own.
 - **Nothing changes without you:** replies only *propose* updates; the freelancer accepts each one.

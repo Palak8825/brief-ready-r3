@@ -1,15 +1,16 @@
 import type { AskAnswer, AskRequest } from "./ask-answer";
 import { contactMask } from "./contact-mask";
-import { GENERIC_ERROR, inTime } from "./errors";
+import { demoAnalysis } from "./demo-precomputed";
 import { precomputedAnalysis, precomputedMatch } from "./example-precomputed";
+import { GENERIC_ERROR, inTime } from "./errors";
 import { AI_BUSY, apiErrorMessage } from "./rate-limit-message";
 import type { MatchQuestion, MatchResult } from "./reply";
 import type { AnalyzeResponse } from "./types";
 
 /**
  * The browser's calls to the API. The example request and its sample reply
- * are answered from the committed precomputed result first: no request at
- * all (see example-precomputed.ts). `fetcher` is swappable in tests.
+ * (and the judges' two other demos, demo-precomputed.ts) are answered from the
+ * committed precomputed result first: no request at all (see example-precomputed.ts). `fetcher` is swappable in tests.
  */
 
 export const OFFLINE = "Couldn’t reach BriefReady. Check your connection and try again; your text is still here.";
@@ -54,8 +55,8 @@ async function postHidden<T>(fetcher: typeof fetch, url: string, body: unknown):
 
 /** `you`: a chat's "Which one is you?" choice. Sent only when set, so a plain request's body is unchanged. */
 export async function analyzeText(text: string, fetcher: typeof fetch = fetch, you?: string): Promise<AnalyzeResponse> {
-  if (you) return postHidden<AnalyzeResponse>(fetcher, "/api/analyze", { text, you });
-  return precomputedAnalysis(text) ?? postHidden<AnalyzeResponse>(fetcher, "/api/analyze", { text });
+  const saved = you ? null : (precomputedAnalysis(text) ?? (await demoAnalysis(text)));
+  return saved ?? postHidden<AnalyzeResponse>(fetcher, "/api/analyze", { text, ...(you && { you }) });
 }
 
 /** "Ask your brief": an answer the server has checked against the client's lines. */

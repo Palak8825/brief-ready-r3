@@ -112,14 +112,14 @@ export function memoryStore(now: () => number = Date.now): ReplyStore {
 const local = globalThis as { briefReadyReplies?: ReplyStore };
 
 /**
- * Upstash when its keys are set (KV_REST_API_* or UPSTASH_REDIS_REST_*: Vercel's
- * integration uses either pair of names). Without them: memory on localhost only, since a hosted app may answer
+ * Upstash when its keys are set (either pair of names Vercel's integration
+ * uses). Without them: memory on localhost only, since a hosted app may answer
  * each request from another instance. Null means "not set up": the client's
  * page then offers the copy as its main way.
  */
 export function replyStore(request: Request, env: Record<string, string | undefined> = process.env): ReplyStore | null {
-  const url = env.KV_REST_API_URL?.trim() || env.UPSTASH_REDIS_REST_URL?.trim();
-  const token = env.KV_REST_API_TOKEN?.trim() || env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  const url = env.UPSTASH_REDIS_REST_URL?.trim() || env.KV_REST_API_URL?.trim();
+  const token = env.UPSTASH_REDIS_REST_TOKEN?.trim() || env.KV_REST_API_TOKEN?.trim();
   if (url && token) return upstashStore(url, token);
   const host = request.headers.get("host") ?? new URL(request.url).host;
   if (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return (local.briefReadyReplies ??= memoryStore());

@@ -3,7 +3,7 @@
  * the message filled in. We send nothing and never see an address.
  */
 
-/** Windows and some mail apps cut a longer mailto: link. */
+/** Windows and some mail apps cut a longer mailto: link, which would break the confirmation link inside it. */
 export const MAX_MAILTO = 1900;
 
 export interface Mail {

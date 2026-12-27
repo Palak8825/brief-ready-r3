@@ -78,8 +78,8 @@ describe("one builder: the same sections, in the same order, on screen and in Co
     expect(onScreen).toEqual(["header", ...DOCUMENT_SECTIONS.map(([k]) => k)]);
     expect(s.markdown.match(/^## .+$/gm)!.map((h) => h.slice(3))).toEqual(titles);
     // Header first: the stored title, the date, settled decisions and open questions.
-    expect(s.markdown.split("\n").slice(0, 3)).toEqual(["# Example: Website for our bakery", "", "21 Dec 2026 · 5 of 10 decisions settled · 4 questions open"]);
-    expect(s.screen).toContain("Project brief · 21 Dec 2026 Example: Website for our bakery 5 of 10 decisions settled 4 questions open");
+    expect(s.markdown.split("\n").slice(0, 3)).toEqual(["# Example: Website for our bakery", "", "21 Dec 2026 · 5 of 12 decisions settled · 6 questions open"]);
+    expect(s.screen).toContain("Project brief · 21 Dec 2026 Example: Website for our bakery 5 of 12 decisions settled 6 questions open");
   });
 
   it("Download PDF prints the same document: every section is inside the printed article and none is hidden from print", async () => {
@@ -109,7 +109,7 @@ describe("Summary", () => {
     const { analysis } = await example();
     const { document } = state(analysis);
     expect(document.summary.text).toBe(
-      "A website for a bakery. Customers can order cakes online for pickup. Payment: cash at the counter. Not included: online payments. Later: blog.",
+      "A website for a bakery. Online ordering for pickup. Payment: cash at the counter. Not included: online payments. Later: blog.",
     );
     for (const open of [/ASAP/i, /modern/i, /launch/i, /visual/i, /pages/i, /order handling/i, /content/i, /domain/i]) expect(document.summary.text).not.toMatch(open);
   });
@@ -118,7 +118,7 @@ describe("Summary", () => {
     const { analysis, replies } = await example();
     const { document } = state(analysis, acceptSample(analysis, replies));
     expect(document.summary.text).toBe(
-      "A website for a bakery. Customers can order cakes online for pickup. Pages: home, menu, contact. Launch: on or before 15 Jan 2027. Payment: cash at the counter and online payments. Order handling: orders can come on WhatsApp. Later: blog.",
+      "A website for a bakery. Online ordering for pickup. Pages: home, menu, contact. Launch: on or before 15 Jan 2027. Payment: cash at the counter and online payments. Order handling: orders can come on WhatsApp, my sister handles them. Later: blog.",
     );
     expect(document.summary.text).toContain("Launch: on or before 15 Jan 2027.");
     expect(document.summary.text).toContain("Pages: home, menu, contact.");
@@ -209,6 +209,8 @@ describe("Decisions on the example", () => {
       ["Order handling", null, "Missing", ""],
       ["Fulfilment", "pickup", "Settled", "S2"],
       ["Done criteria", null, "Missing", ""],
+      ["Budget", null, "Missing", ""],
+      ["Final approval", null, "Missing", ""],
     ]);
     const decisions = sectionOf(s.markdown, "Decisions");
     expect(decisions).toContain("- Visual style: modern — Unclear · Vague: “modern” (S1)");
@@ -222,7 +224,7 @@ describe("Decisions on the example", () => {
     expect(payment.quote).toBeTruthy();
     expect(decisions).toContain(`- Payment: Cash payment at the counter (not wanted: Online payments) — Settled · “${payment.quote}” (S4)`);
     expect(s.screen).toContain(`“${payment.quote}” S4 Settled`);
-    expect(s.screen).toContain("Visual style modern Edit Vague: “modern” S1 Unclear");
+    expect(s.screen).toContain("Visual style History modern Edit Vague: “modern” S1 Unclear");
   });
 
   it("after accepting the sample reply: the answers settle their rows, cited to the reply", async () => {
@@ -235,12 +237,14 @@ describe("Decisions on the example", () => {
       ["Content owner", null, "Missing", ""],
       ["Domain and hosting", null, "Missing", ""],
       ["Payment", "Cash payment at the counter, Online payments", "Settled", "S4, R5"],
-      ["Order handling", "Orders can come on WhatsApp", "Settled", "R2"],
+      ["Order handling", "Orders can come on WhatsApp, my sister handles them", "Settled", "R2"],
       ["Fulfilment", "pickup", "Settled", "S2"],
       ["Done criteria", null, "Missing", ""],
+      ["Budget", null, "Missing", ""],
+      ["Final approval", null, "Missing", ""],
     ]);
-    expect(sectionOf(s.markdown, "Decisions")).toContain("- Launch date: On or before 15 Jan 2027 — Settled · “live by 15 January” (R1; replaces S1)");
-    expect(s.screen).toContain("Launch date On or before 15 Jan 2027 Edit “live by 15 January” R1; replaces S1 Settled");
+    expect(sectionOf(s.markdown, "Decisions")).toContain("- Launch date: On or before 15 Jan 2027 — Settled · “We'd like it live by 15 January.” (R1; replaces S1)");
+    expect(s.screen).toContain("Launch date History On or before 15 Jan 2027 Edit “We'd like it live by 15 January.” R1; replaces S1 Settled");
   });
 });
 
@@ -274,8 +278,8 @@ describe("editing vs evidence: the labels, identical on screen and in every expo
     const s = state(analysis, anyway, [{ type: "addLine", text: "Instagram feed" }, { type: "editLine", id: "item:I2", text: "Cake orders for pickup" }]);
     const row = s.document.decisions.find((r) => r.key === "visual_style")!;
     expect(row.status).toBe("Settled by you");
-    expect(sectionOf(s.markdown, "Decisions")).toMatch(/- Visual style: .+ — Settled by you · client said: “Something modern I guess” \(R4/);
-    expect(s.screen).toMatch(/client said: “Something modern I guess” R4[^ ]*(?: replaces S1)? Settled by you/);
+    expect(sectionOf(s.markdown, "Decisions")).toMatch(/- Visual style: .+ — Settled by you · client said: “Something modern I guess.” \(R4/);
+    expect(s.screen).toMatch(/client said: “Something modern I guess.” R4[^ ]*(?: replaces S1)? Settled by you/);
     const deliverables = sectionOf(s.markdown, "Deliverables");
     expect(deliverables).not.toContain("Instagram feed");
     expect(sectionOf(s.markdown, "Your additions · not from the client")).toContain("- [ ] Instagram feed [Added by you]");
@@ -288,8 +292,10 @@ describe("editing vs evidence: the labels, identical on screen and in every expo
     const { analysis, replies } = await example();
     const s = state(analysis, acceptSample(analysis, replies));
     expect(s.document.deliverables.map((l) => [l.line.text, l.tag])).toEqual([
-      ["Order cakes online for pickup", "Settled"],
-      ["Pages", "Settled"],
+      ["Online ordering for pickup", "Settled"],
+      ["Home", "Settled"],
+      ["Menu", "Settled"],
+      ["Contact", "Settled"],
       ["Online payments", "Settled"],
     ]);
     expect(sectionOf(s.markdown, "Deliverables")).not.toMatch(/Launch|Cash|WhatsApp/);

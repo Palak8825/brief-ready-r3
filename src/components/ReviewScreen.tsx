@@ -3,27 +3,36 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { ClientMessage, itemRowId } from "@/components/ClientMessage";
 import { ConflictCard } from "@/components/ConflictCard";
+import { MessageToneToggle, useMessageTone } from "@/components/MessageTone";
 import { NextStep } from "@/components/NextStep";
+import { DetectedLine } from "@/components/ProjectChecklist";
 import { SourceButton, SourceProvider, useIsTarget, useOptionalHighlight, type Highlight } from "@/components/SourceHighlight";
 import { SourceLabels, useRelabel, useSourceLabel } from "@/components/SourceLabels";
 import { SpeakerChoice } from "@/components/SpeakerChoice";
 import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, card, Dot, EditableText, EditTag, InfoTip, monoLabel, Pill, type Tone } from "@/components/ui";
-import { clientMessage, EMPTY_EDITS, projectName, type BriefDoc, type BriefEdits, type DocQuestion, type EditAction } from "@/lib/brief-doc";
+import { easierOf, easierTag } from "@/lib/easier";
+import { messageIn } from "@/lib/hinglish";
+import { EMPTY_EDITS, projectName, type BriefDoc, type BriefEdits, type DocQuestion, type EditAction } from "@/lib/brief-doc";
 import type { ChecklistRow } from "@/lib/checklist";
 import { decisionName, formatIsoDate, fulfilmentLabel, REVIEW_STATUS_NAMES, reasonLabel, reasonLabels } from "@/lib/copy";
 import { openConflicts } from "@/lib/conflicts";
 import { evidenceCheck, type CheckPart } from "@/lib/evidence-check";
 import { readiness, type Readiness } from "@/lib/readiness";
+import { emailSubject } from "@/lib/confirmation";
 import { PRECOMPUTED_LABEL } from "@/lib/precomputed-label";
+import { typeDecisionName, typeOf } from "@/lib/project-type";
 import { findContradictions, passagesOf, type Proposal, type ReplyAction } from "@/lib/reply";
 import type { Sentence } from "@/lib/sentences";
 import { limitWord } from "@/lib/launch-range";
-import { NAMED_DAY_REASON, parkedKind, type BriefItem } from "@/lib/status";
+import { itemSources, NAMED_DAY_REASON, parkedKind, type BriefItem } from "@/lib/status";
+import { DecideForm } from "@/components/DecideForm";
+import { isLeftToYou } from "@/lib/decide";
+import { openSuggestions, suggestedValue, suggestionCount } from "@/lib/suggestions";
 import type { AnalyzeResponse } from "@/lib/types";
 
 type Dispatch = (action: EditAction) => void;
 
-const spansOf = (item: BriefItem) => (item.offsets ? [item.offsets] : []);
+const spansOf = (item: BriefItem) => (item.offsets ? [item.offsets, ...(item.also ?? []).flatMap((a) => (a.offsets ? [a.offsets] : []))] : []);
 const highlightOf = (item: BriefItem): Highlight => ({ key: `item:${item.id}`, spans: spansOf(item), targets: [item.id] });
 const missingHighlight = (decision: string): Highlight => ({ key: `decision:${decision}`, spans: [], targets: [`decision:${decision}`] });
 
@@ -85,7 +94,7 @@ function checksLine(item: BriefItem, review: AnalyzeResponse["meta"]["reviewStat
 
 function rowName(result: AnalyzeResponse, row: ChecklistRow): string {
   const label = result.items.find((i) => i.id === row.itemIds[0])?.label;
-  return decisionName(row.decision, label);
+  return typeDecisionName(row.decision, typeOf(result)) ?? decisionName(row.decision, label);
 }
 
 // ---------------------------------------------------------------- the grouped list
@@ -165,7 +174,7 @@ function ItemRow({
           </span>
         </span>
         {item?.quote ? <span className="truncate text-muted max-sm:col-start-2 max-sm:row-start-2 max-sm:text-sm">“{item.quote}”</span> : <span className="max-sm:hidden" />}
-        {item && <span className="text-xs text-muted max-sm:col-start-3 max-sm:row-start-1">{item.offsets ? source(item.sentenceId) : "No source"}</span>}
+        {item && <span className="text-xs text-muted max-sm:col-start-3 max-sm:row-start-1">{item.offsets ? itemSources(item).map(source).join(", ") : "No source"}</span>}
         {item && review && <EvidenceLine parts={evidenceCheck(item, review)} />}
       </button>
     </li>
@@ -232,7 +241,9 @@ function SortedList({ result }: { result: AnalyzeResponse }) {
   const byId = new Map(result.items.map((i) => [i.id, i]));
   const of = (status: BriefItem["status"]) => result.items.filter((i) => i.status === status);
   const rows = (state: ChecklistRow["state"]) => result.checklist.filter((r) => r.state === state);
-  const confirmed = of("Confirmed");
+  const confirmed = of("Confirmed").filter((i) => !i.decidedValue);
+  // "u decide" → your choice: settled, but never listed as something the client confirmed.
+  const decided = of("Confirmed").filter((i) => i.decidedValue);
   // The tour's "Exact words" step: the first Confirmed row with a source.
   const firstSourced = confirmed.findIndex((i) => i.offsets);
   const later = result.items.filter(isLater);
@@ -265,6 +276,27 @@ function SortedList({ result }: { result: AnalyzeResponse }) {
                 label={item.label}
                 tone="confirmed"
                 status="Confirmed"
+                item={item}
+                review={result.meta.reviewStatus}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {decided.length > 0 && (
+        <>
+          <GroupTitle title="Decided by you" count={decided.length} />
+          <ul>
+            {decided.map((item) => (
+              <ItemRow
+                key={item.id}
+                highlight={highlightOf(item)}
+                rowId={itemRowId(item.id)}
+                label={decisionName(item.decision, item.label)}
+                tone="added"
+                status="Decided by you"
+                note={item.decidedValue}
                 item={item}
                 review={result.meta.reviewStatus}
               />
@@ -392,7 +424,7 @@ function SortedList({ result }: { result: AnalyzeResponse }) {
                   <p className="flex flex-wrap items-center gap-x-1 text-body">
                     <span aria-hidden>→</span>
                     <span className="sr-only">Replaced by</span>“{later.quote}”
-                    <SourceButton sourceKey={`item:${later.id}`} spans={spansOf(later)} targets={[later.id]} label={source(later.sentenceId)} describe={later.label} />
+                    <SourceButton sourceKey={`item:${later.id}`} spans={spansOf(later)} targets={[later.id]} label={itemSources(later).map(source).join(", ")} describe={later.label} />
                   </p>
                 )}
               </Entry>
@@ -449,13 +481,15 @@ function detailOf(target: string | undefined, result: AnalyzeResponse): Detail |
   if (!target) return null;
   const item = result.items.find((i) => i.id === target);
   if (item) {
-    const base = { quote: item.quote, sources: item.offsets ? [item.sentenceId] : undefined, item };
+    const base = { quote: item.quote, sources: item.offsets ? itemSources(item) : undefined, item };
     switch (item.status) {
       case "Confirmed":
         if (item.settledByYou && !item.fromReply) {
           const over = result.items.filter((i) => item.supersedes?.includes(i.id) && i.reasons.some((r) => r.startsWith("you chose ")));
           return { ...base, tone: "added", status: "Settled by you", title: item.label, why: ["Your choice", `the client said two things. You kept this${over.length ? ` over ${over.map((o) => `“${o.quote}”`).join(", ")}` : ""}.`] };
         }
+        if (item.decidedValue)
+          return { ...base, tone: "added", status: "Decided by you", title: `${decisionName(item.decision, item.label)}: ${item.decidedValue}`, why: ["Your choice", "the client left this to you. It counts as settled, and the confirmation link lets them approve it."] };
         return { ...base, tone: "confirmed", status: "Confirmed", title: item.label, why: ["Why confirmed", checksLine(item, result.meta.reviewStatus)] };
       case "Unclear":
         if (isLater(item)) return { ...base, tone: "unclear", status: "Later", title: item.label, why: ["Why later", unclearReasons(item).join(" · ")] };
@@ -539,11 +573,13 @@ const checkboxId = (questionId: string) => `include-${questionId}`;
 function SelectedPanel({ target, detail, doc, result, dispatch, chosen }: { target: string; detail: Detail; doc: BriefDoc; result: AnalyzeResponse; dispatch: Dispatch; chosen?: BriefEdits["chosen"] }) {
   const source = useSourceLabel();
   const relabel = useRelabel();
-  const [form, setForm] = useState<"edit" | "add" | null>(null);
+  const [form, setForm] = useState<"edit" | "add" | "decide" | null>(null);
   const [said, setSaid] = useState("");
   const q = questionFor(target, doc, result);
   const open = q && !q.answeredIn ? q : undefined;
   const { item } = detail;
+  // "You decide" in the original message. A reply's own is decided on the Client reply tab, where it can be undone.
+  const canDecide = !!item && !item.fromReply && isLeftToYou(item);
 
   /** Ticks the question and takes the visitor to it in "Send to client". */
   function ask(question: DocQuestion) {
@@ -567,8 +603,9 @@ function SelectedPanel({ target, detail, doc, result, dispatch, chosen }: { targ
       </p>
       {item?.fromReply && (
         <p className="text-[11px] font-semibold tracking-wide text-muted">
-          FROM CLIENT REPLY · {source(item.sentenceId)}
+          FROM CLIENT REPLY · {itemSources(item).join(", ")}
           {item.settledByYou && " · SETTLED BY YOU"}
+          {item.decidedValue && " · DECIDED BY YOU"}
         </p>
       )}
       {detail.quote && (
@@ -585,7 +622,18 @@ function SelectedPanel({ target, detail, doc, result, dispatch, chosen }: { targ
           <span className="text-ink">{q.text}</span>
         </p>
       )}
-      {form === "edit" && open ? (
+      {form === "decide" && canDecide ? (
+        <DecideForm
+          topic={decisionName(item.decision, item.label)}
+          suggested={item.decision === "project" || item.decision === "fulfilment" ? null : suggestedValue(result, item.decision)}
+          onSave={(text) => {
+            dispatch({ type: "decideItem", id: item.id, text });
+            setForm(null);
+            setSaid("Saved as decided by you.");
+          }}
+          onCancel={() => setForm(null)}
+        />
+      ) : form === "edit" && open ? (
         <QuestionForm
           initial={open.text}
           label="Edit the question about this"
@@ -609,12 +657,21 @@ function SelectedPanel({ target, detail, doc, result, dispatch, chosen }: { targ
         />
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          {item && chosen && item.id in chosen ? (
+          {item?.decidedValue && !item.fromReply ? (
+            <button type="button" className={btnSecondary} onClick={() => dispatch({ type: "undoDecideItem", id: item.id })}>
+              Undo my decision
+            </button>
+          ) : item && chosen && item.id in chosen ? (
             <button type="button" className={btnSecondary} onClick={() => dispatch({ type: "undoChooseStatement", id: item.id })}>
               Undo my choice
             </button>
           ) : open ? (
             <>
+              {canDecide && (
+                <button type="button" className={btnSecondary} onClick={() => setForm("decide")}>
+                  Decide for the client
+                </button>
+              )}
               <button type="button" className={btnSecondary} onClick={() => ask(open)}>
                 Ask the client
               </button>
@@ -647,13 +704,14 @@ function Selected({ fallback, ...props }: { fallback?: string; doc: BriefDoc; re
 
 function QuestionRow({ q, result, dispatch }: { q: DocQuestion; result: AnalyzeResponse; dispatch: Dispatch }) {
   const source = result.questions.find((x) => x.id === q.id);
+  const easier = easierOf(source);
   const labelOf = useSourceLabel();
   const items = (source?.itemIds ?? []).map((id) => result.items.find((i) => i.id === id)).filter((i) => i !== undefined);
   const sentenceIds = [...new Set([...items.map((i) => i.sentenceId), ...(source?.sentenceId ? [source.sentenceId] : [])])].sort(
     (a, b) => Number(a.slice(1)) - Number(b.slice(1)),
   );
   const topic = source?.decision ? decisionName(source.decision, items[0]?.label) : source ? "Unused sentence" : null;
-  const tags = [q.priority, topic, q.userAdded ? "Added by you" : undefined].filter(Boolean);
+  const tags = [q.priority, topic, q.userAdded ? "Added by you" : undefined, easier && !q.edited ? easierTag(easier) : undefined].filter(Boolean);
   const targets = [
     ...(source?.itemIds ?? []),
     ...(source?.decision ? [`decision:${source.decision}`] : []),
@@ -720,7 +778,7 @@ function SendToClient({ doc, result, dispatch }: { doc: BriefDoc; result: Analyz
         )}
       </div>
       {open.length === 0 ? (
-        <p className="text-[15px] text-body">No open questions: the client covered everything. Next, open the Brief tab and check it.</p>
+        <p className="text-[15px] text-body">No open questions: the client covered everything. Next, open the Brief tab and share it for confirmation.</p>
       ) : (
         <ul className="flex flex-col">
           {open.map((q) => (
@@ -762,7 +820,7 @@ function SendToClient({ doc, result, dispatch }: { doc: BriefDoc; result: Analyz
   );
 }
 
-// ---------------------------------------------------------------- header line and conflicts
+// ---------------------------------------------------------------- header line and suggestions
 
 /** The (i) text on the one count: one sentence, then the real numbers as a worked example. */
 export function scoreTip({ num, den }: { num: number; den: number }): string {
@@ -857,6 +915,43 @@ function Conflicts({ result, proposals, dispatch, onReplyAction }: { result: Ana
   );
 }
 
+/** A few of BriefReady's own ideas, dashed and apart from the client's items; the rest are on the Suggestions tab. */
+function SuggestedBlock({ result, edits, dispatch, onOpen }: { result: AnalyzeResponse; edits: BriefEdits; dispatch: Dispatch; onOpen: () => void }) {
+  const count = suggestionCount(result, edits);
+  if (count === 0) return null;
+  const shown = openSuggestions(result, edits)
+    .filter((s) => s.kind !== "style")
+    .slice(0, 2);
+  return (
+    <section data-suggested aria-labelledby="suggested-heading" className="flex flex-col gap-1 rounded-xl border border-dashed border-line-strong px-4 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="suggested-heading" className="text-[15px] font-semibold text-ink">
+          Suggested by BriefReady · not client requirements <span className="font-normal text-muted">{count}</span>
+        </h2>
+        <span className="text-sm text-muted">
+          <DetectedLine result={result} />
+        </span>
+      </div>
+      {shown.map((s) => (
+        <div key={s.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="min-w-0 flex-[1_1_14rem] text-[15px] text-ink">{s.label}</span>
+          <span className="flex items-center gap-1">
+            <button type="button" className={`${btnSecondary} pointer-fine:min-h-8`} aria-label={`Use: ${s.label}`} onClick={() => dispatch({ type: "useSuggestion", id: s.id })}>
+              Use
+            </button>
+            <button type="button" className={btnMuted} aria-label={`Dismiss: ${s.label}`} onClick={() => dispatch({ type: "dismissSuggestion", id: s.id })}>
+              Dismiss
+            </button>
+          </span>
+        </div>
+      ))}
+      <button type="button" data-suggestions-link className={`${btnQuiet} -ml-2 self-start`} onClick={onOpen}>
+        {count} suggestion{count === 1 ? "" : "s"} for this brief →
+      </button>
+    </section>
+  );
+}
+
 /** Selected on arrival: the first Unclear item, else the first item with a source, else the first Missing decision. */
 function firstSelection(result: AnalyzeResponse, wanted?: string): Highlight | null {
   const item =
@@ -880,6 +975,7 @@ export function ReviewScreen({
   proposals,
   onOpenProposal,
   edits = EMPTY_EDITS,
+  onOpenSuggestions,
   initialSelected,
   title,
   onReplyAction,
@@ -903,8 +999,10 @@ export function ReviewScreen({
   proposals?: readonly Proposal[];
   /** Opens a proposal on the Client reply tab. */
   onOpenProposal?: (id: string) => void;
-  /** Your edits: values you set, and which of two statements you kept. */
+  /** Your edits: which business suggestions you used or dismissed. */
   edits?: BriefEdits;
+  /** Opens the Suggestions tab. */
+  onOpenSuggestions?: () => void;
   /** The entry selected on arrival: an item id or "decision:pages". Default: the first Unclear item. */
   initialSelected?: string;
   /** Settles a conflict between the message and a reply, right here. */
@@ -926,13 +1024,14 @@ export function ReviewScreen({
   };
   const review = result.meta.reviewStatus;
   const initial = firstSelection(result, initialSelected);
+  const tone = useMessageTone();
   const verdict = readiness(result, edits);
   const ticked = doc.questions.filter((q) => q.included);
   const asked = new Set(ticked.map((q) => result.questions.find((x) => x.id === q.id)?.decision));
 
   return (
-    // Another "you" is another reading: the selection starts afresh.
-    <SourceProvider key={result.chat?.you ?? ""} sticky initial={initial}>
+    // Another checklist or another "you" is another reading: the selection starts afresh.
+    <SourceProvider key={`${typeOf(result)}:${result.chat?.you ?? ""}`} sticky initial={initial}>
       <SourceLabels sentences={[...result.sentences, ...replySentences]}>
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-5">
@@ -997,14 +1096,16 @@ export function ReviewScreen({
                 blockersAsked={verdict.blockers.filter((b) => asked.has(b.key as ChecklistRow["decision"])).length}
                 pendingReplies={pendingReplies}
                 messageCopied={messageCopied}
-                message={() => clientMessage(doc)}
-                subject={`Questions about ${title ?? projectName(doc)}`}
+                message={() => messageIn(tone, doc)}
+                tone={<MessageToneToggle doc={doc} />}
+                subject={emailSubject(title ?? projectName(doc))}
                 onMessageCopied={onMessageCopied}
                 onOpenReply={onOpenReply}
                 onOpenBrief={onOpenBrief}
               />
               <SendToClient doc={doc} result={result} dispatch={dispatch} />
             </div>
+            {onOpenSuggestions && <SuggestedBlock result={result} edits={edits} dispatch={dispatch} onOpen={onOpenSuggestions} />}
           </div>
 
           {/* Technical detail, last on the page and closed: small and muted. */}

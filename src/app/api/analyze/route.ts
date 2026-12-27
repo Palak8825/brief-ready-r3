@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { analyzeRequest, toPublicError, type AnalyzeFallback } from "@/lib/analyze";
-import { createGeminiCall, DEFAULT_GEMINI_MODEL, fallbackModelFor } from "@/lib/gemini";
+import { CLASSIFY_SPEC, createGeminiCall, DEFAULT_GEMINI_MODEL, fallbackModelFor, TYPE_EXTRACTION_SPEC } from "@/lib/gemini";
 import { geminiReviewSchema, REVIEW_INSTRUCTION } from "@/lib/review";
 import { MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/lib/limits";
 import { PROMPT_VERSION } from "@/lib/prompt-version";
@@ -63,8 +63,11 @@ export async function POST(request: Request): Promise<Response> {
         model: fallbackModel,
         call: createGeminiCall(apiKey, fallbackModel),
         review: reviewEnabled ? createGeminiCall(apiKey, fallbackModel, reviewSpec) : null,
+        typeCall: createGeminiCall(apiKey, fallbackModel, TYPE_EXTRACTION_SPEC),
       }
     : null;
+  // Round 3: a mobile app's or a logo's extraction, and the small project-type call beside it.
+  const typeCalls = { typeCall: createGeminiCall(apiKey, model, TYPE_EXTRACTION_SPEC), classify: createGeminiCall(apiKey, model, CLASSIFY_SPEC) };
 
   try {
     const now = new Date();
@@ -81,7 +84,7 @@ export async function POST(request: Request): Promise<Response> {
     });
     const { value, cached } = await cache.getOrCompute(
       key,
-      () => analyzeRequest(parsed.data.text, createGeminiCall(apiKey, model), model, now, review, parsed.data.you ?? null, fallback),
+      () => analyzeRequest(parsed.data.text, createGeminiCall(apiKey, model), model, now, review, parsed.data.you ?? null, fallback, typeCalls),
       worthKeeping,
     );
     const result: AnalyzeResponse = cached ? { ...value, meta: { ...value.meta, cached: true } } : value;

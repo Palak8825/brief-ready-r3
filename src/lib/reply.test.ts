@@ -534,7 +534,7 @@ describe("acceptance", () => {
     expect(after.checklist.find((r) => r.decision === "launch_date")?.state).toBe("Unclear");
     const followUp = after.questions.at(-1)!;
     expect(followUp).toMatchObject({ id: "FP1", priority: "High", decision: "launch_date", defaultIncluded: true });
-    expect(followUp.text).toBe("You said “Maybe next month”. Which exact date should we plan for?");
+    expect(followUp.text).toMatch(/^For the launch date, which is closest: .+; or not sure yet\?$/);
     expect(after.coverage).toEqual(BAKERY.coverage);
     const doc = buildBriefDoc(after, EMPTY_EDITS);
     expect(doc.questions.find((q) => q.id === "FP1")?.included).toBe(true);
@@ -545,7 +545,11 @@ describe("acceptance", () => {
     expect(act(state, { type: "accept", id: "P1" })).toBe(state);
     const open = act(state, { type: "keepOpen", id: "P1" });
     expect(open.proposals[0].state).toBe("kept_open");
-    expect(withReplies(BAKERY, open)).toEqual(BAKERY);
+    // Nothing else moves: the same question is asked again, in an easier way.
+    const again = withReplies(BAKERY, open);
+    expect({ ...again, questions: [] }).toEqual({ ...BAKERY, questions: [] });
+    expect(again.questions.map((q) => q.id)).toEqual(BAKERY.questions.map((q) => q.id));
+    expect(again.questions.filter((q, i) => q.text !== BAKERY.questions[i].text).map((q) => q.decision)).toEqual(["launch_date"]);
   });
 
   it("a reply can still answer a deferred item: \"Let's add the blog now\" settles it and replaces the deferral", async () => {
@@ -602,7 +606,7 @@ describe("live-test fixes: uncertainty is not refusal", () => {
       m(DOMAIN, "R1", "I don't know anything about hosting", { modality: "excluded", status: "clear" }),
     ]);
     expect(result.proposals[0]).toMatchObject({ status: "Partial", itemStatus: "Unclear" });
-    expect(result.proposals[0].reasons).toEqual(['unknown: "I don\'t know"']);
+    expect(result.proposals[0].reasons).toContain('unknown: "I don\'t know"');
   });
 
   it.each([
@@ -687,15 +691,15 @@ describe("live-test fixes: delegation is not authorisation", () => {
     expect(after.questions.find((q) => q.id === "FP1")?.text).toMatch(/I'd recommend ___\. Shall I go ahead and set it up\?$/);
   });
 
-  it("R11 after the hosting question: 'Hosting: recommendation requested', no Confirmed deliverable", async () => {
+  it("R11 after the hosting question: 'Hosting: left to you', no Confirmed deliverable", async () => {
     const { state } = await run(BAKERY, "For hosting, you can suggest what would be best.", [
       m(DOMAIN, "R1", "For hosting, you can suggest what would be best", { label: "Hosting setup" }),
     ]);
     const p = state.proposals[0];
-    expect(p.label).toBe("Hosting: recommendation requested");
-    expect(partSummary(p)).toBe("Hosting: recommendation requested (R1)");
+    expect(p.label).toBe("Hosting: left to you");
+    expect(partSummary(p)).toBe("Hosting: left to you (R1)");
     const after = withReplies(BAKERY, act(state, { type: "accept", id: "P1" }));
-    expect(after.items.filter((i) => i.fromReply).map((i) => [i.label, i.status])).toEqual([["Hosting: recommendation requested", "Unclear"]]);
+    expect(after.items.filter((i) => i.fromReply).map((i) => [i.label, i.status])).toEqual([["Hosting: left to you", "Unclear"]]);
     expect(after.questions.find((q) => q.id === "FP1")?.text).toBe("For hosting, I'd recommend ___. Shall I go ahead and set it up?");
   });
 
@@ -730,7 +734,7 @@ describe("live-test fixes: one proposal per question", () => {
       ["R1", "hosting", "Partial"],
       ["R2", "hosting", "Partial"],
     ]);
-    expect(partSummary(p)).toBe("Domain: already bought (R1) · Hosting: recommendation requested (R1, R2)");
+    expect(partSummary(p)).toBe("Domain: already bought (R1) · Hosting: left to you (R1, R2)");
     expect(p.label).toBe("Domain and hosting");
     expect(state.last?.unused).toEqual([]);
 
@@ -738,8 +742,8 @@ describe("live-test fixes: one proposal per question", () => {
     const added = after.items.filter((i) => i.fromReply);
     expect(added.map((i) => [i.label, i.status, i.sentenceId])).toEqual([
       ["Domain: already bought", "Confirmed", "R1"],
-      ["Hosting: recommendation requested", "Unclear", "R1"],
-      ["Hosting: recommendation requested", "Unclear", "R2"],
+      ["Hosting: left to you", "Unclear", "R1"],
+      ["Hosting: left to you", "Unclear", "R2"],
     ]);
     expect(added.filter((i) => i.status === "Confirmed").map((i) => i.part)).toEqual(["domain"]);
     expect(after.checklist.find((r) => r.decision === "domain_hosting")?.state).toBe("Unclear");

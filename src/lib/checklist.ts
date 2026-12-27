@@ -1,5 +1,6 @@
 import type { Decision } from "./schema";
 import { DECISION_PARTS, isParked, type BriefItem, type FulfilmentMode } from "./status";
+import { checklistDecisionsFor, TYPE_CORE, TYPE_OPTIONAL, type ProjectType } from "./project-type";
 
 /**
  * The website decision checklist: which decisions are active, and whether each
@@ -43,14 +44,16 @@ export const CHECKLIST_DECISIONS = [
   "content_owner",
   "domain_hosting",
   "done_criteria",
+  "budget",
+  "approval",
   "blog",
   "analytics",
   "other",
 ] as const satisfies readonly ChecklistDecision[];
 const ROW_ORDER: readonly ChecklistDecision[] = CHECKLIST_DECISIONS;
 
-/** Core decisions every website needs, done_criteria included: never stated, it is Missing and gets its question. */
-const ALWAYS_ACTIVE = new Set<ChecklistDecision>(["pages", "visual_style", "launch_date", "content_owner", "domain_hosting", "done_criteria"]);
+/** Core decisions every website needs, done criteria, budget and final approval included: never stated, each is Missing and gets its question. */
+const ALWAYS_ACTIVE = new Set<ChecklistDecision>(["pages", "visual_style", "launch_date", "content_owner", "domain_hosting", "done_criteria", "budget", "approval"]);
 const ORDERING_CHILDREN = new Set<ChecklistDecision>(["order_handling", "payment"]);
 /** Optional features: a plain "no" is a complete answer ("We don't want online ordering"). */
 const OPTIONAL = new Set<ChecklistDecision>(["online_ordering", "blog", "analytics", "other"]);
@@ -72,7 +75,8 @@ function takesMoney(i: BriefItem): boolean {
  */
 function hasOpenPart(decision: ChecklistDecision, own: readonly BriefItem[]): boolean {
   // Once the decision is answered part by part, every part needs a Confirmed item ("domain bought" leaves hosting open).
-  if (!own.some((i) => i.part)) return false;
+  // What you decided for the client covers whatever they left open.
+  if (!own.some((i) => i.part) || own.some((i) => i.decidedValue)) return false;
   return (DECISION_PARTS[decision] ?? []).some((part) => !own.some((i) => i.part === part && i.status === "Confirmed"));
 }
 
@@ -90,7 +94,12 @@ function fulfilmentNote(settled: FulfilmentMode[], stated: FulfilmentMode[]): st
 /** Online ordering confirmed with neither pickup nor delivery: the fulfilment question applies. */
 export const FULFILMENT_NOT_STATED = "Fulfilment not stated.";
 
-export function buildChecklist(items: readonly BriefItem[]): Checklist {
+/**
+ * `projectType` picks the checklist (project-type.ts). The website checklist
+ * is below; a mobile app or a logo has its own core decisions.
+ */
+export function buildChecklist(items: readonly BriefItem[], projectType: ProjectType = "website"): Checklist {
+  if (projectType !== "website") return buildTypeChecklist(items, projectType);
   const inRow = (i: BriefItem, d: ChecklistDecision) =>
     i.decision === d || (d === "online_ordering" && i.decision === "fulfilment");
   const evidence = items.filter((i) => i.status !== "Rejected" && i.status !== "Superseded" && i.decision !== "project");
@@ -173,4 +182,32 @@ export function buildChecklist(items: readonly BriefItem[]): Checklist {
     coverage: { num: settled + unclear, den: active.length },
     resolution: { num: settled, den: active.length },
   };
+}
+
+/**
+ * A mobile app's or a logo's checklist: its core decisions are always active
+ * (Missing until the client mentions them); any other decision becomes a row
+ * once mentioned. The same states as the website rows: Settled, Unclear,
+ * Missing, and "Not wanted" for an optional feature the client ruled out.
+ */
+function buildTypeChecklist(items: readonly BriefItem[], projectType: Exclude<ProjectType, "website">): Checklist {
+  const core = new Set<ChecklistDecision>(TYPE_CORE[projectType]);
+  const inRow = (i: BriefItem, d: ChecklistDecision) => i.decision === d || (d === "online_ordering" && i.decision === "fulfilment");
+  const evidence = items.filter((i) => i.status !== "Rejected" && i.status !== "Superseded" && i.decision !== "project");
+  const rows: ChecklistRow[] = [];
+  for (const decision of checklistDecisionsFor(projectType, CHECKLIST_DECISIONS)) {
+    const own = evidence.filter((i) => inRow(i, decision));
+    if (!core.has(decision) && own.length === 0) continue;
+    const itemIds = own.map((i) => i.id);
+    if (own.length === 0) rows.push({ decision, state: "Missing", itemIds });
+    else if (own.some((i) => i.status === "Confirmed") && !hasOpenPart(decision, own)) rows.push({ decision, state: "Settled", itemIds });
+    else if ((OPTIONAL.has(decision) || TYPE_OPTIONAL.has(decision)) && own.every((i) => i.status === "OutOfScope")) rows.push({ decision, state: "Settled", itemIds, note: "Not wanted" });
+    else {
+      const onlyExcluded = own.every((i) => i.status === "OutOfScope");
+      rows.push({ decision, state: "Unclear", itemIds, ...(onlyExcluded && { note: "Excluded, but no alternative stated." }) });
+    }
+  }
+  const settled = rows.filter((r) => r.state === "Settled").length;
+  const unclear = rows.filter((r) => r.state === "Unclear").length;
+  return { rows, coverage: { num: settled + unclear, den: rows.length }, resolution: { num: settled, den: rows.length } };
 }

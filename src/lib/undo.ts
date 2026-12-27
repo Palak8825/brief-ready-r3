@@ -20,8 +20,12 @@ const REPLY_LABEL: Partial<Record<ReplyAction["type"], string>> = {
   keepOriginal: "Original kept",
   choose: "Answer chosen",
   acceptAnyway: "Accepted as the client said it",
+  decide: "Decided by you",
 };
 const EDIT_LABEL: Partial<Record<EditAction["type"], string>> = {
+  useSuggestion: "Suggestion used",
+  dismissSuggestion: "Suggestion dismissed",
+  decideItem: "Decided by you",
   chooseStatement: "Statement chosen",
 };
 

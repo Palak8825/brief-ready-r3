@@ -1,5 +1,6 @@
 /**
- * Shared look: buttons, cards, labels, as plain strings.
+ * Shared look: buttons, cards, labels, as plain strings. Apart from ui.tsx, so a page rendered on the server
+ * (the trust report) can use them too.
  * Targets are 44px tall on touch, a little smaller with a mouse.
  */
 

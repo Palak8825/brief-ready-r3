@@ -43,7 +43,7 @@ export function Dot({ tone }: { tone: Tone }) {
   return <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOTS[tone]}`} />;
 }
 
-/** `wrap`: a long text may break on a phone instead of running off the screen. */
+/** `wrap`: a long text (the agreement state) may break on a phone instead of running off the screen. */
 export function Pill({ tone, wrap = false, children }: { tone: Tone; wrap?: boolean; children: ReactNode }) {
   return (
     <span className={`inline-flex items-center border px-2.5 py-px text-[13px] font-medium ${wrap ? "flex-wrap rounded-[14px]" : "rounded-full whitespace-nowrap"} ${TONES[tone]}`}>

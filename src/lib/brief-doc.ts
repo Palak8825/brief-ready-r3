@@ -4,7 +4,8 @@ import type { Span } from "./clause";
 import type { ChecklistDecision } from "./checklist";
 import type { Priority } from "./questions";
 import type { AnalyzeResponse } from "./types";
-import { parkedKind } from "./status";
+import { pageNames } from "./pages";
+import { itemSources, parkedKind } from "./status";
 
 /**
  * The editable brief. The analysis is never mutated: the document is rebuilt
@@ -80,6 +81,10 @@ export interface BriefEdits {
   notes?: string;
   /** Decision values you set on the Brief ("Set by you"), by decision. The analysis is unchanged. */
   decisions?: Record<string, string>;
+  /** Business suggestions you used or dismissed, by suggestion id (project-type.ts). Absent: still suggested. */
+  suggestions?: Record<string, "used" | "dismissed">;
+  /** "Decide for the client" on the original message: your choice, by the id of the item they left to you. */
+  decided?: Record<string, string>;
   /** The client's message said two things: the statement you kept, by item id, and when you chose it. */
   chosen?: Record<string, string>;
 }
@@ -96,9 +101,6 @@ export const EMPTY_EDITS: BriefEdits = {
   nextId: 1,
 };
 
-/** The brief item a line stands for: "item:I2" → "I2". */
-export const lineItemId = (lineId: string): string => lineId.replace(/^item:/, "");
-
 export const DECISION_LABELS: Record<ChecklistDecision, string> = {
   online_ordering: "Online ordering",
   order_handling: "Order handling",
@@ -112,6 +114,22 @@ export const DECISION_LABELS: Record<ChecklistDecision, string> = {
   done_criteria: "Done criteria",
   blog: "Blog",
   analytics: "Analytics",
+  platforms: "Platforms",
+  user_accounts: "User accounts",
+  core_screens: "Core screens",
+  admin_panel: "Admin panel",
+  offline_mode: "Offline mode",
+  notifications: "Notifications",
+  store_account: "App store account",
+  logo_deliverables: "Logo deliverables",
+  colours: "Colours",
+  typography: "Typography",
+  file_formats: "File formats",
+  logo_usage: "Where it will be used",
+  usage_rights: "Ownership and usage rights",
+  revision_rounds: "Revision rounds",
+  budget: "Budget",
+  approval: "Final approval",
   other: "Other",
 };
 
@@ -121,20 +139,20 @@ function openReasons(reasons: readonly string[]): string[] {
 }
 
 /** Lines as the analysis produced them, before edits. */
-function baseLines(analysis: AnalyzeResponse): Omit<DocLine, "edited" | "hidden" | "checked">[] {
+function baseLines(analysis: AnalyzeResponse, touched: (id: string) => boolean): Omit<DocLine, "edited" | "hidden" | "checked">[] {
   const lines: Omit<DocLine, "edited" | "hidden" | "checked">[] = [];
   const line = (l: Omit<DocLine, "edited" | "hidden" | "checked" | "originalText" | "userAdded" | "clarified">, clarified = false) =>
     lines.push({ ...l, originalText: l.text, userAdded: false, clarified });
 
   const spansOf = (items: readonly { offsets: Span | null }[]) =>
-    items.map((i) => i.offsets).filter((s): s is Span => s !== null);
+    items.flatMap((i: { offsets: Span | null; also?: { offsets: Span | null }[] }) => [i.offsets, ...(i.also ?? []).map((a) => a.offsets)]).filter((s): s is Span => s !== null);
 
   for (const p of analysis.project) {
     line({ id: `overview:${p.id}`, section: "overview", text: p.label, detail: `"${p.quote}"`, sources: [p.sentenceId], spans: [p.offsets], checkable: false });
   }
   const byId = new Map(analysis.items.map((i) => [i.id, i]));
   /** A reply answer cites only the reply (R…): the client didn't say it in the request. */
-  const sourcesOf = (i: (typeof analysis.items)[number]) => [i.sentenceId];
+  const sourcesOf = (i: (typeof analysis.items)[number]) => itemSources(i);
   /** "replaces S4": the request statements an accepted reply answer replaced, shown apart from its sources. */
   const replacesOf = (i: (typeof analysis.items)[number]) => {
     const ids = [...new Set((i.supersedes ?? []).map((id) => byId.get(id)?.sentenceId).filter((s) => s !== undefined))];
@@ -142,7 +160,17 @@ function baseLines(analysis: AnalyzeResponse): Omit<DocLine, "edited" | "hidden"
   };
   /** "Accept anyway": the client's words are still the evidence, and the line says who settled it. */
   const quoteOf = (i: (typeof analysis.items)[number]) => (i.settledByYou ? `settled by you, client said: "${i.quote}"` : `"${i.quote}"`);
-  for (const i of analysis.items.filter((i) => i.status === "Confirmed")) {
+  // What you decided for the client is yours: it is listed under Your additions, never with their deliverables.
+  for (const i of analysis.items.filter((i) => i.status === "Confirmed" && !i.decidedValue)) {
+    // "Just home and contact": one deliverable per page, each with the client's words. A line you already changed stays whole.
+    const pages = i.decision === "pages" && !touched(`item:${i.id}`) ? pageNames(i.quote) : [];
+    if (pages.length > 0 && (pages.length > 1 || i.label === DECISION_LABELS.pages)) {
+      for (const page of pages) {
+        const id = `item:${i.id}#${page.toLowerCase().replace(/\s+/g, "-")}`;
+        line({ id, section: "deliverables", text: page, detail: quoteOf(i), sources: sourcesOf(i), ...replacesOf(i), spans: spansOf([i]), checkable: true }, !!i.fromReply);
+      }
+      continue;
+    }
     const date = i.parsedDate ? ` (${formatIsoDate(i.parsedDate)})` : "";
     line(
       { id: `item:${i.id}`, section: "deliverables", text: `${i.label}${date}`, detail: quoteOf(i), sources: sourcesOf(i), ...replacesOf(i), spans: spansOf([i]), checkable: true },
@@ -197,6 +225,9 @@ function baseLines(analysis: AnalyzeResponse): Omit<DocLine, "edited" | "hidden"
   return lines;
 }
 
+/** The item a line comes from: "item:RP2#home" (one page of an answer) → "RP2". */
+export const lineItemId = (lineId: string): string => lineId.replace(/^item:/, "").replace(/#.*$/, "");
+
 /** The project’s name: the first project overview line, as the user may have edited it. */
 export function projectName(doc: BriefDoc): string {
   return doc.lines.find((l) => l.section === "overview" && !l.hidden)?.text ?? "Untitled project";
@@ -204,7 +235,7 @@ export function projectName(doc: BriefDoc): string {
 
 export function buildBriefDoc(analysis: AnalyzeResponse, edits: BriefEdits): BriefDoc {
   const hidden = new Set(edits.hidden);
-  const lines: DocLine[] = baseLines(analysis).map((l) => {
+  const lines: DocLine[] = baseLines(analysis, (id) => id in edits.text || id in edits.checked || hidden.has(id)).map((l) => {
     const text = edits.text[l.id] ?? l.text;
     return {
       ...l,
@@ -294,6 +325,13 @@ export type EditAction =
   /** A decision’s value on the Brief: "Set by you"; the same text as the brief’s own value, or empty, clears it. */
   | { type: "setDecision"; decision: string; text: string; original: string | null }
   | { type: "resetDecision"; decision: string }
+  /** A business suggestion: use it (settled by you), dismiss it, or put it back to suggested. */
+  | { type: "useSuggestion"; id: string }
+  | { type: "dismissSuggestion"; id: string }
+  | { type: "resetSuggestion"; id: string }
+  /** The client left this item to you: your choice settles it; undo puts it back to what they said. */
+  | { type: "decideItem"; id: string; text: string }
+  | { type: "undoDecideItem"; id: string }
   /** The client's message said two things: keep this statement. */
   | { type: "chooseStatement"; id: string; at: string }
   | { type: "undoChooseStatement"; id: string };
@@ -384,13 +422,28 @@ export function applyEdit(edits: BriefEdits, doc: BriefDoc, action: EditAction):
       if (!text || text === action.original) return applyEdit(edits, doc, { type: "resetDecision", decision: action.decision });
       return { ...edits, decisions: { ...edits.decisions, [action.decision]: text } };
     }
-    case "resetDecision": {
-      if (!edits.decisions || !(action.decision in edits.decisions)) return edits;
-      const decisions = { ...edits.decisions };
-      delete decisions[action.decision];
-      if (Object.keys(decisions).length > 0) return { ...edits, decisions };
+    case "useSuggestion":
+    case "dismissSuggestion":
+      return { ...edits, suggestions: { ...edits.suggestions, [action.id]: action.type === "useSuggestion" ? "used" : "dismissed" } };
+    case "resetSuggestion": {
+      if (!edits.suggestions || !(action.id in edits.suggestions)) return edits;
+      const suggestions = { ...edits.suggestions };
+      delete suggestions[action.id];
+      if (Object.keys(suggestions).length > 0) return { ...edits, suggestions };
       const next: BriefEdits = { ...edits };
-      delete next.decisions;
+      delete next.suggestions;
+      return next;
+    }
+    case "decideItem": {
+      const text = action.text.trim();
+      return text ? { ...edits, decided: { ...edits.decided, [action.id]: text } } : edits;
+    }
+    case "undoDecideItem": {
+      if (!edits.decided || !(action.id in edits.decided)) return edits;
+      const decided = { ...edits.decided };
+      delete decided[action.id];
+      const next: BriefEdits = { ...edits, decided };
+      if (Object.keys(decided).length === 0) delete next.decided;
       return next;
     }
     case "chooseStatement":
@@ -401,6 +454,15 @@ export function applyEdit(edits: BriefEdits, doc: BriefDoc, action: EditAction):
       delete chosen[action.id];
       const next: BriefEdits = { ...edits, chosen };
       if (Object.keys(chosen).length === 0) delete next.chosen;
+      return next;
+    }
+    case "resetDecision": {
+      if (!edits.decisions || !(action.decision in edits.decisions)) return edits;
+      const decisions = { ...edits.decisions };
+      delete decisions[action.decision];
+      if (Object.keys(decisions).length > 0) return { ...edits, decisions };
+      const next: BriefEdits = { ...edits };
+      delete next.decisions;
       return next;
     }
   }

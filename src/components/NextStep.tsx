@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { EmailLink } from "@/components/EmailLink";
 import { btnPrimary, btnSecondary, card, monoLabel } from "@/components/ui";
@@ -14,6 +14,8 @@ export interface NextStepProps {
   /** The questions went out already. */
   messageCopied: boolean;
   message: () => string;
+  /** English or Hinglish, above the buttons that send it. */
+  tone?: ReactNode;
   subject: string;
   onMessageCopied?: () => void;
   onOpenReply?: () => void;
@@ -99,6 +101,7 @@ export function NextStep(props: NextStepProps) {
           </button>
         </>
       )}
+      {questions > 0 && props.tone}
       {questions > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <CopyButton label="Copy client message" getText={message} onCopied={onMessageCopied} />

@@ -1,17 +1,16 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { REPLY_TTL_DAYS } from "@/lib/confirm-send";
 import { InputScreen } from "@/components/InputScreen";
 import { FAQ, GEMINI_TERMS, PRIVACY, STORY } from "@/components/LandingStory";
-import { analyzeText, matchText } from "@/lib/api-client";
 import { buildBriefDoc, EMPTY_EDITS } from "@/lib/brief-doc";
-import { buildBriefDocument } from "@/lib/brief-document";
-import { EXAMPLE_REQUEST, SAMPLE_REPLY } from "@/lib/example";
+import { EXAMPLE_REQUEST } from "@/lib/example";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
 import { countsOf } from "@/lib/example-story";
 import { toneSpans } from "@/lib/highlight";
-import { addMatchResult, applyReplyAction, EMPTY_REPLIES, matchContext, tourConflictAction, withReplies } from "@/lib/reply";
+import { DEMO_CHANGE } from "@/lib/judge-demo";
+import { PILLARS, POSITIONING } from "@/lib/positioning";
 import { CACHE_TTL_MS } from "@/lib/result-cache";
 import { MAX_BRIEFS } from "@/lib/briefs";
 
@@ -26,23 +25,6 @@ const textOf = (h: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** The example played the way the app plays it (tour choices), through the network path's fixture fallback. */
-async function played() {
-  const fetcher = vi.fn<typeof fetch>(async () => {
-    throw new Error("the example must not call the network");
-  });
-  const analysis = await analyzeText(EXAMPLE_REQUEST, fetcher);
-  const doc = buildBriefDoc(analysis, EMPTY_EDITS);
-  const shown = new Map(doc.questions.map((q) => [q.id, q.text]));
-  const matched = await matchText(SAMPLE_REPLY, matchContext(analysis, (id) => shown.get(id)), 1, fetcher);
-  const replies = addMatchResult(EMPTY_REPLIES, analysis, SAMPLE_REPLY, matched);
-  const clear = applyReplyAction(replies, analysis, { type: "acceptClear" });
-  const used = applyReplyAction(clear, analysis, tourConflictAction(clear, withReplies(analysis, clear))!);
-  const effective = withReplies(analysis, used);
-  const final = buildBriefDocument({ analysis: effective, doc: buildBriefDoc(effective, EMPTY_EDITS), edits: EMPTY_EDITS, title: "", date: new Date(0), replies: used });
-  return { analysis, doc, replies, clear, used, final };
-}
-
 describe("landing page", () => {
   it("renders the hero, the highlighted preview, How it works, proof, Privacy and FAQ, with nav anchors to each", () => {
     const h = html();
@@ -51,7 +33,7 @@ describe("landing page", () => {
       expect(h).toMatch(new RegExp(`<nav aria-label="On this page"[\\s\\S]*href="#${id}"`));
     }
     const t = textOf(h);
-    const order = ["Paste the client’s message. Get a brief you can defend.", "Every claim has a source", "From chat to brief.", "Your client’s words stay yours", "Questions people ask first"];
+    const order = [POSITIONING, PILLARS[0].title, "From chat to agreement.", "Your client’s words stay yours", "Questions people ask first"];
     const at = order.map((s) => t.indexOf(s));
     expect(at.every((x) => x >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -73,42 +55,32 @@ describe("landing page", () => {
 });
 
 describe("How it works: the example's real numbers", () => {
-  it("every count and quote in the timeline matches the example run in the app", async () => {
-    const { analysis, doc, replies, clear, used, final } = await played();
-    expect(STORY).not.toBeNull();
+  it("every count, question and quote in the walkthrough matches the example run in the app", () => {
+    const analysis = precomputedAnalysis(EXAMPLE_REQUEST)!;
+    const doc = buildBriefDoc(analysis, EMPTY_EDITS);
     const s = STORY!;
-    expect(s.counts).toEqual(countsOf(analysis));
     // The same counts the Review tab shows.
+    expect(s.counts).toEqual(countsOf(analysis));
     expect(s.counts).toEqual({
       confirmed: analysis.items.filter((i) => i.status === "Confirmed").length,
       unclear: analysis.items.filter((i) => i.status === "Unclear").length,
       missing: analysis.checklist.filter((r) => r.state === "Missing").length,
       out: analysis.items.filter((i) => i.status === "OutOfScope").length,
     });
+    expect(s.missing).toHaveLength(s.counts.missing);
     const ticked = doc.questions.filter((q) => q.included);
     expect(s.questions).toEqual({ drafted: doc.questions.length, ticked: ticked.length, texts: ticked.map((q) => q.text) });
-    expect(s.proposals).toEqual({ total: replies.proposals.length, clear: clear.proposals.filter((p) => p.state === "accepted").length });
-    const changed = used.proposals.find((p) => p.supersedes?.length)!;
-    expect(s.change.after).toEqual({ quote: changed.quote, sentenceId: changed.sentenceId });
-    const before = analysis.items.find((i) => changed.supersedes!.includes(i.id))!;
-    expect(s.change.before).toEqual({ quote: before.quote, sentenceId: before.sentenceId });
-    // Real words: both quotes are in the request and the reply as written.
-    expect(EXAMPLE_REQUEST).toContain(s.change.before.quote);
-    expect(SAMPLE_REPLY).toContain(s.change.after.quote);
-    expect(s.brief).toEqual({ settled: final.settled.num, decisions: final.settled.den, deliverables: final.deliverables.length });
+    // The sample client's answer from the sign-off link: one change, the rest right.
+    expect(s.confirmation.filter((c) => c.note !== null)).toEqual([{ label: DEMO_CHANGE.label, out: false, note: DEMO_CHANGE.note }]);
 
     // And the page shows exactly those numbers.
     const t = textOf(html());
-    const story = t.slice(t.indexOf("From chat to brief."), t.indexOf("Your client’s words stay yours"));
+    const story = t.slice(t.indexOf("From chat to agreement."), t.indexOf("Your client’s words stay yours"));
     expect(story).toContain(`${s.counts.confirmed} Confirmed ${s.counts.unclear} Unclear ${s.counts.missing} Missing ${s.counts.out} Out of scope`);
     expect(story).toContain(`${s.questions.ticked} questions, one message · ${s.questions.drafted} drafted, you pick`);
-    expect(story).toContain(`${s.proposals.total} updates proposed, ${s.proposals.clear} clear`);
-    expect(story).toContain(`${s.brief.settled} of ${s.brief.decisions} decisions settled.`);
-    expect(story).toContain(`“${s.change.before.quote.replace(/'/g, "'")}” ${s.change.before.sentenceId}`);
-    // No other number sneaks in: every number in the timeline is one of the example's.
-    const allowed = new Set([...Object.values(s.counts), s.questions.ticked, s.questions.drafted, s.proposals.total, s.proposals.clear, s.brief.settled, s.brief.decisions, s.brief.deliverables].map(String));
-    const quoted = story.replace(/“[^”]*”/g, "").replace(/\b[SR]\d+\b/g, "").replace(/\b0[1-4]\b/g, "");
-    for (const n of quoted.match(/\d+/g) ?? []) expect(allowed, n).toContain(n);
+    // No other number sneaks in.
+    const allowed = new Set([...Object.values(s.counts), s.questions.ticked, s.questions.drafted].map(String));
+    for (const n of story.replace(/\bS\d+\b/g, "").replace(/\b0[1-4]\b/g, "").match(/\d+/g) ?? []) expect(allowed, n).toContain(n);
   });
 });
 

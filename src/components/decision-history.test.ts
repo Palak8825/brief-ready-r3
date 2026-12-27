@@ -69,10 +69,10 @@ describe("Decision history on the Brief tab", () => {
     expect(text).toContain("Request analysed 20 Dec 2026");
     expect(text).toContain("Questions copied for the client 20 Dec 2026");
     expect(text).toContain("Reply 1 matched 21 Dec 2026");
-    expect(text).toMatch(/Accepted Launch date · “live by 15 January” \(R1\) Order handling · “Orders can come on WhatsApp” \(R2\) Pages · “home, menu, contact” \(R3\)/);
-    expect(text).toMatch(/Conflicts resolved Payment · “we do want online payments after all” \(R5\) · used the reply/);
-    expect(text).toMatch(/Confirms the brief Payment · “cash at the counter is right” \(R6\)/);
-    expect(text).toMatch(/Still pending Visual style · “Something modern I guess” \(R4\)/);
+    expect(text).toMatch(/Accepted Launch date · “We'd like it live by 15 January\.” \(R1\) Order handling · “Orders can come on WhatsApp, my sister handles them\.” \(R2\) Pages · “Pages: home, menu, contact\.” \(R3\)/);
+    expect(text).toMatch(/Conflicts resolved Payment · “Actually we do want online payments after all\.” \(R5\) · used the reply/);
+    expect(text).toMatch(/Confirms the brief Payment · “Yes, cash at the counter is right\.” \(R6\)/);
+    expect(text).toMatch(/Still pending Visual style · “Something modern I guess\.” \(R4\)/);
     expect(text).not.toContain("No client replies yet.");
   });
 

@@ -1,12 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChatChoice } from "@/components/ChatChoice";
 import { LandingHeader, LandingHeadline } from "@/components/LandingTop";
 import { Faq, PrivacySection, Walkthrough } from "@/components/LandingStory";
 import { Busy, CheckConversation, DEMO_FILES, partName, SourceIcon, useMixedConversation } from "@/components/MixedConversation";
 import { LoadingSteps } from "@/components/LoadingSteps";
+import { StoryTour } from "@/components/StoryTour";
 import { btnPrimary, btnSecondary, pageTitle } from "@/components/ui";
 import type { ConversationMessage } from "@/lib/conversation";
 import { MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/lib/limits";
@@ -15,6 +16,7 @@ import { SCREENSHOT_PRIVACY, SCREENSHOT_TYPES } from "@/lib/screenshot-limits";
 import { CHAT_ACCEPT } from "@/lib/whatsapp-export";
 import { AUDIO_ACCEPT, MAX_SCREENSHOTS, VOICE_PRIVACY } from "@/lib/transcribe-limits";
 import { CONTACTS_HIDDEN, CONTACTS_HIDDEN_LIMIT } from "@/lib/contact-mask";
+import { PILLARS } from "@/lib/positioning";
 import { OPENING_EXAMPLE_TEXT } from "@/lib/example-intro";
 
 /** The hero's one-line privacy note; the full text is the Privacy section. */
@@ -22,11 +24,12 @@ export const HERO_PRIVACY = "Free · no sign-up · read by Google Gemini, so don
 
 const REPO = "https://github.com/Palak8825/brief-ready-r3";
 
-/** Three proof points under the box, each with its icon: a speech bubble, a question list, a check. */
-export const PROOF_POINTS: { title: string; body: string; icon: string; tone: string }[] = [
-  { title: "Every claim has a source", body: "An item is only Confirmed if its exact words are in the message and pass the checks.", icon: "M4 5.5h16v11H10l-4.5 3.5v-3.5H4z", tone: "text-ink" },
-  { title: "Gaps made visible", body: "A website checklist lists the decisions the client never mentioned.", icon: "M4 7l1.5 1.5L8 6M4 16l1.5 1.5L8 15M11.5 7.5H20M11.5 16.5H20", tone: "text-unclear-dot" },
-  { title: "You stay in control", body: "Edit anything. Your additions are tagged, never shown as the client’s.", icon: "M5 12.5l4.5 4.5L19 7.5", tone: "text-ok-dot" },
+/** One icon per pillar, in PILLARS' order: a speech bubble, a check, a signature line, a checklist. */
+const PILLAR_ICONS: { d: string; tone: string }[] = [
+  { d: "M4 5.5h16v11H10l-4.5 3.5v-3.5H4z", tone: "text-ink" },
+  { d: "M5 12.5l4.5 4.5L19 7.5", tone: "text-ok-dot" },
+  { d: "M4 20h16M5.5 15.5l9-9 3 3-9 9H5.5z", tone: "text-ink" },
+  { d: "M4 7l1.5 1.5L8 6M4 16l1.5 1.5L8 15M11.5 7.5H20M11.5 16.5H20", tone: "text-unclear-dot" },
 ];
 
 const footerLink = "inline-flex min-h-11 items-center underline-offset-2 hover:text-ink hover:underline pointer-fine:min-h-0";
@@ -38,6 +41,7 @@ export function InputScreen({
   onAnalyze,
   onAnalyzeConversation,
   onLeaveConversation,
+  mixedExample = 0,
   loading: analyzing,
   openingExample = false,
   error,
@@ -53,6 +57,8 @@ export function InputScreen({
   onAnalyzeConversation?: (messages: ConversationMessage[]) => void;
   /** "Back to your message": an analysis error shown there is cleared. */
   onLeaveConversation?: () => void;
+  /** The judges' page: a new number starts the mixed example once. */
+  mixedExample?: number;
   loading: boolean;
   /** "Try an example": the example text is in the box and its brief opens in a moment. */
   openingExample?: boolean;
@@ -63,7 +69,8 @@ export function InputScreen({
   /** Saved briefs in this browser: "Your briefs (n) →" under the request box when there are any. */
   savedBriefs?: number;
 }) {
-  const mixed = useMixedConversation({ text });
+  const [story, setStory] = useState(false);
+  const mixed = useMixedConversation({ text, autoExample: mixedExample });
   // While the example opens or a file is read, the box and buttons wait like during an analysis.
   const loading = analyzing || openingExample || mixed.busy !== null;
   const length = text.trim().length;
@@ -91,6 +98,7 @@ export function InputScreen({
     return (
       <CheckConversation
         messages={mixed.messages}
+        precomputed={mixed.precomputed}
         parts={mixed.parts}
         disabled={analyzing}
         busy={mixed.busy}
@@ -254,7 +262,7 @@ export function InputScreen({
                 )}
               </div>
             </div>
-            {/* No Hinglish voice note at hand (a first look): the same files, loaded here or downloaded to try the upload. */}
+            {/* No Hinglish voice note at hand (a judge, a first look): the same files, loaded here or downloaded to try the upload. */}
             <p data-samples className="mt-3 flex flex-wrap items-center gap-x-5 border-t border-line-soft px-1 pt-2 text-[13px] text-muted">
               <span className="inline-flex flex-wrap items-center gap-x-2">
                 Screenshots:
@@ -306,6 +314,10 @@ export function InputScreen({
             You’ll check the combined conversation before anything is analysed.{" "}
             <button type="button" data-mixed-example className="whitespace-nowrap underline underline-offset-2 hover:text-ink disabled:opacity-40" disabled={loading} onClick={() => void mixed.tryExample()}>
               Try the mixed example
+            </button>{" "}
+            ·{" "}
+            <button type="button" data-story-open className="whitespace-nowrap underline underline-offset-2 hover:text-ink" onClick={() => setStory(true)}>
+              Watch the 60-second story
             </button>
           </p>
           {savedBriefs > 0 && (
@@ -315,11 +327,11 @@ export function InputScreen({
           )}
         </div>
 
-        <ul data-proof aria-label="What makes it different" className="mt-8 grid w-full gap-x-7 gap-y-5 text-left sm:grid-cols-3">
-          {PROOF_POINTS.map(({ title, body, icon, tone }) => (
+        <ul data-pillars aria-label="What makes it different" className="mt-8 grid w-full gap-x-7 gap-y-5 text-left sm:grid-cols-2 lg:grid-cols-4">
+          {PILLARS.map(({ title, body }, i) => (
             <li key={title} className="flex gap-3">
-              <svg aria-hidden viewBox="0 0 24 24" className={`mt-0.5 size-[18px] shrink-0 ${tone}`} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
-                <path d={icon} />
+              <svg aria-hidden viewBox="0 0 24 24" className={`mt-0.5 size-[18px] shrink-0 ${PILLAR_ICONS[i].tone}`} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                <path d={PILLAR_ICONS[i].d} />
               </svg>
               <span>
                 <span className="block text-[15px] leading-snug font-semibold text-ink">{title}</span>
@@ -344,6 +356,15 @@ export function InputScreen({
         </p>
       </section>
 
+      {story && (
+        <StoryTour
+          onClose={() => setStory(false)}
+          onExample={() => {
+            setStory(false);
+            onExample();
+          }}
+        />
+      )}
       <Walkthrough />
       <PrivacySection />
       <Faq />
@@ -362,6 +383,10 @@ export function InputScreen({
         <div className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-line pt-5 text-[13px] text-muted sm:px-6">
           <span>BriefReady · built by Team Fine Print for CodeUnited India 2026</span>
           <span>
+            <Link href="/trust" className={footerLink}>
+              Trust report
+            </Link>{" "}
+            ·{" "}
             <a href={`${REPO}#ai-assistance-disclosure`} target="_blank" rel="noopener noreferrer" className={footerLink}>
               AI use disclosed in the README
             </a>{" "}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DECISIONS, geminiResponseSchema, MODALITIES, modelOutputSchema } from "./schema";
+import { DECISIONS, geminiResponseSchema, typeResponseSchema, WEBSITE_DECISIONS, MODALITIES, modelOutputSchema } from "./schema";
 
 describe("model output schema", () => {
   it("accepts a valid response", () => {
@@ -33,7 +33,10 @@ describe("model output schema", () => {
 
   it("keeps the Gemini enums in sync with the Zod enums", () => {
     const item = geminiResponseSchema.properties?.candidates?.items;
-    expect(item?.properties?.decision?.enum).toEqual([...DECISIONS]);
+    expect(item?.properties?.decision?.enum).toEqual([...WEBSITE_DECISIONS]);
+    // An app's and a logo's prompt gets every decision, except the two that code alone names.
+    expect(typeResponseSchema.properties?.candidates?.items?.properties?.decision?.enum).toEqual(DECISIONS.filter((d) => d !== "budget" && d !== "approval"));
+    expect(WEBSITE_DECISIONS.every((d) => DECISIONS.includes(d))).toBe(true);
     expect(item?.properties?.modality?.enum).toEqual([...MODALITIES]);
     expect(item?.properties).not.toHaveProperty("status");
   });

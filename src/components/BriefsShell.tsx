@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Wordmark } from "@/components/ui";
 import { btnPrimary, monoLabel } from "@/components/ui-classes";
 
-export const STORAGE_NOTE = "Your briefs are saved only in this browser. Our server keeps only a client’s reply to a confirmation link, or a note that you turned the link off, for up to 7 days.";
+export const STORAGE_NOTE = "Your briefs are saved only in this browser. Our server keeps only a client’s reply to a sign-off link, or a note that you turned the link off, for up to 7 days.";
 
 /** The top of My briefs: the same in the page itself and once the briefs are read. */
 export function BriefsTop({ count = null, children }: { count?: ReactNode; children?: ReactNode }) {

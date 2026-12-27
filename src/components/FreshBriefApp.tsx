@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import "@/components/app-parts"; // First: it asks for the landing page's code early.
 import BriefApp from "@/components/BriefApp";
 
 /**

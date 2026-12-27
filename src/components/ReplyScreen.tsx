@@ -6,12 +6,12 @@ import { ReplyMatcher } from "@/components/ReplyMatcher";
 import { SourceProvider, useOptionalHighlight } from "@/components/SourceHighlight";
 import { SourceLabels } from "@/components/SourceLabels";
 import { card, monoLabel } from "@/components/ui";
-import { shortTime } from "@/lib/briefs";
-import type { ReplySource } from "@/lib/reply-media";
+import { formatDay, formatDayTime } from "@/lib/briefs";
 import { relabel } from "@/lib/conversation";
 import type { ReplyTourCommand } from "@/lib/guided-tour";
 import { segmentToned, type ToneSpan } from "@/lib/highlight";
 import type { ReplyAction, ReplyState } from "@/lib/reply";
+import type { ReplySource } from "@/lib/reply-media";
 import { replacedSpans, replyLineSpans } from "@/lib/reply-lines";
 import { isFreelancerLine, type Sentence } from "@/lib/sentences";
 import type { AnalyzeResponse } from "@/lib/types";
@@ -34,6 +34,12 @@ export interface ReplyProps {
   onSampleFilled?: () => void;
   /** The guided tour asks the box to fill in the sample reply, or to match it (a new `n` each time). */
   tourCommand?: ReplyTourCommand | null;
+}
+
+/** "10:42" today, "21 Dec 2026, 10:42" on any other day. */
+function receivedTime(iso: string): string {
+  const full = formatDayTime(iso);
+  return formatDay(iso) === formatDay(new Date().toISOString()) ? full.slice(full.lastIndexOf(",") + 2) : full;
 }
 
 /** What the words of each colour did, as their tooltip. */
@@ -150,10 +156,10 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
                   {replies.last?.confirmation?.receivedAt ? (
                     <span data-received className="inline-flex items-center gap-1.5 text-[13px] text-ok-dot">
                       <span aria-hidden className="size-1.5 rounded-full bg-ok-dot" />
-                      Received from your link · {shortTime(replies.last.confirmation.receivedAt)}
+                      Received from your link · {receivedTime(replies.last.confirmation.receivedAt)}
                     </span>
                   ) : (
-                    replies.last?.confirmation && <span className="text-xs text-muted">via confirmation link</span>
+                    replies.last?.confirmation && <span className="text-xs text-muted">via sign-off link</span>
                   )}
                 </div>
                 <ol className="flex flex-col gap-2 text-[15px] leading-relaxed text-ink">

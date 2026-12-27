@@ -1,11 +1,14 @@
 import { sha256Hex } from "./sha256";
 
 /**
- * The confirmation link itself and the client's reply as text: all the client's
+ * The sign-off link itself and the client's reply as text: all the client's
  * page needs. Apart from confirmation.ts, which builds the link from a brief
  * and reads the reply back, so a client on a phone never downloads the brief
- * builder or the date reader.
+ * builder or the date reader (confirm-bundle.test.ts checks it).
  */
+
+/** Always the last of an easier question's answers. */
+export const NOT_SURE_YET = "Not sure yet";
 
 export const PAYLOAD_VERSION = 1;
 /** The link should stay shorter than this (characters after "#"). */
@@ -35,6 +38,8 @@ export interface ConfirmItem {
   source?: string;
   /** Missing items: the question the client can answer. Unclear ones: what the freelancer still needs to know. */
   question?: string;
+  /** The question's answers to tap, when an earlier answer was vague (easier.ts). */
+  options?: string[];
 }
 
 /** "Palak · freelance designer": the longest name a link carries. */
@@ -127,6 +132,7 @@ export function pick(i: Omit<ConfirmItem, "id" | "status">): Partial<ConfirmItem
     ...(i.quote !== undefined && { quote: i.quote }),
     ...(i.source !== undefined && { source: i.source }),
     ...(i.question !== undefined && { question: i.question }),
+    ...(i.options !== undefined && { options: i.options }),
   };
 }
 

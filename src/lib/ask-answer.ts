@@ -16,7 +16,7 @@ export const MAX_QUESTION_CHARS = 300;
 export const ASK_BUDGET_MS = 20_000;
 const MAX_SENTENCES = 4;
 
-const STATUSES = ["Settled", "Settled by you", "Set by you", "Added by you", "Unclear", "Missing", "Not included", "Later"] as const satisfies readonly FactStatus[];
+const STATUSES = ["Settled", "Settled by you", "Set by you", "Decided by you", "Added by you", "Unclear", "Missing", "Not included", "Later"] as const satisfies readonly FactStatus[];
 
 export const askRequestSchema = z.object({
   question: z.string({ error: "Type a question first" }).trim().min(2, { error: "Type a question first" }).max(MAX_QUESTION_CHARS, { error: `A question can be at most ${MAX_QUESTION_CHARS} characters` }),
@@ -49,7 +49,7 @@ Rules:
 - Write the sentence itself in your own plain, grammatical words: the exact words belong in quotes. If you do use double quotation marks in a sentence, put only words copied exactly from one of its sources inside them.
 - Say only what the sources say. No advice, no guesses, no outside knowledge, no numbers of your own, no counting: list the pages, never "four pages".
 - Write for a busy freelancer: answer the question asked, directly, in everyday words, for example "The client wants the site live by 5 March." for a launch question. Never write an id, or phrases like "the brief states" or "is settled as".
-- Statuses: Settled, Settled by you and Set by you are decided. Unclear, Missing and Later are not: never call those agreed, confirmed or final. "by you" means the freelancer decided it, not the client.
+- Statuses: Settled, Decided by you and Set by you are decided. Unclear, Missing and Later are not: never call those agreed, confirmed or final. "by you" means the freelancer decided it, not the client.
 - When lines disagree, BRIEF is what counts now. Only if a line's note says it is a newer answer not accepted yet: say the client has since written that, and that it is waiting for you. A line without that note is not waiting for anything.
 - If the data does not answer the question, return answered: false and no sentences.`;
 

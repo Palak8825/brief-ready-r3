@@ -1,19 +1,24 @@
 import { buildChecklist, CHECKLIST_DECISIONS, type ChecklistDecision, type ChecklistRow } from "./checklist";
-import { asksYou, conditionAndFallback, hasCondition, isDelegatedReason, isFallbackClause, isUnknownReason, SETTLED_BY_YOU_REASON, type Span } from "./clause";
-import { normaliseMessage } from "./conversation";
+import { asksYou, conditionAndFallback, hasCondition, isDelegatedReason, isFallbackClause, isLeftToYouReason, isUnknownReason, SETTLED_BY_YOU_REASON, type Span } from "./clause";
 import { decisionName, featureTitle, formatIsoDate, isHumanLabel, reasonLabel } from "./copy";
 import { isFiller } from "./filler";
 import { styleChoice } from "./style";
 import { compareLaunch, targetAndLatest, type LaunchRange } from "./launch-range";
+import { withEasierQuestions } from "./easier";
 import { buildQuestions, followUpForItems, followUpQuestion, paymentMethodQuestion, type Priority, type Question } from "./questions";
 
 export { paymentMethodQuestion };
+import { normaliseMessage } from "./conversation";
+import { cleanDecided, decideItem, mostDelegated } from "./decide";
+import { pageNames } from "./pages";
+import { suggestedValue } from "./suggestions";
 import type { Modality } from "./schema";
 import type { Sentence } from "./sentences";
 import { DECISION_PARTS, disagree, isAdditive, parkedKind, PART_NAMES, type BriefItem, type DecisionPart, type FulfilmentMode } from "./status";
 
 export { PART_NAMES };
 import type { AnalyzeResponse } from "./types";
+import { checklistDecisionsFor, typeOf } from "./project-type";
 
 /**
  * Client-reply matching (2E), the client-safe half: reply state, the accept /
@@ -161,6 +166,8 @@ export interface Proposal extends ProposalDraft {
   extends?: string[];
   /** "Accept anyway" on an Ambiguous or Partial answer: settled by your click, never by code. */
   settledByYou?: boolean;
+  /** "Decide for the client" on "u decide" or "no idea": your value, never the client's. */
+  decidedValue?: string;
 }
 
 export type UnverifiedReason = "unknown_question" | "sentence_not_found" | "quote_not_in_sentence";
@@ -227,15 +234,17 @@ export interface ReplyState {
   nextProposal: number;
   /** When each reply was read (ISO), by round. "" for one saved before times were kept. */
   times?: string[];
-  /** Decisions taken back with "Undo", for the decision history (undo.ts). Absent until the first one. */
+  /** Points marked "Not sure" through the sign-off link, by round: their next question is an easier one (easier.ts). */
+  unsure?: { decision: ChecklistDecision; round: number }[];
+  /** Accepts and choices you took back with Undo, for the decision history. */
   undone?: { label: string; at: string }[];
 }
 
-/** addMatchResult's state with the time of its new reply. */
+/** addMatchResult's state with the time of its new reply, and the history the one before it had. */
 export function timed(before: ReplyState, after: ReplyState, at: string): ReplyState {
   const times = Array.from({ length: after.texts.length }, (_, i) => before.times?.[i] ?? "");
   times[after.texts.length - 1] = at;
-  return { ...after, times };
+  return { ...after, times, ...(before.undone && { undone: before.undone }) };
 }
 
 export const EMPTY_REPLIES: ReplyState = { texts: [], sentences: [], proposals: [], last: null, logLength: 0, nextProposal: 1 };
@@ -347,6 +356,10 @@ export function addMatchResult(
       continue;
     }
     if (p.kind === "refines" || p.kind === "confirms" || p.kind === "changes") delete proposal.kind;
+    // Settled by your choice only ("u decide"): the client's own answer is news, never dropped as already settled.
+    const yours = !leftToYou(proposal) && analysis.items.some((i) => inRow(i, p.decision) && i.status === "Confirmed" && !!i.decidedValue);
+    const settled = p.settled && !yours;
+    if (yours) delete proposal.settled;
     const agrees = conflicts.length ? [] : findAgreements(proposal, analysis.items);
     // Repeats an earlier answer and adds to it: an update for Accept, never "Confirms" (which would drop the addition).
     const extended = extendedItems(proposal, agrees);
@@ -354,10 +367,10 @@ export function addMatchResult(
     if (extended.length) {
       proposal.kind = "refines";
       proposal.extends = extended.map((i) => i.id);
-    } else if (p.settled && conflicts.length === 0 && agrees.length === 0 && passagesOf(p).some((x) => isAdditive(x.clause))) {
+    } else if (p.settled && conflicts.length === 0 && agrees.length === 0 && (settled || proposal.status === "Clear") && passagesOf(p).some((x) => isAdditive(x.clause))) {
       // "Actually, delivery too" on a settled decision: an added option, shown for Accept.
       proposal.kind = "refines";
-    } else if (p.settled && conflicts.length === 0 && !p.confirmation) {
+    } else if (settled && conflicts.length === 0 && !p.confirmation) {
       if (agrees.length === 0) continue;
       proposal.state = "confirms";
       proposal.kind = "confirms";
@@ -397,8 +410,14 @@ export function addMatchResult(
     },
     logLength: state.logLength + gap + reply.length,
     nextProposal: state.nextProposal + proposals.length,
-    ...(state.undone && { undone: state.undone }),
+    ...withUnsure(state, round, confirmation?.unsure),
   };
+}
+
+/** The "Not sure" marks so far, with this reply's. */
+function withUnsure(state: ReplyState, round: number, marks: readonly { decision?: ChecklistDecision }[] = []): Pick<ReplyState, "unsure"> {
+  const all = [...(state.unsure ?? []), ...marks.flatMap((u) => (u.decision ? [{ decision: u.decision, round }] : []))];
+  return all.length ? { unsure: all } : {};
 }
 
 /**
@@ -430,7 +449,7 @@ export function delegationLabel(p: ProposalDraft): string | null {
   // Another part is settled too ("Domain: already bought"): the answer is about the whole decision.
   if (parts.length > 1 && parts.some((o) => o.status === "Clear")) return decisionName(p.decision, p.label);
   const topic = open.length === 1 ? PART_NAMES[open[0].part] : decisionName(p.decision, p.label);
-  return `${topic}: recommendation requested`;
+  return `${topic}: left to you`;
 }
 
 /**
@@ -492,7 +511,8 @@ export function isRepeatedReply(reply: string, texts: readonly string[]): boolea
   return texts.some((t) => plain(t) === plain(reply));
 }
 
-const PART_WORDS: Record<DecisionPart, RegExp> = {
+/** Domain and hosting are told apart by these words alone, never by the AI. */
+export const PART_WORDS: Record<DecisionPart, RegExp> = {
   domain: /\bdomains?\b|\b[a-z0-9-]+\.(?:com|in|co\.in|co\.uk|co|net|org|io|shop|store|biz|uk)\b|\burl\b|\bweb\s*address\b/i,
   hosting: /\bhost(?:ing|ed)?\b|\bservers?\b/i,
 };
@@ -906,7 +926,7 @@ export function groupByQuestion(drafts: readonly ProposalDraft[]): ProposalDraft
   });
 }
 
-const OWNED = /\balready\s+(?:have|has|own|owns|got|bought|registered|booked|paid\s+for)\b|\bwe\s+(?:have|own)\s+(?:a|the|our|one)\b/i;
+export const OWNED = /\balready\s+(?:have|has|own|owns|got|bought|registered|booked|paid\s+for)\b|\bwe\s+(?:have|own)\s+(?:a|the|our|one)\b/i;
 
 /** "already bought", "client doesn't know yet", … for one part. */
 function partText(outcome: PartOutcome): string {
@@ -918,7 +938,7 @@ function partText(outcome: PartOutcome): string {
     if (owned) return /bought/i.test(owned[0]) ? "already bought" : "already has one";
     return `“${outcome.passages[0].quote}”`;
   }
-  if (reasons.some(isDelegatedReason)) return "recommendation requested";
+  if (reasons.some(isDelegatedReason)) return "left to you";
   if (reasons.some(isUnknownReason)) return "client doesn’t know yet";
   return outcome.status === "Ambiguous" ? "unclear" : "To be confirmed";
 }
@@ -951,6 +971,12 @@ function withPartialReason(reasons: readonly string[], partial: boolean): string
  */
 export function proposalItems(p: Proposal): BriefItem[] {
   const items = answerItems(p);
+  if (p.decidedValue) {
+    // The parts they answered stay theirs; everything they left open becomes one item with your value.
+    const open = items.filter((i) => i.status === "Unclear");
+    const said = mostDelegated(open);
+    return said ? [...items.filter((i) => i.status !== "Unclear"), decideItem(said, p.decidedValue)] : items;
+  }
   if (!p.settledByYou) return items;
   // "Accept anyway": settled because you said so. The client's words and the reasons they were unclear stay visible.
   return items.map((i) => ({
@@ -1085,6 +1111,8 @@ function sameThing(excluded: BriefItem, positive: BriefItem): boolean {
  */
 export function findContradictions(p: Proposal, items: readonly BriefItem[]): BriefItem[] {
   if (p.status === "Ambiguous") return [];
+  // Your own choice never stands in the client's way: their answer simply replaces it.
+  items = items.filter((i) => !i.decidedValue);
   const answers = proposalItems(p);
   const own = new Set(answers.map((a) => a.id));
   return items.filter((earlier) => {
@@ -1143,7 +1171,7 @@ export function findAgreements(p: Proposal, items: readonly BriefItem[]): BriefI
   const answers = proposalItems(p);
   return items.filter((earlier) => {
     if (earlier.status !== "Confirmed" && earlier.status !== "OutOfScope") return false;
-    if (!inRow(earlier, p.decision)) return false;
+    if (!inRow(earlier, p.decision) || earlier.decidedValue) return false;
     return answers.some((answer) => {
       if ((earlier.status === "OutOfScope") !== (answer.status === "OutOfScope")) return false;
       // A vaguer reply ("sometime in January") agrees with "28 January"; a narrower one refines it.
@@ -1210,10 +1238,20 @@ export type ReplyAction =
   | { type: "choose"; id: string; passage: number }
   /** An Ambiguous or Partial answer: settle it as the client said it ("Settled by you"). */
   | { type: "acceptAnyway"; id: string }
+  /** "u decide", "no idea": settled with your value, marked as yours. */
+  | { type: "decide"; id: string; value: string }
   /** Back to undecided: any accept, reject or keep, "Accept anyway" included. */
   | { type: "undo"; id: string }
   /** "Accept all clear": every waiting proposal that `isClearToAccept`, one by one. */
   | { type: "acceptClear" };
+
+/**
+ * The client left it to you ("u decide", "no idea", "aap dekh lo"): there is
+ * no answer to accept, so it is decided by you or asked again.
+ */
+export function leftToYou(p: Proposal): boolean {
+  return p.status !== "Clear" && !p.kind && !p.innerConflict?.length && p.reasons.some(isLeftToYouReason);
+}
 
 /**
  * What "Accept all clear" may accept: a waiting proposal marked Clear that
@@ -1276,10 +1314,17 @@ export function applyReplyAction(state: ReplyState, analysis: AnalyzeResponse, a
     const undecided: Proposal = { ...p, state: "pending" };
     delete undecided.supersedes;
     delete undecided.settledByYou;
+    delete undecided.decidedValue;
     return replace(state, undecided);
   }
   if (p.state !== "pending") return state;
+  if (action.type === "decide") {
+    const value = cleanDecided(action.value);
+    return leftToYou(p) && value ? replace(state, { ...p, state: "accepted", decidedValue: value }) : state;
+  }
   if (action.type === "acceptAnyway") {
+    // "No idea" is not a value: it is decided by you or asked again, never accepted as it is.
+    if (leftToYou(p)) return state;
     // Only your click settles an unclear answer; a self-contradicting reply needs its choice first.
     if (p.status === "Clear" || p.innerConflict?.length) return state;
     const conflicts = findContradictions({ ...p, status: "Clear" }, withReplies(analysis, state).items);
@@ -1296,7 +1341,8 @@ export function applyReplyAction(state: ReplyState, analysis: AnalyzeResponse, a
     // A choice that still contradicts the brief goes through the usual "Use the reply / Keep the original".
     return replace(state, chosen.status === "Ambiguous" || clash ? chosen : { ...chosen, state: "accepted" });
   }
-  const acceptable = p.status !== "Ambiguous";
+  // "Ask instead" on "no idea" keeps their words and asks with a suggestion, whatever the model called it.
+  const acceptable = p.status !== "Ambiguous" || leftToYou(p);
   const conflicts = acceptable ? findContradictions(p, withReplies(analysis, state).items) : [];
   const set = (patch: Partial<Proposal>): ReplyState => replace(state, { ...p, ...patch });
 
@@ -1331,8 +1377,8 @@ export function followUpText(p: Pick<Proposal, "quote" | "reasons" | "decision" 
  * The follow-up for an accepted answer that leaves something open: about the
  * open part (or passage), never the settled one. Null when nothing is open.
  */
-export function followUpFor(p: Proposal): string | null {
-  return followUpForItems(p.decision, p.label, proposalItems(p));
+export function followUpFor(p: Proposal, suggested: string | null = null): string | null {
+  return followUpForItems(p.decision, p.label, proposalItems(p), suggested);
 }
 
 /**
@@ -1343,7 +1389,8 @@ export function followUpFor(p: Proposal): string | null {
  */
 export function withReplies(analysis: AnalyzeResponse, state: ReplyState): AnalyzeResponse {
   const accepted = state.proposals.filter((p) => p.state === "accepted");
-  if (accepted.length === 0) return analysis;
+  const easier = (questions: readonly Question[]) => withEasierQuestions(questions, state, typeOf(analysis), (d) => suggestedValue(analysis, d));
+  if (accepted.length === 0) return state.proposals.some((p) => p.state === "kept_open") || state.unsure?.length ? { ...analysis, questions: easier(analysis.questions) } : analysis;
 
   const items: BriefItem[] = analysis.items.map((i) => ({ ...i, reasons: [...i.reasons] }));
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -1411,7 +1458,7 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
     // An answer that leaves a part open (hosting) settles nothing earlier; a refinement leaves the item it refines untouched.
     const narrowsOrAnswers = p.kind !== "refines" || !!p.narrows?.length || !!p.extends?.length;
     if (narrowsOrAnswers && added.every((a) => a.status !== "Unclear")) {
-      for (const earlier of items.filter((i) => inRow(i, p.decision) && i.status === "Unclear")) {
+      for (const earlier of items.filter((i) => inRow(i, p.decision) && (i.status === "Unclear" || !!i.decidedValue))) {
         earlier.status = "Superseded";
         earlier.supersededBy = item.id;
         earlier.correctionMarker = words(p.quote, 3);
@@ -1420,6 +1467,16 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
       }
     }
     for (const a of added) {
+      const same = sameAnswer(a, items.filter((i) => !added.includes(i))); // two sentences of one answer stay two quotes
+      if (same) {
+        sayAgain(same, a);
+        // What this answer replaced now points at the item that stays.
+        for (const i of items) if (i.supersededBy === a.id) i.supersededBy = same.id;
+        if (a.supersedes) same.supersedes = [...new Set([...(same.supersedes ?? []), ...a.supersedes])];
+        if (a.intoScope) same.intoScope = true;
+        byId.set(a.id, same);
+        continue;
+      }
       items.push(a);
       byId.set(a.id, a);
     }
@@ -1427,8 +1484,8 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
     latest.set(p.decision, p);
   }
 
-  const { rows, coverage, resolution } = buildChecklist(items);
-  const fresh = buildQuestions(items, rows, analysis.sentences).filter((q) => !q.decision || !deferred.has(q.decision) || latest.has(q.decision));
+  const { rows, coverage, resolution } = buildChecklist(items, typeOf(analysis));
+  const fresh = buildQuestions(items, rows, analysis.sentences, typeOf(analysis), (d) => suggestedValue(analysis, d)).filter((q) => !q.decision || !deferred.has(q.decision) || latest.has(q.decision));
   const questions = recomputeQuestions(analysis, fresh, answered, latest);
   // "28 January should work" inside "by the end of January": the deadline stays settled; ask to lock in the date.
   const tentativeDate = latest.get("launch_date");
@@ -1444,7 +1501,31 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
       defaultIncluded: true,
     });
   }
-  return { ...analysis, items, checklist: rows, coverage, resolution, questions };
+  return { ...analysis, items, checklist: rows, coverage, resolution, questions: easier(questions) };
+}
+
+/** What an answer says, for comparing two of them: its date, its pages, else its label (or its quote when the label only names the decision). */
+function answerKey(i: BriefItem): string {
+  if (i.parsedDate || i.launch) return `date ${i.parsedDate ?? ""} ${i.launch?.earliest ?? ""} ${i.launch?.latest ?? ""}`;
+  const pages = i.decision === "pages" ? pageNames(i.quote) : [];
+  if (pages.length) return `pages ${[...pages].sort().join(" ")}`;
+  const label = normaliseMessage(i.label);
+  return label === normaliseMessage(decisionName(i.decision)) || label === normaliseMessage(i.decision) ? normaliseMessage(i.quote) : label;
+}
+
+/**
+ * The live reply item that already says this: the same decision (and part)
+ * with the same status, and the same value or the client's same words from another
+ * sentence. Accepting it again adds a source, never a second item.
+ */
+function sameAnswer(a: BriefItem, items: readonly BriefItem[]): BriefItem | undefined {
+  const near = items.filter((i) => i.fromReply && i.decision === a.decision && i.part === a.part && i.status === a.status && i.sentenceId !== a.sentenceId && i.decidedValue === a.decidedValue && !!i.settledByYou === !!a.settledByYou);
+  // Unclear answers are merged on the same words only: two vague answers are two things to read.
+  return (a.status === "Unclear" ? undefined : near.find((i) => answerKey(i) === answerKey(a))) ?? near.find((i) => normaliseMessage(i.quote) !== "" && normaliseMessage(i.quote) === normaliseMessage(a.quote));
+}
+
+function sayAgain(item: BriefItem, a: BriefItem): void {
+  item.also = [...(item.also ?? []), { sentenceId: a.sentenceId, quote: a.quote, offsets: a.offsets }];
 }
 
 /**
@@ -1535,7 +1616,7 @@ export function matchContext(effective: AnalyzeResponse, shownText: (questionId:
 function dormantContext(effective: AnalyzeResponse, covered: readonly MatchQuestion[]): MatchQuestion[] {
   const byId = new Map(effective.items.map((i) => [i.id, i]));
   const seen = new Set(covered.map((q) => q.decision));
-  return CHECKLIST_DECISIONS.filter((d) => d !== "other" && !seen.has(d)).map((decision) => {
+  return checklistDecisionsFor(typeOf(effective), CHECKLIST_DECISIONS).filter((d) => d !== "other" && !seen.has(d)).map((decision) => {
     const row = effective.checklist.find((r) => r.decision === decision);
     const items = (row?.itemIds ?? []).map((id) => byId.get(id)).filter((i) => i !== undefined);
     // Open only through items the client deferred or will confirm: no question, but a reply can still answer it.

@@ -48,3 +48,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # The main journeys in a real browser, on the build above. AI answers are scripted: no key needed.
+      - name: Browser
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e

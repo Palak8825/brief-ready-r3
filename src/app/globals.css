@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Design tokens (Round 3): the one place colours, fonts and radii
+ * Design tokens (Round 3, design/r3): the one place colours, fonts and radii
  * are set. Neutral ink on a warm canvas; colour is used ONLY for status, plus
  * indigo for what you added yourself.
  */
@@ -28,6 +28,11 @@
   --color-selected: #f3f2ec;
   /* The full stop of the wordmark. */
   --color-brand: #b91c1c;
+  /* The judges' page keeps a dark panel. */
+  --color-header: #0d0d0d;
+  --color-header-2: #262626;
+  --color-header-text: #d6d6d2;
+  --color-header-line: #57574f;
 
   /* Status: background, text and dot. */
   --color-ok-bg: #e8f3ec;

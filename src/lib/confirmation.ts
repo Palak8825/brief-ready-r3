@@ -6,6 +6,7 @@ import { matchContext, NEW_TARGET, type MatchQuestion, type MatchResult, type Pr
 import { verifyMatches, type MatchOutput } from "./reply-verify";
 import type { Modality } from "./schema";
 import type { Sentence } from "./sentences";
+import { easierOf } from "./easier";
 import type { BriefItem } from "./status";
 import type { AnalyzeResponse } from "./types";
 import { type ConfirmStatus, STATUS_PREFIX, STATUS_ORDER, type ConfirmItem, type ConfirmRef, type ConfirmShare, type ConfirmReplyRecord, type ConfirmationState, cleanName, makePayload, type MarkKind, BY_LINE, oneLine, pick } from "./confirm-link";
@@ -49,9 +50,13 @@ const decisionOf = (key: string): ChecklistDecision => (key === "fulfilment" ? "
 const live = (i: BriefItem) => i.status !== "Superseded" && i.status !== "Rejected";
 
 /** The open question for a decision, as the freelancer worded it. */
-function questionFor(document: BriefDocument, analysis: AnalyzeResponse, decision: ChecklistDecision): Pick<ConfirmItem, "question"> {
+function questionFor(document: BriefDocument, analysis: AnalyzeResponse, decision: ChecklistDecision): Pick<ConfirmItem, "question" | "options"> {
   const q = analysis.questions.find((x) => x.decision === decision && !x.answeredIn);
-  return q ? { question: document.questions.find((d) => d.id === q.id)?.text ?? q.text } : {};
+  if (!q) return {};
+  const question = document.questions.find((d) => d.id === q.id)?.text ?? q.text;
+  // Your own wording may ask something else: no buttons under it.
+  const options = question === q.text ? easierOf(q)?.options : undefined;
+  return { question, ...(options?.length && { options }) };
 }
 
 function rowDraft(r: DecisionRow, analysis: AnalyzeResponse, document: BriefDocument): Draft {
@@ -79,7 +84,9 @@ function rowDraft(r: DecisionRow, analysis: AnalyzeResponse, document: BriefDocu
     default: {
       // "Settled by you" / "Set by you": your decision, never shown as the client's. Their words, if any, stay quoted.
       const quote = r.clientSaid[0];
-      return { kind: "row", status: "Added", item: { label: r.name, ...(r.value && { value: r.value }), ...(quote && { quote }) }, ref: { decision: r.key, itemIds: items.map((i) => i.id) } };
+      // "Domain: already bought; Hosting: …": what they settled and what you chose, to approve together.
+      const value = [r.clientValue, r.value].filter(Boolean).join("; ");
+      return { kind: "row", status: "Added", item: { label: r.name, ...(value && { value }), ...(quote && { quote }) }, ref: { decision: r.key, itemIds: items.map((i) => i.id) } };
     }
   }
 }

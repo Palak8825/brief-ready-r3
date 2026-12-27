@@ -1,19 +1,22 @@
 "use client";
 
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";
 import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, monoLabel, pageTitle, Pill, type Tone } from "@/components/ui";
-import { clientMessage, type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
+import { messageIn } from "@/lib/hinglish";
+import { type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
 import {
   buildBriefDocument,
   decisionDetail,
   documentToMarkdown,
+  HOW_DECIDED,
   lineEvidence,
   NO_VALUE,
   noAdditions,
-  questionTag,
   preparedBy,
+  OPEN_TOPICS,
+  questionTag,
   SCOPE_PARTS,
   SECTION_TITLE,
   sourceText,
@@ -26,8 +29,11 @@ import {
   type DocumentSection,
 } from "@/lib/brief-document";
 import { formatDay } from "@/lib/briefs";
-import { readiness } from "@/lib/readiness";
+import { MessageToneToggle, useMessageTone } from "@/components/MessageTone";
 import { ReminderCard } from "@/components/ReminderCard";
+import { TimelinePanel } from "@/components/TimelinePanel";
+import { changedTimelines, stepLine, type DecisionTimeline, type TimelineInput } from "@/lib/decision-timeline";
+import { readiness } from "@/lib/readiness";
 import type { Reminder } from "@/lib/reminder";
 import { formatIsoDate } from "@/lib/copy";
 import { BRIEF_COPIED_TOAST, BRIEF_COPY_HINT } from "@/lib/export";
@@ -37,7 +43,7 @@ import type { AnalyzeResponse } from "@/lib/types";
 import { EDITED_AFTER, type AgreementRecord, type LinkStatus } from "@/lib/agreement";
 import type { StopResult } from "@/lib/confirm-reply";
 import { EmailLink } from "@/components/EmailLink";
-import { emailSubject, LINK_PRIVACY, LINK_TRIMMED_NOTE, MAX_FROM, shareMessage, type Agreement, type AgreementStage } from "@/lib/confirmation";
+import { emailSubject, LINK_PRIVACY, LINK_TRIMMED_NOTE, MAX_FROM, shareMessage, type Agreement, type AgreementStage, type ConfirmationState } from "@/lib/confirmation";
 
 type Dispatch = (action: EditAction) => void;
 
@@ -46,6 +52,7 @@ const TAG_TONE: Record<DecisionStatus | typeof SUMMARY_EDITED, Tone> = {
   Settled: "confirmed",
   "Settled by you": "added",
   "Set by you": "added",
+  "Decided by you": "added",
   "Added by you": "added",
   "Edited by you": "added",
   Unclear: "unclear",
@@ -76,6 +83,9 @@ export interface BriefScreenProps {
   onMessageCopied?: () => void;
   /** How the brief got here (decision-history.ts). Shown after the document; never in Copy, PDF or .md. */
   history?: DecisionHistory;
+  /** Every reply's proposals and times, and when the brief was made: behind each decision's "History". */
+  replyState?: TimelineInput["replies"];
+  saved?: Pick<TimelineInput, "createdAt" | "lastReplyAt">;
   /** Share for confirmation: the agreement state and the link maker. Absent: no share panel. */
   confirmation?: {
     agreement: Agreement;
@@ -91,6 +101,7 @@ export interface BriefScreenProps {
     record?: AgreementRecord | null;
     /** Two days without an answer: a reminder to send yourself. */
     reminder?: Reminder | null;
+    state?: ConfirmationState;
   };
 }
 
@@ -264,7 +275,7 @@ function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: {
             />
           </div>
           <label htmlFor="confirm-link" className={`${monoLabel} text-muted`}>
-            Confirmation link
+            Sign-off link
           </label>
           <input id="confirm-link" readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-[10px] border border-line-strong bg-field px-3 py-2 text-sm text-ink" />
           <div className="flex flex-wrap items-center gap-3">
@@ -333,8 +344,10 @@ function AgreementRecordLines({ lines, stage, times, onShare, foot = false }: { 
 }
 
 /** The document the screen shows, and every export: one builder. */
-export function briefDocumentOf(p: Pick<BriefScreenProps, "result" | "doc" | "edits" | "title" | "date" | "replies" | "confirmation">): BriefDocument {
-  return buildBriefDocument({ title: p.title, date: p.date, analysis: p.result, doc: p.doc, edits: p.edits, replies: p.replies, by: p.confirmation?.from, agreement: p.confirmation?.record });
+export function briefDocumentOf(p: Pick<BriefScreenProps, "result" | "doc" | "edits" | "title" | "date" | "replies" | "confirmation" | "replyState" | "saved">): BriefDocument {
+  return buildBriefDocument({
+    history: { replies: p.replyState ?? { proposals: [] }, ...(p.confirmation?.state && { confirmation: p.confirmation.state }), ...p.saved },
+     title: p.title, date: p.date, analysis: p.result, doc: p.doc, edits: p.edits, replies: p.replies, by: p.confirmation?.from, agreement: p.confirmation?.record });
 }
 
 const heading = "text-[17px] font-semibold text-ink";
@@ -439,7 +452,7 @@ function DecisionValue({ r, dispatch }: { r: DecisionRow; dispatch: Dispatch }) 
       onSave={(text) => dispatch({ type: "setDecision", decision: r.key, text, original: r.original })}
       className={className}
       actions={
-        r.status === "Set by you" ? (
+        r.status === "Set by you" || (r.status === "Decided by you" && r.value !== r.original) ? (
           <button type="button" className={btnMuted} aria-label={`Reset ${r.name} to the brief’s value`} onClick={() => dispatch({ type: "resetDecision", decision: r.key })}>
             Reset
           </button>
@@ -454,7 +467,8 @@ function DecisionValue({ r, dispatch }: { r: DecisionRow; dispatch: Dispatch }) 
  * are written out because a restyled table loses its own. Your values are
  * never here: they are in Your additions.
  */
-function DecisionTable({ rows, dispatch }: { rows: DecisionRow[]; dispatch: Dispatch }) {
+function DecisionTable({ rows, timelines, dispatch }: { rows: DecisionRow[]; timelines: readonly DecisionTimeline[]; dispatch: Dispatch }) {
+  const [open, setOpen] = useState<string | null>(null);
   const th = "border-b border-line py-2 pr-4 text-left text-[13px] font-medium text-muted";
   // With a mouse, Edit floats over the row's end, so hidden buttons leave no gap.
   const actions = "pointer-fine:relative pointer-fine:[&_[data-row-actions]]:absolute pointer-fine:[&_[data-row-actions]]:top-1.5 pointer-fine:[&_[data-row-actions]]:right-1 pointer-fine:[&_[data-row-actions]]:rounded-full pointer-fine:[&_[data-row-actions]]:bg-white";
@@ -481,9 +495,11 @@ function DecisionTable({ rows, dispatch }: { rows: DecisionRow[]; dispatch: Disp
         {rows.map((r) => {
           const detail = rowDetail(r);
           const source = sourceText(r.sources, r.replaces);
+          const timeline = timelines.find((t) => t.key === r.key);
+          const shown = timeline && open === r.key;
           return (
+            <Fragment key={r.key}>
             <tr
-              key={r.key}
               role="row"
               data-decision={r.key}
               data-quiet-actions
@@ -491,6 +507,18 @@ function DecisionTable({ rows, dispatch }: { rows: DecisionRow[]; dispatch: Disp
             >
               <th role="rowheader" scope="row" className={`${td} text-left font-medium text-body max-sm:flex-1`}>
                 {r.name}
+                {timeline && (
+                  <button
+                    type="button"
+                    data-history={r.key}
+                    aria-expanded={!!shown}
+                    aria-label={`History: ${r.name}`}
+                    className="-my-2 ml-1.5 inline-flex min-h-11 items-center px-1 text-[13px] font-normal text-muted underline underline-offset-4 hover:text-ink pointer-fine:min-h-7 print:hidden"
+                    onClick={() => setOpen(shown ? null : r.key)}
+                  >
+                    History
+                  </button>
+                )}
               </th>
               <td role="cell" className={`${td} ${actions} min-w-0 max-sm:order-3 max-sm:w-full`}>
                 <DecisionValue r={r} dispatch={dispatch} />
@@ -503,6 +531,14 @@ function DecisionTable({ rows, dispatch }: { rows: DecisionRow[]; dispatch: Disp
                 <Tag label={r.status} />
               </td>
             </tr>
+            {shown && (
+              <tr role="row" className="max-sm:block print:hidden">
+                <td role="cell" colSpan={4} className="py-2 max-sm:block">
+                  <TimelinePanel timeline={timeline} />
+                </td>
+              </tr>
+            )}
+            </Fragment>
           );
         })}
       </tbody>
@@ -516,7 +552,7 @@ function Additions({ d, dispatch }: { d: BriefDocument; dispatch: Dispatch }) {
   return (
     <Section id="additions" tour="brief-additions" noPrint={empty} className="rounded-xl border border-dashed border-added-line bg-added-card px-4 py-3.5 sm:px-5">
       {empty ? (
-        <p className="text-sm text-muted">Nothing yet. A value you set or a deliverable you add is listed here, apart from the client’s decisions.</p>
+        <p className="text-sm text-muted">Nothing yet. A value you set, a suggestion you use or a deliverable you add is listed here, apart from the client’s decisions.</p>
       ) : (
         <ul>
           {d.additions.decisions.map((r) => (
@@ -596,7 +632,7 @@ function Summary({ d, dispatch }: { d: BriefDocument; dispatch: Dispatch }) {
   );
 }
 
-function SubList({ title, lines, dispatch, strike, main }: { title: string; lines: DocumentLine[]; dispatch: Dispatch; strike?: boolean; /** Out of scope reads as a section of its own, beside Deliverables. */ main?: boolean }) {
+function SubList({ title, lines, dispatch, strike, main }: { title: string; lines: DocumentLine[]; dispatch: Dispatch; strike?: boolean; /** Not included reads as a section of its own, beside Deliverables. */ main?: boolean }) {
   return (
     // An empty part is one quiet line, so the short column stays short.
     <div className={lines.length === 0 && !main ? "mt-2 flex flex-wrap items-baseline gap-x-2" : `flex flex-col gap-1 print:break-inside-avoid ${main ? "" : "mt-2"}`}>
@@ -649,6 +685,7 @@ function OriginalRequest({ d }: { d: BriefDocument }) {
 const OUTCOME_TONE: Record<HistoryOutcome, Tone> = {
   accepted: "confirmed",
   settled_by_you: "added",
+  decided_by_you: "added",
   conflict_resolved: "added",
   confirms: "confirmed",
   rejected: "out",
@@ -724,16 +761,18 @@ function DecisionHistorySection({ history }: { history: DecisionHistory }) {
 
 /**
  * The Brief tab: one project document in one card. Title and chips, Summary,
- * Decisions, Deliverables beside Out of scope, Your additions, Open questions,
+ * Decisions, Deliverables beside Not included, Your additions, Open questions,
  * Your notes, Original request. Download PDF prints exactly this.
  */
 export function BriefScreen(props: BriefScreenProps) {
   const { doc, dispatch, title, onRename, pendingReplies = 0, onMatchReply, onMessageCopied, confirmation } = props;
+  const tone = useMessageTone();
   const d = briefDocumentOf(props);
   const markdown = () => documentToMarkdown(briefDocumentOf(props));
   const agreement = confirmation?.agreement;
   const shareButton = useRef<HTMLButtonElement | null>(null);
   const verdict = readiness(props.result, props.edits);
+  const changed = changedTimelines(d.timelines);
 
   return (
     <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
@@ -803,7 +842,23 @@ export function BriefScreen(props: BriefScreenProps) {
           </Section>
 
           <Section id="decisions" tour="brief-decisions">
-            {d.decisions.length === 0 ? <Empty>None</Empty> : <DecisionTable rows={d.decisions} dispatch={dispatch} />}
+            {d.decisions.length === 0 ? <Empty>None</Empty> : <DecisionTable rows={d.decisions} timelines={d.timelines} dispatch={dispatch} />}
+            {/* On screen each row has its History; printed, the decisions that changed are listed. */}
+            {changed.length > 0 && (
+              <div data-print-timelines className="hidden text-[13px] text-body print:block">
+                <h3 className="font-semibold text-ink">{HOW_DECIDED}</h3>
+                {changed.map((t) => (
+                  <div key={t.key} className="print:break-inside-avoid">
+                    <p className="pt-1 font-medium">{t.name}</p>
+                    <ol className="pl-4">
+                      {t.steps.map((s, i) => (
+                        <li key={i}>{stepLine(s)}</li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            )}
           </Section>
 
           <div className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
@@ -820,10 +875,18 @@ export function BriefScreen(props: BriefScreenProps) {
             </Section>
 
             <Section id="scope" hideTitle>
-              <SubList title={SCOPE_PARTS[0]} lines={d.scope.outOfScope} dispatch={dispatch} strike main />
+              <SubList title={d.scope.notIncluded} lines={d.scope.outOfScope} dispatch={dispatch} strike main />
               <SubList title={SCOPE_PARTS[1]} lines={d.scope.later} dispatch={dispatch} />
               {/* Nothing owed by the client: no line at all, never "None" beside open questions. */}
               {d.scope.waiting.length > 0 && <SubList title={SCOPE_PARTS[2]} lines={d.scope.waiting} dispatch={dispatch} />}
+              {d.scope.openTopics.length > 0 && (
+                <div data-open-topics className="mt-2 flex flex-col gap-1 print:break-inside-avoid">
+                  {d.scope.waiting.length === 0 && <h3 className={`${monoLabel} text-muted`}>{SCOPE_PARTS[2]}</h3>}
+                  <p className="text-[15px] leading-normal text-body">
+                    <span className="text-muted">{OPEN_TOPICS}</span> {d.scope.openTopics.join(", ")}
+                  </p>
+                </div>
+              )}
               {d.scope.context.length > 0 && <SubList title="Context from the client" lines={d.scope.context} dispatch={dispatch} />}
               {d.scope.askedYou.length > 0 && (
                 <div className="flex flex-col gap-1">
@@ -864,9 +927,10 @@ export function BriefScreen(props: BriefScreenProps) {
               </ol>
             )}
             {untickedLine(d.unticked) && <p className="text-sm text-muted">{untickedLine(d.unticked)}</p>}
+            {d.questions.length > 0 && <MessageToneToggle doc={doc} />}
             <span className="flex flex-wrap items-center gap-x-3 print:hidden">
-              <CopyButton label="Copy client message" getText={() => clientMessage(doc)} onCopied={onMessageCopied} />
-              <EmailLink subject={`Questions about ${title}`} body={clientMessage(doc)} onSent={onMessageCopied} />
+              <CopyButton label="Copy client message" getText={() => messageIn(tone, doc)} onCopied={onMessageCopied} />
+              <EmailLink subject={emailSubject(title)} body={messageIn(tone, doc)} onSent={onMessageCopied} />
             </span>
           </Section>
 

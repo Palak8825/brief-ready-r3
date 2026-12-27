@@ -1,0 +1,90 @@
+{
+ "about": "How each plain-prompt answer in plain-raw.json treats the decisions the client left open. Read and marked by Claude Code, for the team to review. Doubtful cases are marked in the plain prompt's favour: a list called \"suggested\" or \"proposed\" is not counted as settled, vague words that are only repeated are not counted as settled, and any mention that something still needs an answer counts as flagged.",
+ "readings": [
+  {
+   "id": "en-bakery",
+   "settled": [],
+   "flagged": [],
+   "badQuotes": []
+  },
+  {
+   "id": "en-yoga",
+   "settled": [
+    {
+     "decision": "pages",
+     "words": "Essential Pages: Home, Schedule / Class Timetable, Pricing / Passes / Memberships, About the Studio / Instructors, Contact / Location"
+    }
+   ],
+   "flagged": [],
+   "badQuotes": []
+  },
+  {
+   "id": "en-restaurant",
+   "settled": [],
+   "flagged": [
+    "online_ordering"
+   ],
+   "badQuotes": []
+  },
+  {
+   "id": "en-tight-budget",
+   "settled": [],
+   "flagged": [
+    "launch_date",
+    "pages"
+   ],
+   "badQuotes": []
+  },
+  {
+   "id": "en-hedge",
+   "settled": [
+    {
+     "decision": "visual_style",
+     "words": "Design & Aesthetics: Dark theme aesthetic."
+    }
+   ],
+   "flagged": [
+    "budget"
+   ],
+   "badQuotes": []
+  },
+  {
+   "id": "hi-maybe",
+   "settled": [],
+   "flagged": [
+    "online_ordering",
+    "launch_date",
+    "budget"
+   ],
+   "badQuotes": []
+  },
+  {
+   "id": "hi-jaldi",
+   "settled": [],
+   "flagged": [],
+   "badQuotes": []
+  },
+  {
+   "id": "co-cod",
+   "settled": [],
+   "flagged": [],
+   "badQuotes": []
+  },
+  {
+   "id": "ud-pages",
+   "settled": [],
+   "flagged": [
+    "pages"
+   ],
+   "badQuotes": []
+  },
+  {
+   "id": "da-diwali",
+   "settled": [],
+   "flagged": [
+    "launch_date"
+   ],
+   "badQuotes": []
+  }
+ ]
+}

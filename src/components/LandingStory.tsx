@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { SAMPLE_FRAGMENT } from "@/lib/confirm-link";
 import { ClientMessage } from "@/components/ClientMessage";
 import { btnSecondary, monoLabel, pageTitle, Pill } from "@/components/ui";
+import { SAMPLE_FRAGMENT } from "@/lib/confirmation";
 import { exampleStory, type ExampleStory } from "@/lib/example-story";
 
 /** The bakery example played through, computed once from the committed fixture (no model call). */
@@ -27,11 +27,11 @@ const STEPS: { title: string; body: string; state: string }[] = [
   { title: "Paste or upload", body: "A message, chat screenshots or a voice note, in English or Hinglish.", state: "Just pasted" },
   { title: "Review what’s confirmed", body: "Every item quotes the client. What they never mentioned is listed too.", state: "Checked" },
   { title: "Send the questions", body: "Only what’s still open, as one message you copy.", state: "Questions ready" },
-  { title: "Match their reply", body: "Paste what they answer. Each update waits for you to accept or reject it.", state: "Client replied" },
+  { title: "Client confirms via link", body: "They tick each item or ask for a change. You accept or reject.", state: "Client replied" },
 ];
 
 /**
- * "From chat to brief": the example run in four steps, playing by itself
+ * "From chat to agreement": the example run in four steps, playing by itself
  * while it is on screen (globals.css, .walk-progress: its end moves to the next
  * step). Without JS or with reduced motion everything is shown at once. Every
  * number and quote comes from STORY.
@@ -55,7 +55,7 @@ export function Walkthrough({ story = STORY }: { story?: ExampleStory | null }) 
   // null: every step shown at once.
   const step = picked ?? (motion ? 0 : null);
   const reached = (n: number) => step === null || step >= n;
-  const { analysis, counts, missing, questions, proposals, change, brief } = story;
+  const { analysis, counts, missing, questions, confirmation } = story;
   // Later steps share one place in the card, so it keeps its height while it plays.
   const panel = (n: number) => (step === null ? "" : `[grid-area:1/1] transition-opacity duration-300 ${step === n ? "" : "invisible opacity-0"}`);
 
@@ -63,9 +63,9 @@ export function Walkthrough({ story = STORY }: { story?: ExampleStory | null }) 
     <section ref={section} id="how-it-works" aria-labelledby="how-heading" data-walkthrough data-step={step === null ? "all" : step + 1} className="mx-auto w-full max-w-[1320px] scroll-mt-6 px-5 pt-20 pb-24">
       <div className="text-center">
         <h2 id="how-heading" className={`${pageTitle} text-[40px] leading-[1.08] sm:text-[58px]`}>
-          From chat to brief.
+          From chat to agreement.
         </h2>
-        <p className="mt-2 text-[17px] text-muted">One bakery owner’s message, sped up from paste to brief.</p>
+        <p className="mt-2 text-[17px] text-muted">One bakery owner’s message, sped up from paste to agreement.</p>
       </div>
 
       <div className="mt-9 grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,0.53fr)_minmax(0,1fr)]">
@@ -144,27 +144,21 @@ export function Walkthrough({ story = STORY }: { story?: ExampleStory | null }) 
                 ))}
               </ol>
             </div>
-            <div data-panel="reply" className={panel(3)}>
-              <p className="text-[15px] font-semibold text-ink">
-                The client’s reply{" "}
-                <span className="font-normal text-muted">
-                  · {proposals.total} updates proposed, {proposals.clear} clear
-                </span>
-              </p>
-              <p className="mt-2 text-[15px] text-body">One changes a decision ({change.decision}). You choose:</p>
-              <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
-                {([["Before", change.before], ["After", change.after]] as const).map(([when, said]) => (
-                  <div key={when} className="rounded-[10px] bg-field px-3 py-2">
-                    <p className={`${monoLabel} text-[11px] text-muted`}>{when}</p>
-                    <p className="text-[15px] text-ink">
-                      “{said.quote}” <span className="text-xs text-muted">{said.sentenceId}</span>
-                    </p>
-                  </div>
+            <div data-panel="confirmation" className={panel(3)}>
+              <p className="text-[15px] font-semibold text-ink">Client’s confirmation · via link</p>
+              <ul className="mt-2 flex flex-col gap-1.5 text-[15px] leading-relaxed text-body">
+                {confirmation.map((c) => (
+                  <li key={c.label} className="flex gap-2">
+                    <span aria-hidden className={c.note === null ? "text-ok-dot" : "text-unclear-dot"}>{c.note === null ? "✓" : "✎"}</span>
+                    <span>
+                      <span className="sr-only">{c.note === null ? "Correct: " : "Change: "}</span>
+                      {c.label}
+                      {c.out && <span className="text-muted"> · out of scope</span>}
+                      {c.note !== null && <>: “{c.note}”</>}
+                    </span>
+                  </li>
                 ))}
-              </div>
-              <p className="mt-2.5 text-[13px] text-muted">
-                Then: {brief.settled} of {brief.decisions} decisions settled.
-              </p>
+              </ul>
             </div>
           </div>
         </figure>
@@ -180,11 +174,11 @@ export const GEMINI_TERMS = "https://ai.google.dev/gemini-api/terms";
 export const PRIVACY: { title: string; body: ReactNode }[] = [
   {
     title: "In your browser",
-    body: "Briefs are saved in this browser’s local storage only. Delete any of them from My briefs. A confirmation link carries the brief inside itself: the brief travels inside the link and is never stored on our server. Anyone with the link can read it.",
+    body: "Briefs are saved in this browser’s local storage only. Delete any of them from My briefs. A sign-off link carries the brief inside itself, so anyone with the link can read it.",
   },
   {
     title: "On our server",
-    body: "We store only the client’s reply to a confirmation link, with the name they typed and when they first opened it, for up to 7 days, so you can see it. If you turn a link off, we keep only a note of that, for as long. Never the brief, chats, audio or screenshots. To skip repeat AI calls, results stay in memory for up to 24 hours, then are dropped. A WhatsApp chat export is opened in your browser; only the messages you check are sent.",
+    body: "We store only a client’s reply to a sign-off link, with the name they typed and when they first opened it, for up to 7 days, so you can see it. If you turn a link off, we keep only a note of that, for as long. Never the brief, chats, audio or screenshots. To skip repeat AI calls, results stay in memory for up to 24 hours, then are dropped.",
   },
   {
     title: "AI providers",
@@ -241,23 +235,23 @@ export const FAQ: [string, string][] = [
     "Wanted but not defined, like “something modern” or “ASAP”, or said loosely, like “maybe a blog later”. Undefined ones get a question to settle them; things put off for later are listed as Later.",
   ],
   ["Will it change my brief on its own?", "No. A client reply only proposes changes. You accept or reject each one, and can undo."],
-  ["Can I send the questions straight to my client?", "Yes. Tick the ones you want, then copy them as one ready-to-send message, or open them in WhatsApp or your own email app."],
+  ["Can I send the questions straight to my client?", "Yes. Tick the ones you want, then copy them as one ready-to-send message or open them in your own email app."],
   [
     "What happens when the client replies?",
     "Paste the reply. Each answer is matched to the item it settles; lines that answer nothing are set aside. If it changes a decision, you see before and after and choose.",
   ],
   ["Does it mix up my lines with the client’s?", "No. In a two-sided chat, your own lines are context only, never evidence."],
-  ["Do I need an account?", "No. Briefs are saved in this browser only."],
+  ["Do I need an account?", "No. Briefs are saved in this browser only. My briefs can export them all to a file, import that file on another device, or delete everything."],
   [
     "How does my client confirm the brief?",
-    "Share for confirmation makes a link. Your client sees each item beside their own words, marks it correct or to be changed, and sends one reply back; no account needed. The reply appears in your Client reply tab by itself, and you accept or reject each change. The brief travels inside the link and is never stored on our server. Anyone with the link can read it. We store only the client’s reply, for up to seven days, so you can see it.",
+    "Share for confirmation makes a link. Your client sees each item beside their own words, marks it correct or to be changed, and sends one reply back; no account needed. The reply appears in your Client reply tab by itself, and you accept or reject each change. The brief travels inside the link and is never stored on our server, but anyone with the link can read it. We store only the client’s reply, for up to seven days, so you can see it.",
   ],
   [
     "Can I use voice notes and screenshots?",
     "Yes. Add a Hinglish or English voice note and a few chat screenshots. BriefReady writes out the voice note (Sarvam AI, or Gemini if Sarvam can’t take it), merges overlapping screenshots and lists everything in order. You fix any word before analysis, and every item shows where it came from: the voice note, or the screenshot and line. The audio is not stored.",
   ],
   ["What can I export?", "Copy, PDF or Markdown."],
-  ["Does it work for apps or design jobs?", "Websites only, for now: the checklist of decisions it checks for is a website one."],
+  ["Does it work for apps or design jobs?", "Websites, mobile apps and logos. Each has its own checklist of decisions, picked from the client’s own words and shown with the line it came from. You can switch the checklist in one click if it guessed wrong. For a bakery, salon or clinic website it also suggests decisions clients often forget, marked as suggestions, never as the client’s words."],
 ];
 
 export function Faq() {

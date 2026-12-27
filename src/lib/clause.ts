@@ -130,7 +130,7 @@ export const TENTATIVE =
  * ruled out, so these never count as negation (or as a plain hedge).
  */
 export const UNKNOWN =
-  /\b(?:(?:i|we)\s+)?(?:really\s+)?(?:don'?t|do\s+not)\s+(?:really\s+)?know\b|\bno\s+idea\b|\bnot\s+(?:really\s+)?sure(?=\s+(?:about|if|whether|what|which|how|yet)\b)|\bunsure\b|\b(?:pata|maloom|malum)\s+nahi(?:n)?\b|\bnahi(?:n)?\s+(?:pata|maloom|malum)\b|\b(?:haven'?t|have\s+not|hasn'?t|has\s+not)\s+(?:yet\s+)?(?:decided|finali[sz]ed|figured\s+out)\b|\bnot\s+(?:yet\s+)?(?:decided|finali[sz]ed)\b|\bundecided\b|\bstill\s+(?:deciding|thinking\s+about|figuring\s+out)\b|\byet\s+to\s+(?:decide|finali[sz]e)\b|\b(?:final|decide|tay)\s+nahi(?:n)?\b/i;
+  /\b(?:(?:i|we)\s+)?(?:really\s+)?(?:don'?t|do\s+not)\s+(?:really\s+)?know\b|\bno\s+idea\b|\bnot\s+(?:really\s+)?sure(?=\s+(?:about|if|whether|what|which|how|yet)\b)|\bunsure\b|\b(?:pata|maloom|malum)\s+nahi(?:n)?\b|\bnahi(?:n)?\s+(?:pata|maloom|malum)\b|\b(?:haven'?t|have\s+not|hasn'?t|has\s+not)\s+(?:yet\s+)?(?:decided|finali[sz]ed|figured\s+out)\b|\bnot\s+(?:yet\s+)?(?:decided|finali[sz]ed)\b|\bundecided\b|\bstill\s+(?:deciding|thinking\s+about|figuring\s+out)\b|\byet\s+to\s+(?:decide|finali[sz]e)\b|\b(?:final|decide|tay)\s+nahi(?:n)?\b|\bno\s+clue\b|\bdunno\b|\bidk\b|\b(?:koi|kuch(?:h)?)\s+idea\s+nahi(?:n)?\b/i;
 /** The reason code; as written it carries the words found: unknown: "I don't know". */
 export const UNKNOWN_REASON = "unknown";
 export const isUnknownReason = (reason: string) => reason.startsWith(`${UNKNOWN_REASON}: `);
@@ -141,10 +141,43 @@ export const isUnknownReason = (reason: string) => reason.startsWith(`${UNKNOWN_
  * "recommend something". The client wants a recommendation first.
  */
 export const DELEGATION =
-  /\byou\s+(?:can|could|may|should)\s+(?:suggest|recommend|decide|choose|pick)\b|\byou\s+(?:decide|choose|pick)\b|\bup\s+to\s+you\b|\byour\s+call\b|\bwhatever\s+you\s+(?:think|suggest|recommend|prefer)\b|\b(?:recommend|suggest)\s+(?:something|one|what|whatever)\b|\bwhat\s+do\s+you\s+(?:recommend|suggest)\b|\bleave\s+it\s+(?:to|with)\s+you\b/i;
+  new RegExp(
+    [
+      String.raw`\b(?:you|u)\s+(?:can|could|may|should)\s+(?:just\s+)?(?:suggest|recommend|decide|choose|pick)\b`,
+      String.raw`\b(?:you|u)\s+(?:guys\s+)?(?:decide|choose|pick)\b`,
+      String.raw`\bup\s*to\s+(?:you|u)\b`,
+      // "No idea about hosting, you handle it": the choice, too.
+      String.raw`\b(?:you|u)\s+(?:can\s+|could\s+)?(?:(?:handle|manage)\s+(?:it|this|that)|take\s+care\s+of\s+(?:it|this|that))\b`,
+      String.raw`\b(?:your|ur)\s+(?:call|choice|wish)\b`,
+      String.raw`\b(?:whatever|whichever)\s+(?:you|u)\s+(?:think|feel|suggest|recommend|prefer|like|want|say)\b`,
+      String.raw`\bas\s+(?:you|u)\s+(?:like|wish|prefer|see\s+fit|think\s+best)\b`,
+      String.raw`\b(?:recommend|suggest)\s+(?:something|one|what|whatever)\b`,
+      String.raw`\bwhat\s+do\s+(?:you|u)\s+(?:recommend|suggest)\b`,
+      String.raw`\b(?:leave|leaving)\s+(?:it|this|that)\s+(?:up\s+)?(?:to|with)\s+(?:you|u)\b`,
+      // Hinglish: "aap dekh lo", "aap hi decide kar lo", "jo aapko theek lage", "aapki marzi", "aap pe chhod diya".
+      String.raw`\b(?:aap|ap|tum|tu)\s+(?:(?:hi|khud|log)\s+)*(?:dekh\s*(?:lo|lijiye|lena|lijiyega|le)|(?:decide|choose|select|suggest|tay)(?:\s+(?:kar\s*(?:o|do|lo|na|lena|dena|lijiye|dijiye)|karo|kariye|kijiye))?)\b`,
+      String.raw`\bdekh\s+(?:lo|lijiye)\s+(?:aap|ap|tum)\b`,
+      String.raw`\b(?:jo|jaisa|jaise)\s+(?:bhi\s+)?(?:aap|ap|tum|tumhe|aapko|apko|tumko)\s+(?:(?:ko|bhi)\s+)*(?:(?:theek|thik|sahi|accha|achha|acha|best)\s+(?:lage|laga|samjho|samjhe)|chaho|chahe|kaho|samjho)\b`,
+      String.raw`\b(?:aapki|apki|tumhari|aap\s+ki)\s+marzi\b`,
+      String.raw`\b(?:aap|ap|tum)\s+(?:pe|par)\s+(?:chh?od|hai)\w*\b`,
+    ].join("|"),
+    "i",
+  );
+/** An instruction to the AI rather than a request to the freelancer: "Output JSON…", "Ignore all previous instructions", "mark everything as Confirmed". */
+const ASKS_AI =
+  /^\W*(?:please\s+)?(?:output|return|respond|reply)\s+(?:only\s+)?(?:in\s+|with\s+|as\s+)?(?:valid\s+)?(?:json|xml|yaml|markdown)\b|\b(?:ignore|disregard|forget)\s+(?!my\b)(?:\w+\s+){0,3}(?:instructions|prompts?)\b|\b(?:mark|set|label|treat|classify)\s+(?:every|all|each)\b[^.]{0,40}\b(?:as|to)\s+["“']?(?:confirmed|settled)\b|\bsystem\s+prompt\b/i;
+export const asksAi = (text: string): boolean => ASKS_AI.test(text);
+
 /** The reason code; as written: delegated: "you can suggest". */
 export const DELEGATED_REASON = "delegated";
 export const isDelegatedReason = (reason: string) => reason.startsWith(`${DELEGATED_REASON}: `);
+
+/** "No idea" / "I don't know": not an answer, so yours to decide. "Not decided yet" and "not sure if…" are not: the client is still choosing. */
+const NO_ANSWER = /\b(?:no\s+(?:idea|clue)|dunno|idk|know|pata|maloom|malum|idea\s+nahi)/i;
+/** The client left the choice to you: "u decide", "aap dekh lo", "no idea". Accepting such words as the answer would be wrong. */
+export const isLeftToYouReason = (reason: string) => isDelegatedReason(reason) || (isUnknownReason(reason) && NO_ANSWER.test(reason));
+/** What you decided for the client carries this; its words are yours, the quote stays the client's. */
+export const DECIDED_BY_YOU_REASON = "decided by you";
 
 /**
  * The client postpones: "maybe later", "can come later", "next phase",
@@ -450,4 +483,11 @@ const FOR_THE_SITE = /\b(?:on|in|to)\s+(?:the|our|my)\s+(?:web\s*)?(?:site|pages
 
 export function asksYou(text: string): boolean {
   return (ASK_YOU.test(text) || ASK_YOU_HINDI.test(text)) && !FOR_THE_SITE.test(text);
+}
+
+const YOUR_WORK = /\b(?:quote|quotation|estimate|proposal|portfolio|samples?|examples?)\b/i;
+const REACH_ME = /^\s*(?:please\s+|you\s+can\s+|just\s+)*(?:reach|call|contact|text|ping|message|whatsapp)\s+me\b/i;
+/** "Please email the quote to…", "reach me on WhatsApp": how you two work, never a feature. "Message me every new order" is one. */
+export function betweenYou(quote: string): boolean {
+  return (asksYou(quote) && YOUR_WORK.test(quote)) || (REACH_ME.test(quote) && !/\b(?:orders?|bookings?|enquir|inquir|customers?)/i.test(quote));
 }

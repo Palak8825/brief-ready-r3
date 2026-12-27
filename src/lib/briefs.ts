@@ -1,9 +1,10 @@
 import { buildBriefDoc, EMPTY_EDITS, projectName, type BriefDoc, type BriefEdits } from "./brief-doc";
 import { loadDraft, looksLikeAnalysis, looksLikeEdits, looksLikeReplies, withoutNotUsedQuestions, DRAFT_KEY, LEGACY_DRAFT_KEY, type DraftStorage } from "./draft";
 import { isExampleRequest } from "./example";
+import { withDecided } from "./decide";
 import { EMPTY_REPLIES, withReplies, type ReplyState } from "./reply";
-import type { AnalyzeResponse } from "./types";
 import { UNTITLED } from "./brief-title";
+import type { AnalyzeResponse } from "./types";
 import type { ConfirmationState } from "./confirmation";
 
 /**
@@ -279,6 +280,61 @@ export function deleteBrief(store: BriefStore, id: string): BriefStore {
   return { ...store, currentId: store.currentId === id ? null : store.currentId, briefs: store.briefs.filter((b) => b.id !== id) };
 }
 
+/** Every brief gone; a request being written stays in the box. */
+export const deleteAllBriefs = (store: BriefStore): BriefStore => ({ ...store, currentId: null, briefs: [] });
+
+/** The backup file: everything My briefs holds, as this browser saved it. */
+export function exportBriefs(briefs: readonly SavedBrief[], now: Date = new Date()): string {
+  return `${JSON.stringify({ app: "BriefReady", version: 4, exportedAt: now.toISOString(), briefs }, null, 1)}\n`;
+}
+
+export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
+
+/** The briefs in a backup file; null when it isn't one of ours. Each is checked like the saved list itself. */
+export function parseBackup(raw: string): { briefs: SavedBrief[]; unreadable: number } | null {
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!isObject(v) || v.app !== "BriefReady" || v.version !== 4 || !Array.isArray(v.briefs)) return null;
+    const briefs = v.briefs.map(parseBrief).filter((b): b is SavedBrief => b !== null);
+    return { briefs, unreadable: v.briefs.length - briefs.length };
+  } catch {
+    return null;
+  }
+}
+
+export interface ImportCount {
+  added: number;
+  updated: number;
+  /** Already here, the same or newer. */
+  kept: number;
+  noRoom: number;
+}
+
+/** Adds a backup's briefs. The newer copy of a brief wins; nothing already saved is dropped to make room. */
+export function importBriefs(store: BriefStore, incoming: readonly SavedBrief[]): { store: BriefStore; count: ImportCount } {
+  const count: ImportCount = { added: 0, updated: 0, kept: 0, noRoom: 0 };
+  const briefs = [...store.briefs];
+  for (const b of byUpdated(incoming)) {
+    const at = briefs.findIndex((x) => x.id === b.id);
+    if (at >= 0 && b.updatedAt > briefs[at].updatedAt) {
+      briefs[at] = b;
+      count.updated++;
+    } else if (at >= 0) count.kept++;
+    else if (briefs.length >= MAX_BRIEFS) count.noRoom++;
+    else {
+      briefs.push(b);
+      count.added++;
+    }
+  }
+  return { store: { ...store, briefs }, count };
+}
+
+/** "2 added, 1 updated, 3 already here." */
+export function importLine({ added, updated, kept, noRoom }: ImportCount, unreadable = 0): string {
+  const parts = [`${added} added`, updated && `${updated} updated`, kept && `${kept} already here`, noRoom && `${noRoom} left out (${MAX_BRIEFS} is the most this browser keeps)`, unreadable && `${unreadable} couldn’t be read`];
+  return `${parts.filter(Boolean).join(", ")}.`;
+}
+
 /** "Copy of …", with everything the original has. Refused at the cap: duplicating never drops a brief. */
 export function duplicateBrief(store: BriefStore, id: string, now: Date = new Date(), newId: string = newBriefId()): BriefStore | null {
   const original = store.briefs.find((b) => b.id === id);
@@ -305,7 +361,7 @@ export type BriefStatus =
 export function briefStatus(brief: SavedBrief): BriefStatus {
   const pending = brief.replies.proposals.filter((p) => p.state === "pending").length;
   if (pending > 0) return { kind: "review", label: `${pending} update${pending === 1 ? "" : "s"} to review`, pending };
-  const doc = buildBriefDoc(withReplies(brief.analysis, brief.replies), brief.edits);
+  const doc = buildBriefDoc(withReplies(withDecided(brief.analysis, brief.edits), brief.replies), brief.edits);
   if (!doc.questions.some((q) => !q.answeredIn)) return { kind: "ready", label: "Brief ready" };
   // Sent to the client: the questions copied, or a confirmation link shared, whichever is later.
   const copied = [brief.messageCopiedAt, brief.confirmation?.shares.at(-1)?.sentAt].filter((t) => t !== undefined).sort().at(-1);
@@ -314,20 +370,31 @@ export function briefStatus(brief: SavedBrief): BriefStatus {
   return { kind: "send", label: brief.replies.texts.length > 0 ? "Follow-up questions to send" : "Questions to send" };
 }
 
-/** Addressed and Settled, with accepted reply updates included. */
-export function briefScores(brief: SavedBrief): { addressed: { num: number; den: number }; settled: { num: number; den: number } } {
-  const effective = withReplies(brief.analysis, brief.replies);
-  return { addressed: effective.coverage, settled: effective.resolution };
+/** The one count shown, "3 of 10 settled", with accepted reply updates included. */
+export function briefSettled(brief: SavedBrief): { num: number; den: number } {
+  return withReplies(withDecided(brief.analysis, brief.edits), brief.replies).resolution;
+}
+
+// Made once, on first use: building a formatter for every date slowed a brief's first screen on phones.
+const DAY: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+const TIME: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
+const formatters = new Map<Intl.DateTimeFormatOptions, Intl.DateTimeFormat>();
+function format(how: Intl.DateTimeFormatOptions, iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "Invalid Date";
+  const formatter = formatters.get(how) ?? new Intl.DateTimeFormat("en-GB", how);
+  formatters.set(how, formatter);
+  return formatter.format(at);
 }
 
 /** "21 Dec 2026". */
 export function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return format(DAY, iso);
 }
 
 /** "21 Dec 2026, 14:05". */
 export function formatDayTime(iso: string): string {
-  return `${formatDay(iso)}, ${new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return `${formatDay(iso)}, ${format(TIME, iso)}`;
 }
 
 /** "New request": closes the open brief, which stays in the list. Nothing is deleted. */
@@ -344,9 +411,14 @@ export function startNewRequest(store: BriefStore): BriefStore {
   return { ...store, currentId: null, pendingRequest: "" };
 }
 
+/** The judges' one-click demos: /?demo=<id> opens the app and runs one. */
+export const JUDGE_DEMOS = ["mixed", "bakery", "cafe", "confirmation"] as const;
+export type JudgeDemo = (typeof JUDGE_DEMOS)[number];
+export const isJudgeDemo = (v: string | null): v is JudgeDemo => !!v && (JUDGE_DEMOS as readonly string[]).includes(v);
+
 /**
  * What the main page opens with. /?new (My briefs' "New request") and
- * /?example start blank, exactly like the header's New request, whatever
+ * /?example (and the judges' /?demo=…) start blank, exactly like the header's New request, whatever
  * brief was open; /?brief=<id> opens that brief; a plain visit restores the
  * open brief or the request being typed.
  */
@@ -354,18 +426,25 @@ export function openingState(
   store: BriefStore,
   params: { get(name: string): string | null; has(name: string): boolean },
 ): {
-  intent: { open: string | null; fresh: boolean; example: boolean; confirmationDemo: boolean };
+  intent: { open: string | null; fresh: boolean; example: boolean; demo: JudgeDemo | null };
   brief: SavedBrief | null;
   text: string;
   restored: boolean;
+  /** /?brief=<id> for a brief this browser doesn't have. */
+  missing: boolean;
 } {
-  // /?demo=confirmation: the bakery example with its confirmation link already shared (confirm-demo.ts).
-  const confirmationDemo = params.get("demo") === "confirmation";
-  const intent = { open: params.get("brief"), fresh: params.has("new") || params.has("example") || confirmationDemo, example: params.has("example"), confirmationDemo };
-  if (intent.fresh) return { intent, brief: null, text: "", restored: false };
+  const demo = params.get("demo");
+  const intent = {
+    open: params.get("brief"),
+    fresh: params.has("new") || params.has("example") || isJudgeDemo(demo),
+    example: params.has("example"),
+    demo: isJudgeDemo(demo) ? demo : null,
+  };
+  if (intent.fresh) return { intent, brief: null, text: "", restored: false, missing: false };
   const brief = store.briefs.find((b) => b.id === (intent.open ?? store.currentId)) ?? null;
-  if (intent.open) return { intent, brief, text: brief?.request ?? "", restored: false };
-  return { intent, brief, text: brief?.request ?? store.pendingRequest, restored: Boolean(brief || store.pendingRequest) };
+  // An unknown brief: the page says so, and a request being typed is kept.
+  if (intent.open) return { intent, brief, text: brief?.request ?? store.pendingRequest, restored: false, missing: !brief };
+  return { intent, brief, text: brief?.request ?? store.pendingRequest, restored: Boolean(brief || store.pendingRequest), missing: false };
 }
 
 /**

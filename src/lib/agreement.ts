@@ -46,17 +46,22 @@ export interface AgreementRecord {
   /** The record, then EDITED_AFTER when it applies: the Brief tab, Copy, .md and PDF print exactly these. */
   lines: string[];
   edited: boolean;
+  /** Brief items the client marked correct as "Not included". */
+  notIncluded: ReadonlySet<string>;
 }
 
 /** The latest applied reply's record; null until the client replied and you decided on every change. */
 export function agreementRecord(state: ConfirmationState, replies: Pick<ReplyState, "proposals">, currentVersion: string): AgreementRecord | null {
   const last = state.replies.at(-1);
   if (!last || last.appliedVersion === undefined || waiting(last, replies)) return null;
+  const refs = state.shares.find((s) => s.version === last.version)?.refs ?? [];
+  const confirmed = new Set(last.confirmed);
   // Also when the brief had already moved on before the reply came in.
   const edited = last.mismatch || last.appliedVersion !== currentVersion;
   return {
     lines: [recordLine(last, replies), ...(edited ? [EDITED_AFTER] : [])],
     edited,
+    notIncluded: new Set(refs.filter((r) => r.status === "OutOfScope" && confirmed.has(r.id)).flatMap((r) => r.itemIds)),
   };
 }
 

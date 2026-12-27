@@ -272,10 +272,12 @@ describe("golden chat N (online clothing store)", () => {
     expect(brief.questions.map((q) => q.text)).toEqual([
       "When do you need the site to go live?",
       "Which pages should the site have?",
+      "What budget range are you working with?",
       "Which payment gateway would you like: Razorpay or Cashfree?",
       "Just to confirm: should customers be able to track their orders?",
       VISUAL_STYLE_QUESTION,
       "Do you already have a domain and hosting, or should I set them up?",
+      "Who gives final approval?",
       "What would make you consider the site finished?",
     ]);
   });
@@ -492,6 +494,7 @@ describe("golden chat S, continued (bakery): deferred, awaited and approximate a
       VISUAL_STYLE_QUESTION,
       "Who will provide the photos, text and prices?",
       "Do you already have a domain and hosting, or should I set them up?",
+      "Who gives final approval?",
       "What would make you consider the site finished?",
     ]);
   });

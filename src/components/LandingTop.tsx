@@ -1,10 +1,6 @@
 import { Wordmark } from "@/components/ui";
 import { pageTitle } from "@/components/ui-classes";
-
-/** The landing page's headline, in two sentences, and the line under it. */
-export const HEADLINE = ["Paste the client’s message.", "Get a brief you can defend."] as const;
-export const DESCRIPTION =
-  "BriefReady separates what the client actually said from what’s unclear or missing, quotes the source for every item, and drafts the questions to send back.";
+import { DESCRIPTION, POSITIONING } from "@/lib/positioning";
 
 const NAV: [string, string][] = [
   ["#how-it-works", "How it works"],
@@ -23,6 +19,14 @@ export function LandingHeader() {
           </a>
         ))}
       </nav>
+      <div className="flex items-center gap-2 max-sm:ml-auto">
+        <a href="/confirm" data-client-link className="inline-flex min-h-11 items-center rounded-full border border-ink px-4 font-medium text-ink hover:bg-white pointer-fine:min-h-[34px]">
+          I’m a client
+        </a>
+        <a href="/judges" data-judges-link className="inline-flex min-h-11 items-center rounded-full border border-ink px-4 font-medium text-ink hover:bg-white pointer-fine:min-h-[34px]">
+          For judges
+        </a>
+      </div>
     </header>
   );
 }
@@ -31,10 +35,36 @@ export function LandingHeadline() {
   return (
     <>
       <h1 id="hero-heading" className={`${pageTitle} text-[44px] leading-[1.04] text-balance sm:text-[62px] lg:text-[76px]`}>
-        {HEADLINE[0]} <br className="max-sm:hidden" />
-        {HEADLINE[1]}
+        {POSITIONING.split(/(?<=,) /)[0]} <br className="max-sm:hidden" />
+        {POSITIONING.split(/(?<=,) /)[1]}
       </h1>
       <p className="mt-4 max-w-[600px] text-[17px] leading-relaxed text-balance text-muted">{DESCRIPTION}</p>
+    </>
+  );
+}
+
+/** The page is about to open a brief or a demo, not the landing page. The rules are openingState's (lib/briefs.ts). */
+const HIDE_IF_NOT_LANDING = `try{var q=new URLSearchParams(location.search),s=JSON.parse(localStorage.getItem("briefready:briefs:v4")||"null");if(q.has("brief")||q.has("example")||q.has("demo")||!q.has("new")&&s&&s.currentId)document.getElementById("landing-shell").style.display="none"}catch(e){}`;
+
+/**
+ * What "/" shows while the app loads: the landing page's own top, in the HTML,
+ * so a first visitor on a slow phone reads the headline at once. The script
+ * runs before the first paint and hides it from someone returning to a brief.
+ */
+export function LandingShell() {
+  return (
+    <>
+      <div id="landing-shell" className="flex w-full flex-1 flex-col break-words" suppressHydrationWarning>
+        <LandingHeader />
+        <div className="mx-auto flex w-full max-w-[1000px] flex-col items-center px-5 pt-10 text-center sm:pt-14">
+          <LandingHeadline />
+          <p role="status" className="sr-only">
+            Loading…
+          </p>
+          <div aria-hidden className="mt-8 min-h-[405px] sm:min-h-[290px] w-full max-w-[720px] rounded-[20px] border border-line bg-white" />
+        </div>
+      </div>
+      <script type="text/javascript" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: HIDE_IF_NOT_LANDING }} />
     </>
   );
 }

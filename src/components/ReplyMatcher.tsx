@@ -1,17 +1,22 @@
 "use client";
 
 import { LoadingSteps } from "@/components/LoadingSteps";
+import { nextQuestion } from "@/lib/easier";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { plainError } from "@/lib/errors";
 import { proposalCardId } from "@/components/ClientMessage";
+import { DecideForm } from "@/components/DecideForm";
+import { ReplyMedia, useReplyMedia } from "@/components/ReplyMedia";
 import { SourceButton } from "@/components/SourceHighlight";
 import { useRelabel, useSourceLabel } from "@/components/SourceLabels";
 import { btnMuted, btnPrimary, btnSecondary, card, monoLabel, Pill } from "@/components/ui";
+import type { ReplySource } from "@/lib/reply-media";
 import { decisionName, formatIsoDate, primaryReason, reasonLabel, reasonLabels } from "@/lib/copy";
 import {
   findContradictions,
   followUpFor,
   isClearToAccept,
+  leftToYou,
   MAX_REPLY_CHARS,
   MIN_REPLY_CHARS,
   PART_NAMES,
@@ -25,13 +30,11 @@ import {
   type UnverifiedReason,
 } from "@/lib/reply";
 import type { ReplyTourCommand } from "@/lib/guided-tour";
-import { ReplyMedia, useReplyMedia } from "@/components/ReplyMedia";
-import type { ReplySource } from "@/lib/reply-media";
-import { isFreelancerLine } from "@/lib/sentences";
-import { CONTACTS_HIDDEN } from "@/lib/contact-mask";
-import { itemValue, NO_VALUE } from "@/lib/brief-document";
+import { itemValue, LEFT_TO_YOU, NO_VALUE } from "@/lib/brief-document";
+import { suggestedValue } from "@/lib/suggestions";
 import { changedItems } from "@/lib/reply-lines";
 import { NAMED_DAY_REASON, NEW_YEAR_REASON, type BriefItem } from "@/lib/status";
+import { isFreelancerLine } from "@/lib/sentences";
 import type { AnalyzeResponse } from "@/lib/types";
 
 const UNVERIFIED_TEXT: Record<UnverifiedReason, string> = {
@@ -59,7 +62,7 @@ function beforeText(effective: AnalyzeResponse, p: Proposal): string {
 }
 
 /** What accepting would do. */
-function afterText(effective: AnalyzeResponse, p: Proposal): { headline: string; detail?: string } {
+function afterText(effective: AnalyzeResponse, p: Proposal, easier?: string): { headline: string; detail?: string } {
   const missing = (effective.checklist.find((r) => r.decision === p.decision)?.state ?? "Missing") === "Missing";
   const date = p.parsedDate ? ` (${formatIsoDate(p.parsedDate)})` : "";
   if (p.kind === "reopens") {
@@ -73,6 +76,12 @@ function afterText(effective: AnalyzeResponse, p: Proposal): { headline: string;
     return {
       headline: "No change to version 1 · adds a note: possible later",
       detail: "Never a confirmed deliverable; anything ruled out for version 1 stays ruled out.",
+    };
+  }
+  if (leftToYou(p)) {
+    return {
+      headline: "Decided by you, once you choose · counts as settled",
+      detail: `Listed under Your additions with the client’s words beside it. ${p.status === "Partial" && partsOf(p).some((o) => o.status === "Clear") ? "What they did answer stays theirs. " : ""}Until then nothing changes.`,
     };
   }
   if (p.status === "Ambiguous") return { headline: "No change · the question stays open" };
@@ -110,7 +119,7 @@ function afterText(effective: AnalyzeResponse, p: Proposal): { headline: string;
     };
   }
   const parts = partsOf(p);
-  const followUp = followUpFor(p);
+  const followUp = easier ?? followUpFor(p);
   if (parts.length > 0 && p.status === "Partial") {
     return {
       headline: parts.map((o) => `${PART_NAMES[o.part]}: ${o.status === "Clear" ? "settled" : NO_VALUE}`).join(" · "),
@@ -169,12 +178,16 @@ function rank(p: Proposal, items: readonly BriefItem[]): number {
 function ProposalCard({
   p,
   effective,
+  replies,
   onAction,
 }: {
   p: Proposal;
   effective: AnalyzeResponse;
+  /** What the client said before: a second vague answer gets an easier question. */
+  replies: ReplyState;
   onAction: (action: ReplyAction) => void;
 }) {
+  const [deciding, setDeciding] = useState(false);
   const source = useSourceLabel();
   const relabel = useRelabel();
   const topic = decisionName(p.decision, p.label);
@@ -228,9 +241,17 @@ function ProposalCard({
       >
         <span className="font-semibold text-ink">{topic}</span>
         <span className="min-w-0 break-words text-body sm:flex-1">
-          “{p.quote}” <span className="text-xs text-muted">{source(p.sentenceId)}</span>
+          {p.decidedValue && "client said "}“{p.quote}” <span className="text-xs text-muted">{source(p.sentenceId)}</span>
         </span>
-        <span className="text-body">{p.settledByYou ? "Settled by you · applied to the brief" : DECIDED_TEXT[p.state]}</span>
+        <span className="text-body">{p.decidedValue ? (
+            <>
+              <span className="font-medium text-added-fg">Decided by you:</span> {p.decidedValue}
+            </>
+          ) : p.settledByYou ? (
+            "Settled by you · applied to the brief"
+          ) : (
+            DECIDED_TEXT[p.state]
+          )}</span>
         <button type="button" className={`${btnMuted} min-h-11 self-start sm:self-auto`} aria-label={`Undo: ${p.label}`} onClick={() => onAction({ type: "undo", id: p.id })}>
           Undo
         </button>
@@ -241,7 +262,9 @@ function ProposalCard({
   const changes = changedItems(p, effective.items);
   // A change asked for through the link may contradict nothing in code: then it is a plain accept or reject underneath.
   const conflict = findContradictions(p, effective.items).length > 0;
-  const after = afterText(effective, p);
+  // Vague again: the next question is an easier one.
+  const easier = nextQuestion(p, replies, suggestedValue(effective, p.decision))?.text;
+  const after = afterText(effective, p, easier);
   const reasons = reasonLabels(p.reasons.filter((r) => !r.startsWith("stated as ") && r !== "explicit exclusion" && !isDayReason(r)));
   const ask = (verb: string) => `${verb}: ${p.label}`;
   const summary = partSummary(p);
@@ -254,7 +277,10 @@ function ProposalCard({
     : [replyEvidence];
   // An answer to one of your questions with nothing special about it: before "To be confirmed", after its value.
   const plain = p.status === "Clear" && !p.kind && !p.narrows?.length && !p.extends?.length && p.confirmation?.action !== "change" && p.itemStatus !== "OutOfScope";
-  const followUp = changed ? null : followUpFor(p);
+  // "u decide", "no idea": there is no answer to accept. You decide, or ask with a suggestion.
+  const left = !changed && leftToYou(p);
+  const suggested = left ? suggestedValue(effective, p.decision) : null;
+  const followUp = changed ? null : (easier ?? followUpFor(p, suggested));
   // A Partial answer to a plain question: accepting keeps the words and asks the follow-up. "Ask again" says so.
   const asksAgain = p.status === "Partial" && !p.kind && !p.narrows?.length && partsOf(p).length === 0 && followUp !== null;
 
@@ -307,7 +333,7 @@ function ProposalCard({
         className="flex flex-col gap-2.5"
       >
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Pill tone={changed ? "out" : vague ? "unclear" : "confirmed"}>{inner ? "Says two things" : changed ? "Changes a decision" : vague ? "Still vague" : "Clear"}</Pill>
+          <Pill tone={changed ? "out" : left ? "added" : vague ? "unclear" : "confirmed"}>{inner ? "Says two things" : changed ? "Changes a decision" : left ? LEFT_TO_YOU : vague ? "Still vague" : "Clear"}</Pill>
           <span className="text-[15px] font-semibold text-ink">{topic}</span>
           <span className="text-[15px] text-muted">{subtitle(p)}</span>
         </div>
@@ -370,17 +396,37 @@ function ProposalCard({
                   {reasonLabel(r)}
                 </p>
               ))}
-              {reasons.length > 0 && <p className="text-sm text-unclear-fg">{relabel(reasons.join(" · "))}</p>}
+              {reasons.length > 0 && !left && <p className="text-sm text-unclear-fg">{relabel(reasons.join(" · "))}</p>}
               {(p.narrows ?? []).concat(p.extends ?? []).map((id) => {
                 const earlier = effective.items.find((i) => i.id === id);
                 return earlier ? <Evidence key={id} label={p.narrows?.includes(id) ? "Refines" : "Updates"} item={earlier} /> : null;
               })}
-              {followUp && <p className="text-sm text-muted">Follow-up question: {followUp}</p>}
+              {followUp && !deciding && (
+                <p className="text-sm text-muted">
+                  {left ? "If you ask instead" : "Follow-up question"}: {followUp}
+                </p>
+              )}
               {p.aiContradiction && p.kind !== "later" && (
                 <p className="text-sm text-unclear-fg">AI check: this may disagree with something the client said earlier. Compare before accepting.</p>
               )}
             </div>
-            {p.status === "Ambiguous" ? (
+            {left ? (
+              deciding ? (
+                <DecideForm topic={topic} suggested={suggested} onSave={(value) => onAction({ type: "decide", id: p.id, value })} onCancel={() => setDeciding(false)} />
+              ) : (
+                <div data-tour="decide" className="flex flex-wrap items-center gap-1">
+                  <button type="button" className={btnPrimary} aria-label={ask("Decide for the client")} title="Your choice, saved as yours" onClick={() => setDeciding(true)}>
+                    Decide for the client
+                  </button>
+                  <button type="button" className={btnSecondary} aria-label={ask("Ask instead")} title="Keep their words, still to be confirmed, and add the follow-up question" onClick={() => onAction({ type: "accept", id: p.id })}>
+                    Ask instead
+                  </button>
+                  <button type="button" className={btnMuted} aria-label={ask("Reject")} onClick={() => onAction({ type: "reject", id: p.id })}>
+                    Reject
+                  </button>
+                </div>
+              )
+            ) : p.status === "Ambiguous" ? (
               <div className="flex flex-wrap items-center gap-1">
                 <button type="button" className={btnSecondary} aria-label={ask("Accept anyway")} title="Settle it as the client said it" onClick={() => onAction({ type: "acceptAnyway", id: p.id })}>
                   Accept anyway
@@ -456,7 +502,6 @@ export function ReplyMatcher({
   onSampleFilled?: () => void;
   /** The guided tour's "Fill it for me" / "Match it for me". */
   tourCommand?: ReplyTourCommand | null;
-  /** Resolves with a line to show when there was nothing to add ("Already applied…"). */
   onMatch: (reply: string, sources?: readonly ReplySource[]) => Promise<string | void>;
   /** A confirmation link is out and not answered yet. */
   waitingForReply?: boolean;
@@ -541,8 +586,8 @@ export function ReplyMatcher({
     setNote(null);
     try {
       setNote((await onMatch(input, media.sources)) ?? null);
-      media.reset();
       setText("");
+      media.reset();
     } catch (e) {
       setError(plainError(e));
     } finally {
@@ -575,7 +620,7 @@ export function ReplyMatcher({
 
       {waitingForReply && (
         <p data-waiting className="rounded-[10px] bg-selected px-3.5 py-2.5 text-[15px] text-body">
-          Your confirmation link is out. The client’s reply appears here by itself when they send it; nothing to paste.
+          Your sign-off link is out. The client’s reply appears here by itself when they send it; nothing to paste.
         </p>
       )}
       <div data-tour="reply-box" className="flex flex-col gap-3">
@@ -640,7 +685,7 @@ export function ReplyMatcher({
           </div>
         )}
         <p className="text-sm text-muted">
-          The reply is sent to Google Gemini, like the original request; a voice note goes to Sarvam AI to be written out. Audio and images aren’t stored. Don’t paste confidential details. A reply from your confirmation link is read in this browser, with no AI call. {CONTACTS_HIDDEN}.
+          The reply is sent to Google Gemini, like the original request; a voice note goes to Sarvam AI to be written out. Audio and images aren’t stored. Phone numbers and emails in the text are hidden first. Don’t paste confidential details. A reply from your sign-off link is read in this browser, with no AI call.
         </p>
       </div>
     </section>
@@ -715,7 +760,7 @@ export function ReplyMatcher({
             {updates.length > 0 && (
               <ul className="flex flex-col gap-3.5">
                 {updates.map((p) => (
-                  <ProposalCard key={p.id} p={p} effective={effective} onAction={onAction} />
+                  <ProposalCard key={p.id} p={p} effective={effective} replies={replies} onAction={onAction} />
                 ))}
               </ul>
             )}
@@ -739,7 +784,7 @@ export function ReplyMatcher({
                 </div>
                 <ul className="mt-1.5 flex flex-col divide-y divide-line-soft">
                   {confirmed.map((p) => (
-                    <ProposalCard key={p.id} p={p} effective={effective} onAction={onAction} />
+                    <ProposalCard key={p.id} p={p} effective={effective} replies={replies} onAction={onAction} />
                   ))}
                 </ul>
               </section>
@@ -752,7 +797,7 @@ export function ReplyMatcher({
                 </summary>
                 <ul className="flex flex-col divide-y divide-line-soft pb-2">
                   {reviewed.map((p) => (
-                    <ProposalCard key={p.id} p={p} effective={effective} onAction={onAction} />
+                    <ProposalCard key={p.id} p={p} effective={effective} replies={replies} onAction={onAction} />
                   ))}
                 </ul>
               </details>
