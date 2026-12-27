@@ -214,8 +214,8 @@ export default function BriefApp() {
     return saved;
   }
   const [loading, setLoading] = useState(false);
-  // A judges' demo link opens a brief straight away: the landing page isn't fetched on the way.
-  const [demoOpening, setDemoOpening] = useState(intent.demo !== null && intent.demo !== "mixed");
+  // A demo link, or "Try the example" on My briefs, opens a brief straight away: the landing page isn't fetched on the way.
+  const [demoOpening, setDemoOpening] = useState(intent.example || (intent.demo !== null && intent.demo !== "mixed"));
   // "Try an example": the example text shows in the box briefly before its brief opens.
   const [openingExample, setOpeningExample] = useState(false);
   // Example brief only: the intro banner, until dismissed (remembered per brief).
@@ -422,7 +422,7 @@ export default function BriefApp() {
     if (intentHandled.current || !fromLink) return;
     intentHandled.current = true;
     window.history.replaceState(null, "", "/");
-    if (intent.example) runExample();
+    if (intent.example) openExample();
     else if (intent.demo) runJudgeDemo(intent.demo);
   });
 
@@ -461,7 +461,7 @@ export default function BriefApp() {
       if (result) startOver();
       setMixedDemo((n) => n + 1);
       setTimeout(() => document.getElementById("mixed")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
-    } else if (demo === "bakery") runExample();
+    } else if (demo === "bakery") openExample();
     else if (demo === "cafe") {
       setText(CAFE_LOGO_REQUEST);
       void analyze(CAFE_LOGO_REQUEST);
@@ -556,6 +556,12 @@ export default function BriefApp() {
     setEdits(back.edits);
     setReplies(back.replies);
     setUndo(null);
+  }
+
+  /** From a link there is no request box to show the example in, so nothing to wait for. */
+  function openExample() {
+    setText(EXAMPLE_REQUEST);
+    void analyze(EXAMPLE_REQUEST);
   }
 
   /** "Try an example": the example text fills the box (visible), "Opening the example…", then its precomputed brief. */

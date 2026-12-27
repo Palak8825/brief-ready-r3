@@ -1,4 +1,5 @@
-import * as chrono from "chrono-node";
+// English only: the package's own entry brings 15 more languages, and this file runs in the browser too.
+import * as chrono from "chrono-node/en";
 import { launchDay, parseLaunch, parseRelativeLaunch } from "./launch";
 import { spokenDays } from "./spoken-dates";
 import { compareLaunch, isWholeMonth, type LaunchRange } from "./launch-range";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { STORY } from "@/components/LandingStory";
+import { bakeryStory } from "@/components/LandingStory";
 import { btnPrimary, btnSecondary, monoLabel, pageTitle, Pill } from "@/components/ui";
 import type { ExampleStory } from "@/lib/example-story";
 import { DEMO_CHANGE } from "@/lib/judge-demo";
@@ -152,7 +152,7 @@ export function StoryCard({ story, step, onStep, onLeave, onExample }: { story: 
 }
 
 /** Opens over the page. The browser's own dialog: Escape leaves, focus stays inside and comes back. */
-export function StoryTour({ onClose, onExample, story = STORY }: { onClose: () => void; onExample?: () => void; story?: ExampleStory | null }) {
+export function StoryTour({ onClose, onExample, story = bakeryStory() }: { onClose: () => void; onExample?: () => void; story?: ExampleStory | null }) {
   const dialog = useRef<HTMLDialogElement | null>(null);
   const [step, setStep] = useState(0);
   useEffect(() => {

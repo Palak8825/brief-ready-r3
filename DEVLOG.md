@@ -22,7 +22,13 @@
 - The evaluation runs the same code as `/api/analyze` and stamps each run with a hash of it, so results can't be mixed between versions.
 - Browser tests never use real keys: the test server starts without them.
 
-**Not done yet:** testing on the deployed site, a real Upstash database, a chat exported from a real phone. See `docs/r3-testing.md`.
+**After the deploy**
+- The live site was tested: demos, live AI with the backup model, and a client reply through a real Upstash database.
+- Phone speed: only the English date rules are loaded, demos open without fetching the landing page, and the landing page draws its lower sections after the first screen. In Lighthouse the demo went from 72 to 85 and the landing page from 87 to 89, on the local build.
+- A link to a section, such as `/#faq`, now goes there on first load.
+- The docs said "Both" after "Cash or UPI?" stays Unclear. It gives "Cash and UPI", and they now say so.
+
+**Not done yet:** a repeat of the full trust run, uploads and a real phone on the deployed site, a chat exported from a real phone. See `docs/r3-testing.md`.
 
 ## 2026-12-22: Fallback model for the transient retry
 

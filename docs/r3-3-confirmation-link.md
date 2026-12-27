@@ -31,4 +31,4 @@ If the reply can't be delivered, the client copies it as text and you paste it i
 - It is not a legal signature: nobody checks who typed the name.
 - The client's page takes text only.
 - The reply arrives only in the browser that made the link. One not collected in 7 days is gone.
-- A hosted app needs Upstash Redis for replies to arrive by themselves. A real Upstash database has not been tested yet.
+- A hosted app needs Upstash Redis for replies to arrive by themselves. [Tested on the deployed site](r3-testing.md#the-deployed-site).

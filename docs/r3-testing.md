@@ -1,6 +1,6 @@
 # Round 3 · how it was tested
 
-Everything here was run on 27 December 2026 on the **local production build** (`npm run build`, `npm start`), in headless Chrome, on Windows. Rows that say "live AI" made real calls to Gemini `gemini-3.5-flash-lite` (free tier) and Sarvam AI `saaras:v4`. Timings are one run each. **The deployed site has not been tested yet**: see [Not tested yet](#not-tested-yet).
+Unless a section says otherwise, everything here was run on 27 December 2026 on the **local production build** (`npm run build`, `npm start`), in headless Chrome, on Windows. Rows that say "live AI" made real calls to Gemini `gemini-3.5-flash-lite` (free tier) and Sarvam AI `saaras:v4`. Timings are one run each. The deployed site has [its own section](#the-deployed-site).
 
 ## Automated tests
 
@@ -63,7 +63,7 @@ The bakery and the café get different checklists and different questions. **Pas
 
 ## 3 · Client Sign-off Link
 
-Replies were kept in this computer's memory. A real Upstash database has not been used yet.
+Replies were kept in this computer's memory. The same flow through a real Upstash database is under [The deployed site](#the-deployed-site).
 
 | Case | Result |
 |---|---|
@@ -177,14 +177,31 @@ Three questions on a salon's brief, answered by the backup model because the mai
 
 This happened for real: the free limit of 500 requests a day was used up. With `GEMINI_FALLBACK_MODEL` set, as in `.env.example`, the backup model answered in 3.3 s after one failed call. Without it, a request gets the quick check.
 
+## The deployed site
+
+https://brief-ready-r3.vercel.app, tested on 27 December 2026 in Chrome, on a desktop screen and a phone-sized one.
+
+| Case | Result |
+|---|---|
+| Mixed conversation demo | Cash on delivery Confirmed, from SS3·L2 |
+| Bakery demo | 2 of 12 settled, 4 blockers |
+| Café logo demo (phone-sized only) | Checklist: Logo, 2 of 12 settled, 2 blockers |
+| Client opens the link, asks for one change and sends | "Client replied · 1 change" appeared in the open brief by itself in about 18 s, through a real Upstash database |
+| Stop sharing | "This link was turned off by Asha" |
+| Our own text: a flower shop website (live AI, desktop only) | 3.5 s: 4 Confirmed, 1 Unclear, 6 Missing |
+| Main AI model out of requests | The backup model answered, in 2.6 s |
+| Home, client's page, My briefs, For judges, Trust report | All open. An unknown address gives a not-found page |
+
+No sideways scrolling and no console errors in the demos.
+
 ## Speed and accessibility
 
 Lighthouse on the local production build. Targets: performance 90, accessibility 95, best practices 95. The phone is a simulated mid-range one: the middle of three runs, with the lowest and highest. Desktop is one run.
 
 | Page | Phone performance | Desktop performance |
 |---|---|---|
-| Landing | **80** (78 to 81) | 100 |
-| Bakery demo | **66** (65 to 72) | 98 |
+| Landing | **89** (89 to 89) | 100 |
+| Bakery demo | **85** (75 to 87) | 98 |
 | Client's page | 93 (80 to 95) | 100 |
 | My briefs | **87** (85 to 87) | 99 |
 | For judges | **85** (85 to 88) | 100 |
@@ -192,11 +209,14 @@ Lighthouse on the local production build. Targets: performance 90, accessibility
 
 Bold means below the target.
 
-Accessibility and best practices are 100 on every page. Desktop meets every target. On a phone, only the client's page reaches 90. The deployed site has not been measured.
+Accessibility and best practices are 100 on every page. Desktop meets every target. On a phone, only the client's page reaches 90.
+
+The landing and demo phone scores are from after a speed fix: less code to download, and the parts below the first screen are drawn after it. The version before it, measured again right afterwards on the same computer, scored 87 (86 to 89) and 72 (71 to 77). The other rows are from before the fix.
+
+**On the deployed site**, phone, before the speed fix: landing **74** (66 to 78), bakery demo **75** (70 to 78), client's page 90 (82 to 91). Accessibility and best practices were 100 on all three. It has not been measured since the fix.
 
 ## Not tested yet
 
-- **The deployed site:** the three demos end to end on a computer and a phone, Lighthouse there, and the link preview in WhatsApp.
-- **A real Upstash database** for replies to the sign-off link.
+- **On the deployed site:** uploading a voice note or screenshots, a real phone, and the link preview in WhatsApp.
 - **A chat exported from a real phone**, and real client voice notes. The demo files are made up.
 - **A real person** using it without help.

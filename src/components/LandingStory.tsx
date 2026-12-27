@@ -6,8 +6,12 @@ import { btnSecondary, monoLabel, pageTitle, Pill } from "@/components/ui";
 import { SAMPLE_FRAGMENT } from "@/lib/confirmation";
 import { exampleStory, type ExampleStory } from "@/lib/example-story";
 
-/** The bakery example played through, computed once from the committed fixture (no model call). */
-export const STORY: ExampleStory | null = exampleStory();
+let played: ExampleStory | null | undefined;
+/** The bakery example played through, from the committed fixture (no model call). Computed once, when first shown, so it doesn't hold up the page opening. */
+export function bakeryStory(): ExampleStory | null {
+  if (played === undefined) played = exampleStory();
+  return played;
+}
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 /** Whether the walkthrough may play by itself: never on the server, without JS or with reduced motion. */
@@ -34,9 +38,9 @@ const STEPS: { title: string; body: string; state: string }[] = [
  * "From chat to agreement": the example run in four steps, playing by itself
  * while it is on screen (globals.css, .walk-progress: its end moves to the next
  * step). Without JS or with reduced motion everything is shown at once. Every
- * number and quote comes from STORY.
+ * number and quote comes from bakeryStory().
  */
-export function Walkthrough({ story = STORY }: { story?: ExampleStory | null }) {
+export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | null }) {
   const motion = useMotion();
   const [picked, setPicked] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
