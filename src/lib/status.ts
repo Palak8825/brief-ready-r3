@@ -462,6 +462,9 @@ const CORRECTION_MARKER =
  */
 const REPLACING_MARKER = /^(?:instead|let(?:'|’)?s\s+start\s+with|let\s+us\s+start\s+with|start\s+with\s+just|abhi\s+ke\s+liye|filhaal|for\s+now|no\s+wait)$/i;
 
+/** "No wait", "Actually": a quote of only correction cues asks for nothing, so it is no item. */
+const ONLY_CUES = new RegExp(`^(?:\\W*${CORRECTION_MARKER.source})+\\W*$`, "i");
+
 /** The correction marker in a sentence, as written, or null. */
 export function correctionMarker(sentence: string): string | null {
   return CORRECTION_MARKER.exec(sentence)?.[0] ?? null;
@@ -705,6 +708,8 @@ export function assignStatuses(input: StatusInput): StatusResult {
     const id = newId();
     const sentence = sentences.find((s) => s.id === c.sentenceId);
     if (!sentence) continue; // verified implies the sentence exists
+
+    if (c.decision !== "project" && ONLY_CUES.test(c.matchedText)) continue;
 
     const match = expandToClause(sentence.text, c.start - sentence.start, c.end - sentence.start);
     const clauseOffsets = { start: sentence.start + match.start, end: sentence.start + match.end };
