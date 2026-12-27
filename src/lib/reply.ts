@@ -126,6 +126,9 @@ export interface ProposalDraft {
   confirmation?: { line: string; action: "confirm" | "change" | "answer"; targets: string[]; /** The item as the link named it ("Launch date"). */ label?: string };
 }
 
+/** Every quote behind these items: one Pages item can hold words from two sentences. */
+const allQuotes = (items: readonly BriefItem[]) => items.flatMap((i) => [i, ...(i.also ?? []).filter((a) => a.adds)].map(({ sentenceId, quote }) => ({ sentenceId, quote })));
+
 /** One clause of a reply answer, with its own wording checks. Offsets as on ProposalDraft. */
 export interface Passage {
   sentenceId: string;
@@ -304,7 +307,7 @@ export function addMatchResult(
       const agreed = p.confirmation.targets.map((id) => analysis.items.find((i) => i.id === id)).filter((i) => i !== undefined);
       proposal.state = "confirms";
       proposal.kind = "confirms";
-      proposal.agreesWith = agreed.map((i) => ({ sentenceId: i.sentenceId, quote: i.quote }));
+      proposal.agreesWith = allQuotes(agreed);
       proposals.push(proposal);
       continue;
     }
@@ -374,12 +377,12 @@ export function addMatchResult(
       if (agrees.length === 0) continue;
       proposal.state = "confirms";
       proposal.kind = "confirms";
-      proposal.agreesWith = agrees.map((i) => ({ sentenceId: i.sentenceId, quote: i.quote }));
+      proposal.agreesWith = allQuotes(agrees);
     } else if (conflicts.length === 0 && restatesOnly(proposal, analysis.items)) {
       // "We still don't want online ordering": the brief already says this. Never a second item.
       proposal.state = "confirms";
       proposal.kind = "confirms";
-      proposal.agreesWith = agrees.map((i) => ({ sentenceId: i.sentenceId, quote: i.quote }));
+      proposal.agreesWith = allQuotes(agrees);
     }
     proposal.label = delegationLabel(p) ?? replyLabel(p, [...conflicts, ...agrees, ...analysis.items]);
     // "Jan 28 is ideal, but Feb 5 is the absolute latest": one item, titled with both dates.

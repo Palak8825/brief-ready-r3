@@ -186,6 +186,11 @@ describe("the Client reply tab", () => {
     expect(text).toContain("✓ marked correct · Pages");
   });
 
+  it("an item marked correct shows all its words, from both sentences", () => {
+    const { state } = change("Launch date", NOTE);
+    expect(state.proposals.find((p) => p.decision === "pages")?.agreesWith?.map((e) => `${e.sentenceId} ${e.quote}`)).toEqual(["S3 Home, Services and Contact", "S4 Add a Gallery page too"]);
+  });
+
   it("the brief's copy of the reply says it too", () => {
     const { state, confirmation } = change("Launch date", NOTE);
     expect(documentOf(state, confirmation).document.original.replies[0].map((l) => l.text)).toEqual(expect.arrayContaining(["✓ marked correct · Pages", NOTE]));
