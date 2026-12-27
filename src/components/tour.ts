@@ -21,11 +21,14 @@ function scrollForStep(element: Element | undefined, smooth: boolean): void {
   // Floating steps get driver.js's centred placeholder: nothing to scroll to.
   if (!element || element.id === "driver-dummy-element") return;
   const r = element.getBoundingClientRect();
+  const header = document.querySelector("header");
+  const bar = header && getComputedStyle(header).position === "sticky" && !element.closest("[data-stage-rail]") ? header.offsetHeight : 0;
   const top = tourScrollTop({
     top: r.top,
     height: r.height,
     viewportHeight: window.innerHeight,
     scrollY: window.scrollY,
+    bar,
   });
   if (top !== null) window.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
 }

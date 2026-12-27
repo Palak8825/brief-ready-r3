@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ClientMessage, itemRowId } from "@/components/ClientMessage";
 import { ConflictCard } from "@/components/ConflictCard";
 import { MessageToneToggle, useMessageTone } from "@/components/MessageTone";
@@ -767,7 +768,7 @@ function SendToClient({ doc, result, dispatch }: { doc: BriefDoc; result: Analyz
   const answered = doc.questions.filter((q) => q.answeredIn);
   const included = open.filter((q) => q.included).length;
   return (
-    <section id="client-questions" aria-labelledby="questions-heading" className={`${card} flex min-w-0 scroll-mt-4 flex-col gap-2 p-[18px]`}>
+    <section id="client-questions" aria-labelledby="questions-heading" className={`${card} flex min-w-0 scroll-mt-4 flex-col gap-2 p-[18px] lg:scroll-mt-20`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="questions-heading" className="text-[15px] font-semibold text-ink">
           Send to client
@@ -981,6 +982,7 @@ export function ReviewScreen({
   messageCopied = false,
   onOpenReply,
   onOpenBrief,
+  nextStepSlot = null,
 }: {
   result: AnalyzeResponse;
   /** The brief's title, for the email's subject. Default: the project's name. */
@@ -1010,6 +1012,8 @@ export function ReviewScreen({
   messageCopied?: boolean;
   onOpenReply?: () => void;
   onOpenBrief?: () => void;
+  /** On a wide screen, the place in the stage rail for the Next step card. */
+  nextStepSlot?: HTMLElement | null;
 }) {
   const count = (status: BriefItem["status"]) => result.items.filter((i) => i.status === status).length;
   const laterCount = result.items.filter(isLater).length;
@@ -1027,6 +1031,21 @@ export function ReviewScreen({
   const ticked = doc.questions.filter((q) => q.included);
   const asked = new Set(ticked.map((q) => result.questions.find((x) => x.id === q.id)?.decision));
 
+  const next = (
+    <NextStep
+      questions={ticked.length}
+      blockersAsked={verdict.blockers.filter((b) => asked.has(b.key as ChecklistRow["decision"])).length}
+      pendingReplies={pendingReplies}
+      messageCopied={messageCopied}
+      message={() => messageIn(tone, doc)}
+      tone={<MessageToneToggle doc={doc} />}
+      subject={emailSubject(title ?? projectName(doc))}
+      onMessageCopied={onMessageCopied}
+      onOpenReply={onOpenReply}
+      onOpenBrief={onOpenBrief}
+    />
+  );
+
   return (
     // Another checklist or another "you" is another reading: the selection starts afresh.
     <SourceProvider key={`${typeOf(result)}:${result.chat?.you ?? ""}`} sticky initial={initial}>
@@ -1036,7 +1055,7 @@ export function ReviewScreen({
           <p data-detected className="-mb-1 px-1 text-sm text-muted">
             <DetectedLine result={result} />
           </p>
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-5">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_1fr] xl:gap-x-5">
             <div className="flex min-w-0 flex-col gap-4">
               <section aria-label="Summary" data-readiness={verdict.ready ? "ready" : "blocked"} className={`${card} flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-l-4 px-[18px] py-3 ${verdict.ready ? "border-l-ok-dot" : "border-l-out-dot"}`}>
                 <Verdict verdict={verdict} />
@@ -1090,21 +1109,10 @@ export function ReviewScreen({
               />
               <SortedList result={result} />
             </div>
-            <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <div className="flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
               <Conflicts result={result} proposals={proposals ?? []} dispatch={dispatch} onReplyAction={onReplyAction} />
               <Selected doc={doc} result={result} dispatch={dispatch} fallback={initial?.targets[0]} chosen={edits.chosen} />
-              <NextStep
-                questions={ticked.length}
-                blockersAsked={verdict.blockers.filter((b) => asked.has(b.key as ChecklistRow["decision"])).length}
-                pendingReplies={pendingReplies}
-                messageCopied={messageCopied}
-                message={() => messageIn(tone, doc)}
-                tone={<MessageToneToggle doc={doc} />}
-                subject={emailSubject(title ?? projectName(doc))}
-                onMessageCopied={onMessageCopied}
-                onOpenReply={onOpenReply}
-                onOpenBrief={onOpenBrief}
-              />
+              {nextStepSlot ? createPortal(next, nextStepSlot) : next}
               <SendToClient doc={doc} result={result} dispatch={dispatch} />
             </div>
             {onOpenSuggestions && <SuggestedBlock result={result} edits={edits} dispatch={dispatch} onOpen={onOpenSuggestions} />}

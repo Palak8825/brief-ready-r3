@@ -6,6 +6,8 @@ import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { AskBrief } from "@/components/AskBrief";
 import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
+import { nextStep } from "@/components/NextStep";
+import { RailNextStep, StageRail, useWide } from "@/components/StageRail";
 import { ExampleBanner } from "@/components/ExampleBanner";
 import { hideTourStep, showHint, showTourStep } from "@/components/tour";
 import { inputPart, TAB_PARTS } from "@/components/app-parts";
@@ -28,7 +30,8 @@ import { buildBriefDocument } from "@/lib/brief-document";
 import { suggestTitle, UNTITLED } from "@/lib/brief-title";
 import { plainError } from "@/lib/errors";
 import { carriesRequest, clearlySmallTalk, NO_DETAILS, NOT_A_REQUEST } from "@/lib/is-request";
-import { PrecomputedNote } from "@/components/ui";
+import { Pill, PrecomputedNote, STAGE_TONE } from "@/components/ui";
+import { readiness } from "@/lib/readiness";
 import { TitleOffer } from "@/components/TitleOffer";
 import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction } from "@/lib/brief-doc";
 import { browserStorage } from "@/lib/draft";
@@ -413,6 +416,10 @@ export default function BriefApp() {
     const history = { replies, confirmation, ...(times?.createdAt && { createdAt: times.createdAt }), ...(times?.lastReplyAt && { lastReplyAt: times.lastReplyAt }) };
     return askBook(buildBriefDocument({ title: "", date: new Date(), analysis: effective!, doc: doc!, edits, replies, history }), effective!, replies, doc!.questions, times?.createdAt);
   }, [effective, doc, edits, replies, confirmation, times]);
+
+  // A wide screen: the stage rail, and the place in it for Review's Next step card.
+  const wide = useWide();
+  const [nextStepSlot, setNextStepSlot] = useState<HTMLElement | null>(null);
 
   // A second click before React re-renders the disabled button must not send a second request.
   const analyzing = useRef(false);
@@ -869,6 +876,22 @@ export default function BriefApp() {
   }
 
   const pending = replies.proposals.filter((p) => p.state === "pending").length;
+  const agreement = agreementOf(confirmation, replies);
+  const questions = doc.questions.filter((q) => q.included).length;
+  const messageCopied = Boolean(times?.messageCopiedAt);
+
+  /** The questions, on Review. */
+  const openQuestions = () => setView("review", () => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("client-questions")?.scrollIntoView({ block: "start" }))));
+  /** "Share for confirmation", on the Brief tab. */
+  const openShare = () =>
+    setView("brief", () =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: 0 });
+          document.querySelector<HTMLElement>("[data-share-start]")?.focus();
+        }),
+      ),
+    );
 
   // Reply words on the Review tab: open the Client reply tab at that proposal (unfolding "Reviewed" if it is there).
   const openProposal = (id: string) => {
@@ -895,8 +918,20 @@ export default function BriefApp() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={setView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} openSuggestions={suggestionCount(effective, edits)} checklist={view === "review" && <ChecklistBar result={effective} onChange={changeProjectType} />} />
-      <div className="mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-40 break-words print:p-0">
+      <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={setView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} openSuggestions={suggestionCount(effective, edits)} checklist={view === "review" && <ChecklistBar result={effective} onChange={changeProjectType} />} tabs={!wide} agreement={wide && <Pill tone={STAGE_TONE[agreement.stage]}>{agreement.stage}</Pill>} onShare={wide && view !== "brief" ? openShare : undefined} />
+      <div className={wide ? "mx-auto flex w-full max-w-[1440px] items-start gap-5 px-6 pt-3 print:block print:p-0" : "contents"}>
+      {wide && (
+        <StageRail
+          view={view}
+          status={{ questions, sent: messageCopied || confirmation.shares.length > 0, ready: readiness(effective, edits).ready, replies: replies.texts.length, pending, agreed: agreement.stage === "Agreed", suggestions: suggestionCount(effective, edits) }}
+          onView={setView}
+          onSend={openQuestions}
+          slotRef={setNextStepSlot}
+        >
+          {view !== "review" && <RailNextStep step={nextStep({ questions, pendingReplies: pending, messageCopied })} view={view} onView={setView} onSend={openQuestions} />}
+        </StageRail>
+      )}
+      <div className={wide ? "flex min-w-0 flex-1 flex-col pb-40 break-words print:p-0" : "mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-40 break-words print:p-0"}>
         {saveNotice}
         {tabFailed && (
           <p role="alert" data-tab-failed className="mt-6 self-start rounded-xl border border-out-line bg-out-card px-4 py-3 text-out-fg print:hidden">
@@ -925,7 +960,7 @@ export default function BriefApp() {
             </button>
           )}
         </div>
-        <div className="flex flex-col gap-4 pt-3 print:gap-0 print:pt-0">
+        <div className={wide ? "flex flex-col gap-4 print:gap-0" : "flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"}>
           {view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
             <ExampleBanner
               onDismiss={() => {
@@ -951,7 +986,8 @@ export default function BriefApp() {
               onOpenSuggestions={() => setView("suggestions")}
               onReplyAction={replyAction}
               pendingReplies={pending}
-              messageCopied={Boolean(times?.messageCopiedAt)}
+              messageCopied={messageCopied}
+              nextStepSlot={wide ? nextStepSlot : null}
               onOpenReply={() => {
                 setView("reply");
                 setReplyOpen(pending === 0);
@@ -1007,7 +1043,7 @@ export default function BriefApp() {
               replyState={replies}
               saved={times ? { createdAt: times.createdAt, ...(times.lastReplyAt && { lastReplyAt: times.lastReplyAt }) } : undefined}
               confirmation={{
-                agreement: agreementOf(confirmation, replies),
+                agreement,
                 onShare: shareForConfirmation,
                 ...(myName !== null && { from: myName }),
                 onName: saveName,
@@ -1020,6 +1056,7 @@ export default function BriefApp() {
             />
           )}
         </div>
+      </div>
       </div>
       <AskBrief
         key={`ask-${currentId}`}

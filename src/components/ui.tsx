@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent, type ReactNode } from "react";
+import type { AgreementStage } from "@/lib/confirmation";
 import { PRECOMPUTED_LABEL, PRECOMPUTED_NOTE } from "@/lib/precomputed-label";
 
 export { btnMuted, btnPrimary, btnQuiet, btnSecondary, card, monoLabel, pageTitle } from "@/components/ui-classes";
@@ -27,6 +28,15 @@ const TONES: Record<Tone, string> = {
   out: "bg-out-bg text-out-fg border-transparent",
   dormant: "bg-missing-bg text-muted border-transparent",
   added: "bg-added-bg text-added-fg border-dashed border-added-line",
+};
+
+/** Where a brief stands with the client: the header's chip and the Brief tab. */
+export const STAGE_TONE: Record<AgreementStage, Tone> = {
+  Draft: "missing",
+  "Sent to client": "unclear",
+  "Client replied": "unclear",
+  "Partially agreed": "unclear",
+  Agreed: "confirmed",
 };
 
 const DOTS: Record<Tone, string> = {

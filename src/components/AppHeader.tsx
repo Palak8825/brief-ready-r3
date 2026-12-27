@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wordmark } from "@/components/ui";
+import { btnSecondary } from "@/components/ui-classes";
 import { projectName } from "@/lib/brief-doc";
 
 export { projectName };
@@ -33,6 +34,9 @@ export function AppHeader({
   briefCount = 0,
   openSuggestions = 0,
   checklist,
+  tabs = true,
+  agreement,
+  onShare,
 }: {
   project: string;
   view: View;
@@ -48,17 +52,28 @@ export function AppHeader({
   openSuggestions?: number;
   /** The Review tab's "Checklist: Website · change". */
   checklist?: ReactNode;
+  /** False on a wide screen: the stage rail holds them (StageRail.tsx). */
+  tabs?: boolean;
+  /** "Draft", "Sent to client", "Agreed": where the brief stands with the client. */
+  agreement?: ReactNode;
+  /** Opens the Brief tab at "Share for confirmation". */
+  onShare?: () => void;
 }) {
   const badge = (id: View) => (id === "reply" ? pendingReplies : id === "suggestions" ? openSuggestions : 0);
   return (
-    <header className="border-b border-line bg-white print:hidden">
+    <header className="border-b border-line bg-white print:hidden lg:sticky lg:top-0 lg:z-30">
       <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
         <Wordmark size="md" />
         {/* The project title keeps at least ~14 characters (then an ellipsis; the full name on hover); hidden below 768px. */}
-        <span data-project-title title={project} className="hidden max-w-[34ch] min-w-[14ch] flex-1 truncate text-sm text-muted md:block">
+        <span data-project-title title={project} className={`hidden max-w-[34ch] min-w-[14ch] flex-1 truncate text-sm text-muted md:block ${tabs ? "" : "lg:flex-none"}`}>
           {project}
         </span>
-        <nav aria-label="View" className="order-last flex w-full gap-0.5 rounded-full bg-selected p-[3px] lg:order-none lg:w-auto">
+        {agreement && (
+          <span data-header-agreement className="hidden lg:inline-flex">
+            {agreement}
+          </span>
+        )}
+        {tabs && <nav aria-label="View" className="order-last flex w-full gap-0.5 rounded-full bg-selected p-[3px] lg:order-none lg:w-auto">
           {TABS.map(([id, label]) => (
             <button
               key={id}
@@ -82,7 +97,7 @@ export function AppHeader({
               )}
             </button>
           ))}
-        </nav>
+        </nav>}
         <div className="ml-auto flex flex-wrap items-center gap-x-1 gap-y-1">
           {checklist}
           <Link href="/briefs" className={quiet}>
@@ -98,12 +113,17 @@ export function AppHeader({
             </button>
           )}
           {/* Nothing is lost: the brief stays on My briefs, so no confirmation. Delete there is the only destructive action. */}
-          <button type="button" className={outlined} onClick={onNewRequest}>
+          <button type="button" className={tabs ? outlined : quiet} onClick={onNewRequest}>
             New request
           </button>
-          <Link href="/judges" className={`${outlined} ml-1 hidden xl:inline-flex`}>
+          <Link href="/judges" className={`${tabs ? outlined : quiet} ml-1 hidden xl:inline-flex`}>
             For judges
           </Link>
+          {onShare && (
+            <button type="button" data-header-share className={`${btnSecondary} ml-1 border-ink`} onClick={onShare}>
+              Share with client
+            </button>
+          )}
         </div>
       </div>
     </header>

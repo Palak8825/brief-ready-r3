@@ -3,7 +3,7 @@
 import { Fragment, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";
-import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, InfoTip, monoLabel, pageTitle, Pill, type Tone } from "@/components/ui";
+import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, InfoTip, monoLabel, pageTitle, Pill, STAGE_TONE, type Tone } from "@/components/ui";
 import { messageIn } from "@/lib/hinglish";
 import { type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
 import {
@@ -105,13 +105,6 @@ export interface BriefScreenProps {
   };
 }
 
-const STAGE_TONE: Record<AgreementStage, Tone> = {
-  Draft: "missing",
-  "Sent to client": "unclear",
-  "Client replied": "unclear",
-  "Partially agreed": "unclear",
-  Agreed: "confirmed",
-};
 
 /** "Turn this link off?": said before it can't be undone. */
 export const STOP_CONFIRM = "Turn this link off? Your client won’t be able to open it, and a reply still waiting on our server is deleted. Replies already here stay.";
@@ -221,6 +214,7 @@ function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: {
           <button
             ref={shareButton}
             type="button"
+            data-share-start
             className={btnPrimary}
             title="Your client marks each item correct or to be changed. No account needed."
             // Never shared from this browser before: ask for the name first.
