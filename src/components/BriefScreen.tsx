@@ -5,6 +5,7 @@ import { Fragment, useRef, useState, type ReactNode, type RefObject } from "reac
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";
 import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, InfoTip, monoLabel, pageTitle, Pill, STAGE_ICONS, STAGE_TONE, type Tone } from "@/components/ui";
+import { MainAction } from "@/components/MainAction";
 import { messageIn } from "@/lib/hinglish";
 import { type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
 import {
@@ -212,19 +213,26 @@ function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: {
       {/* The Brief tour's last step: every way of getting it out, together. */}
       <div data-tour="brief-send" className="flex flex-wrap items-center gap-2 self-start sm:self-end">
         {confirmation && (
-          <button
-            ref={shareButton}
-            type="button"
-            data-share-start
-            className={btnPrimary}
-            title="Your client marks each item correct or to be changed. No account needed."
-            // Never shared from this browser before: ask for the name first.
-            onClick={() => (confirmation.from === undefined && !link ? setAsking(true) : void share())}
-            disabled={busy && !link}
-          >
-            <Link2 aria-hidden className="size-4 shrink-0" />
-            {busy && !link ? "Making the link…" : link ? "Make a fresh link" : "Share for confirmation"}
-          </button>
+          <MainAction>
+            <button
+              ref={shareButton}
+              type="button"
+              data-share-start
+              className={btnPrimary}
+              title="Your client marks each item correct or to be changed. No account needed."
+              // Never shared from this browser before: ask for the name first.
+              onClick={() => {
+                if (confirmation.from === undefined && !link) setAsking(true);
+                else void share();
+                // The button stays in sight anywhere on the page; what it opens is at the top.
+                window.scrollTo({ top: 0 });
+              }}
+              disabled={busy && !link}
+            >
+              <Link2 aria-hidden className="size-4 shrink-0" />
+              {busy && !link ? "Making the link…" : link ? "Make a fresh link" : "Share for confirmation"}
+            </button>
+          </MainAction>
         )}
         <span title={BRIEF_COPY_HINT}>
           <CopyButton label="Copy" ariaLabel="Copy brief" getText={markdown} toast={BRIEF_COPIED_TOAST} />
@@ -773,7 +781,7 @@ export function BriefScreen(props: BriefScreenProps) {
   const changed = changedTimelines(d.timelines);
 
   return (
-    <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
+    <div className="mx-auto flex w-full max-w-[760px] lg:mx-0 flex-col gap-3">
       <Toolbar shareButton={shareButton} confirmation={confirmation} markdown={markdown} title={d.title} onMatchReply={onMatchReply} />
       {pendingReplies > 0 && onMatchReply && (
         <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-unclear-bg px-[18px] py-1.5 text-sm font-medium text-unclear-fg print:hidden">

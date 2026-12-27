@@ -15,6 +15,7 @@ import { BriefsDashboard, DELETE_CONFIRM } from "@/components/MyBriefs";
 import { createBrief, EMPTY_STORE, EXAMPLE_ID, EXAMPLE_TITLE, headerTitle } from "@/lib/briefs";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
 import { AppHeader } from "@/components/AppHeader";
+import { StageBar } from "@/components/StageRail";
 import { EXAMPLE_REQUEST, isExampleRequest, SAMPLE_REPLY } from "@/lib/example";
 import { buildBrief } from "@/lib/brief";
 import { applyEdit, buildBriefDoc, clientMessage, EMPTY_EDITS, projectName, type BriefDoc, type BriefEdits } from "@/lib/brief-doc";
@@ -249,6 +250,10 @@ describe("example flow", () => {
   });
 });
 
+/** The stages under the header, on a brief where nothing happened yet. */
+const stageBar = (view: "review" | "reply" = "review", pending = 0) =>
+  renderToStaticMarkup(createElement(StageBar, { view, status: { unclear: 0, questions: 0, sent: false, ready: false, replies: 0, pending, agreed: false, suggestions: 0 }, onView: () => {}, onSend: () => {} }));
+
 describe("guided tour", () => {
   it("every Client reply step's anchor is on the page: the sample and Match buttons (example), the paste box, both tab buttons", () => {
     const result = analysis();
@@ -259,9 +264,8 @@ describe("guided tour", () => {
     expect(example).toMatch(/<button[^>]*data-tour="sample-reply"[^>]*>Try a sample reply<\/button>/);
     // Not the example: no sample button, so the tour explains the paste box instead.
     expect(reply()).not.toContain('data-tour="sample-reply"');
-    const header = renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "review", onView: () => {}, onNewRequest: () => {} }));
-    expect(header).toContain('data-tour="tab-reply"');
-    expect(header).toContain('data-tour="tab-brief"');
+    expect(stageBar()).toContain('data-tour="tab-reply"');
+    expect(stageBar()).toContain('data-tour="tab-brief"');
   });
 
   it("the landing page has no tour: no chip and no offer", () => {
@@ -271,7 +275,7 @@ describe("guided tour", () => {
   });
 
   it("the project title gets room: at least 14 characters with an ellipsis and the full name on hover, hidden below 768px; 'How it works' is icon-only below 1280px but keeps its name", () => {
-    const html = renderToStaticMarkup(createElement(AppHeader, { project: "Website for our bakery with online cake orders", view: "review", onView: () => {}, onNewRequest: () => {}, onHowItWorks: () => {} }));
+    const html = renderToStaticMarkup(createElement(AppHeader, { project: "Website for our bakery with online cake orders", onNewRequest: () => {}, onHowItWorks: () => {} }));
     const title = html.match(/<span data-project-title="true" title="([^"]*)" class="([^"]*)"/);
     expect(title?.[1]).toBe("Website for our bakery with online cake orders");
     for (const c of ["hidden", "md:block", "min-w-[14ch]", "flex-1", "truncate"]) expect(title?.[2].split(" "), c).toContain(c);
@@ -280,7 +284,7 @@ describe("guided tour", () => {
 
   it("the header has '? How it works' to replay the tour", () => {
     const header = (onHowItWorks?: () => void) =>
-      textOf(renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "brief", onView: () => {}, onNewRequest: () => {}, onHowItWorks })));
+      textOf(renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", onNewRequest: () => {}, onHowItWorks })));
     expect(header(() => {})).toContain("? How it works");
     expect(header()).not.toContain("How it works");
   });
@@ -288,7 +292,7 @@ describe("guided tour", () => {
   it("every Review step's anchor is on the Review screen (the whole first Confirmed card); the last is the Client reply tab", async () => {
     const result = analysis();
     const html = renderToStaticMarkup(createElement(ReviewScreen, { result, doc: buildBriefDoc(result, EMPTY_EDITS), dispatch: () => {} }));
-    expect(renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "review", onView: () => {}, onNewRequest: () => {} }))).toContain('data-tour="tab-reply"');
+    expect(stageBar()).toContain('data-tour="tab-reply"');
     for (const anchor of ["source", "confirmed-row", "legend", "scores", "questions"]) {
       expect(html.match(new RegExp(`data-tour="${anchor}"`, "g")), anchor).toHaveLength(1);
     }
@@ -321,9 +325,9 @@ describe("guided tour", () => {
     expect(html).not.toContain("<aside");
     expect(html).toMatch(/<div class="[^"]*print:hidden[^"]*"><div data-tour="brief-send"/);
     expect(html).toContain('<span aria-hidden="true" class="hidden print:inline">☐</span>');
-    const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "brief", onView: () => {}, onNewRequest: () => {} })));
+    const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", onNewRequest: () => {} })));
     expect(header).toContain("New request");
-    expect(renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "brief", onView: () => {}, onNewRequest: () => {} }))).toMatch(/^<header class="[^"]*print:hidden/);
+    expect(renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", onNewRequest: () => {} }))).toMatch(/^<header class="[^"]*print:hidden/);
     const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
     expect(css).toMatch(/@media print \{[\s\S]*\[data-print-brief\] :is\(button, form, input, textarea, \[data-row-actions\]\)[\s\S]*display: none !important/);
   });
@@ -345,14 +349,11 @@ describe("guided tour", () => {
   });
 });
 
-describe("four tabs", () => {
-  const header = (view: "review" | "reply" | "brief", pendingReplies?: number) =>
-    renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view, onView: () => {}, onNewRequest: () => {}, pendingReplies }));
-
-  it("Review · Suggestions · Client reply · Brief, with the pending count on Client reply", () => {
-    expect(textOf(header("review"))).toMatch(/Review Suggestions Client reply Brief/);
-    expect(textOf(header("reply", 2))).toMatch(/Review Suggestions Client reply 2 Brief/);
-    expect(header("reply", 2)).toMatch(/aria-pressed="true" data-tour="tab-reply"/);
+describe("the stages of a brief", () => {
+  it("Review · Send · Client reply · Brief, then Suggestions, with the pending count on Client reply", () => {
+    expect(textOf(stageBar())).toMatch(/1 Review 2 Send 3 Client reply 4 Brief Suggestions/);
+    expect(textOf(stageBar("reply", 2))).toMatch(/3 Client reply 2 4 Brief/);
+    expect(stageBar("reply", 2).match(/aria-current="step"[^>]*data-stage="[a-z]+"/g)).toEqual([expect.stringContaining('data-stage="reply"')]);
   });
 
   it("the Review tab: summary, message, sorted list, next step, questions; no reply box", () => {
@@ -933,7 +934,7 @@ describe("My briefs dashboard", () => {
       renderToStaticMarkup(createElement(InputScreen, { text: "", onTextChange: noop, onExample: noop, onAnalyze: noop, loading: false, error: null, savedBriefs }));
     expect(landing(0)).not.toContain("My briefs (");
     expect(landing(3)).toMatch(/<a[^>]*href="\/briefs"[^>]*>My briefs \(3\)/);
-    const header = renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "review", onView: noop, onNewRequest: noop, briefCount: 4 }));
+    const header = renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", onNewRequest: noop, briefCount: 4 }));
     expect(header).toMatch(/<a[^>]*href="\/briefs"[^>]*>My briefs \(4\)<\/a>/);
   });
 
@@ -951,12 +952,12 @@ describe("My briefs dashboard", () => {
     expect(text).toContain(`Model: Example (precomputed) (${analysis.meta.model}) · AI review:`);
     expect(text).not.toMatch(/Model:[^·]*· \d+ ms/);
     const doc = buildBriefDoc(analysis, EMPTY_EDITS);
-    const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: headerTitle(EXAMPLE_ID, EXAMPLE_TITLE, doc), view: "review", onView: () => {}, onNewRequest: () => {} })));
+    const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: headerTitle(EXAMPLE_ID, EXAMPLE_TITLE, doc), onNewRequest: () => {} })));
     expect(header).toContain("Example: Website for our bakery");
   });
 
   it("'New request' in the header asks nothing: no confirm, nothing is cleared", () => {
-    const html = renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "review", onView: noop, onNewRequest: noop }));
+    const html = renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", onNewRequest: noop }));
     expect(html).toMatch(/<button[^>]*>New request<\/button>/);
     const source = readFileSync(join(process.cwd(), "src/components/AppHeader.tsx"), "utf8");
     expect(source).not.toMatch(/Yes, clear|Clear the request|setConfirming/);

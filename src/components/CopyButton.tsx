@@ -3,6 +3,7 @@
 import { Copy } from "@/components/icons";
 import { useRef, useState } from "react";
 import { btnPrimary, btnSecondary } from "@/components/ui";
+import { toastPlace } from "@/components/ui-classes";
 
 /** Copies text; shows "Copied", or a selectable textarea when the clipboard is unavailable. */
 export function CopyButton({
@@ -60,7 +61,7 @@ export function CopyButton({
         <p
           aria-live="polite"
           data-toast
-          className="fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 lg:right-52 lg:left-auto lg:translate-x-0 rounded-full bg-ink px-4 py-3 text-[15px] font-medium text-paper shadow-lg empty:hidden print:hidden"
+          className={toastPlace}
         >
           {copied ? toast : ""}
         </p>

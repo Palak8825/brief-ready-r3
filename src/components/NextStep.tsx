@@ -1,10 +1,12 @@
 "use client";
 
 import { MessageCircle } from "@/components/icons";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { EmailLink } from "@/components/EmailLink";
+import { MainAction } from "@/components/MainAction";
 import { btnPrimary, btnSecondary, card, monoLabel } from "@/components/ui";
+import { toastPlace } from "@/components/ui-classes";
 
 export interface NextStepProps {
   /** Ticked questions, and how many of the blockers they ask about. */
@@ -34,11 +36,16 @@ export function nextStep(p: Pick<NextStepProps, "questions" | "pendingReplies" |
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** "Next step": one sentence and the only primary button on the Review tab. */
+/** "Next step": one sentence and the ways to send. Its primary button, the only one on Review, shows as the page's main action. */
 export function NextStep(props: NextStepProps) {
   const { questions, blockersAsked, pendingReplies, message, subject, onMessageCopied, onOpenReply, onOpenBrief } = props;
   const step = nextStep(props);
   const [sent, setSent] = useState<"copied" | "failed" | null>(null);
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => setSent(null), 5000);
+    return () => clearTimeout(timer);
+  }, [sent]);
 
   /** The phone's own share sheet where there is one; anywhere else the message is copied. */
   async function send() {
@@ -62,7 +69,28 @@ export function NextStep(props: NextStepProps) {
     }
   }
 
-  const wide = `${btnPrimary} w-full`;
+  const main: Record<Step, ReactNode> = {
+    updates: (
+      <button type="button" className={btnPrimary} onClick={onOpenReply}>
+        Review {plural(pendingReplies, "update")} <span aria-hidden>→</span>
+      </button>
+    ),
+    brief: (
+      <button type="button" className={btnPrimary} onClick={onOpenBrief}>
+        Open the final brief <span aria-hidden>→</span>
+      </button>
+    ),
+    reply: (
+      <button type="button" className={btnPrimary} onClick={onOpenReply}>
+        Paste the client’s reply <span aria-hidden>→</span>
+      </button>
+    ),
+    send: (
+      <button type="button" data-send-questions className={btnPrimary} onClick={() => void send()}>
+        Send questions to client <span aria-hidden>→</span>
+      </button>
+    ),
+  };
   return (
     <section data-tour="questions" data-next-step={step} aria-labelledby="next-step-heading" className={`${card} flex flex-col gap-3 p-[18px]`}>
       <h2 id="next-step-heading" className={`${monoLabel} text-muted`}>
@@ -71,25 +99,16 @@ export function NextStep(props: NextStepProps) {
       {step === "updates" && (
         <>
           <p className="text-[15px] text-body">Your client replied. {plural(pendingReplies, "update")} {pendingReplies === 1 ? "is" : "are"} waiting for your yes or no.</p>
-          <button type="button" className={wide} onClick={onOpenReply}>
-            Review {plural(pendingReplies, "update")} <span aria-hidden>→</span>
-          </button>
         </>
       )}
       {step === "brief" && (
         <>
           <p className="text-[15px] text-body">No questions are waiting to be sent. Open the brief and share it with your client to confirm.</p>
-          <button type="button" className={wide} onClick={onOpenBrief}>
-            Open the final brief <span aria-hidden>→</span>
-          </button>
         </>
       )}
       {step === "reply" && (
         <>
           <p className="text-[15px] text-body">Your questions are with the client. When they answer, paste the reply.</p>
-          <button type="button" className={wide} onClick={onOpenReply}>
-            Paste the client’s reply <span aria-hidden>→</span>
-          </button>
         </>
       )}
       {step === "send" && (
@@ -97,9 +116,6 @@ export function NextStep(props: NextStepProps) {
           <p className="text-[15px] text-body">
             {plural(questions, "question")} ready{blockersAsked > 0 && `, including the ${plural(blockersAsked, "blocker")}`}.
           </p>
-          <button type="button" data-send-questions className={wide} onClick={() => void send()}>
-            Send questions to client <span aria-hidden>→</span>
-          </button>
         </>
       )}
       {questions > 0 && props.tone}
@@ -113,8 +129,10 @@ export function NextStep(props: NextStepProps) {
           <EmailLink subject={subject} body={message()} onSent={onMessageCopied} />
         </div>
       )}
-      <p aria-live="polite" className="text-sm text-body empty:hidden">
-        {sent === "copied" ? "Copied. Paste it into your chat with the client." : sent === "failed" ? "Couldn’t copy by itself. Use one of the buttons above." : ""}
+      <MainAction>{main[step]}</MainAction>
+      {/* The button is away from this card, so its answer is a toast. */}
+      <p aria-live="polite" data-sent-toast className={`${toastPlace}`}>
+        {sent === "copied" ? "Copied. Paste it into your chat with the client." : sent === "failed" ? "Couldn’t copy by itself. Use a button under Next step." : ""}
       </p>
     </section>
   );

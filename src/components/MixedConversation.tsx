@@ -402,7 +402,7 @@ export function CheckConversation({
   const heading = useRef<HTMLHeadingElement | null>(null);
   // A new page to the reader: start at its top, with the title focused for screen readers.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, []);
 

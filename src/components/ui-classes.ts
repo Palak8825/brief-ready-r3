@@ -15,6 +15,9 @@ export const btnQuiet =
 export const btnMuted =
   "inline-flex min-h-11 items-center rounded-full px-2 text-sm font-medium text-muted underline-offset-4 hover:text-ink hover:underline pointer-fine:min-h-7";
 /** Small capitals over a card or a field. */
+/** A message at the bottom of the screen, above the main action's bar where there is one (--bar, set in BriefApp). */
+export const toastPlace =
+  "fixed bottom-[calc(var(--bar,0rem)+1.5rem)] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-ink px-4 py-3 text-[15px] font-medium text-paper shadow-lg empty:hidden lg:right-52 lg:left-auto lg:translate-x-0 print:hidden";
 export const monoLabel = "text-xs font-semibold tracking-[0.04em] uppercase";
 /** A card on the canvas. */
 export const card = "rounded-xl border border-line bg-white";

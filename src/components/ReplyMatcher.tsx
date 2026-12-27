@@ -704,7 +704,7 @@ export function ReplyMatcher({
 
   // Desktop: the client's words on the left, the updates on the right. Phones: reply lines, updates, then the rest.
   return (
-    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-5">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[320px_minmax(0,760px)] xl:grid-rows-[auto_1fr] xl:gap-x-5">
       {replyLines && <div className="min-w-0 xl:col-start-1 xl:row-start-1">{replyLines}</div>}
       <div id="client-reply" className="min-w-0 scroll-mt-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1">
         {last ? (
@@ -761,7 +761,7 @@ export function ReplyMatcher({
               <p role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ok-bg px-[18px] py-3 text-[15px] text-ok-fg">
                 <span>All updates reviewed.</span>
                 {onOpenBrief && (
-                  <button type="button" className={btnPrimary} onClick={onOpenBrief}>
+                  <button type="button" className={btnSecondary} onClick={onOpenBrief}>
                     Open the Brief tab <span aria-hidden>→</span>
                   </button>
                 )}

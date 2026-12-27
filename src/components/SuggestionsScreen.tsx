@@ -42,7 +42,7 @@ export function SuggestionsScreen({
   const type = typeOf(result);
 
   return (
-    <div data-suggestions-screen className="mx-auto flex w-full max-w-[1100px] flex-col gap-8">
+    <div data-suggestions-screen className="mx-auto flex w-full max-w-[760px] lg:mx-0 flex-col gap-8">
       <header className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div className="flex max-w-2xl flex-col gap-2">
           <h1 className={`${pageTitle} text-[36px] leading-tight sm:text-[42px]`}>Suggestions</h1>
@@ -51,7 +51,7 @@ export function SuggestionsScreen({
             “Added by you”.
           </p>
         </div>
-        <p className="text-sm text-muted">
+        <p className="text-sm whitespace-nowrap text-muted">
           <span className="font-semibold text-ink">{used.length}</span> used · <span className="font-semibold text-ink">{open.size}</span> open
         </p>
       </header>

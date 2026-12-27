@@ -26,6 +26,6 @@ export const test = base.extend<{ calls: string[] }>({
   calls: [async ({ context }, use) => use(await scriptAi(context)), { auto: true }],
 });
 
-export const tab = (page: Page, name: RegExp) => page.getByRole("navigation", { name: "View" }).getByRole("button", { name });
+export const tab = (page: Page, name: RegExp) => page.getByRole("navigation", { name: "Stages" }).getByRole("button", { name });
 /** Nothing on the page is wider than the screen. */
 export const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
