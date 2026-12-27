@@ -47,7 +47,7 @@ export function Dot({ tone }: { tone: Tone }) {
 }
 
 /** The status in a shape as well as a colour. */
-const TONE_ICONS: Record<Tone, Icon> = { confirmed: Check, unclear: CircleHelp, missing: CircleDashed, out: X, dormant: Clock, added: Plus };
+export const TONE_ICONS: Record<Tone, Icon> = { confirmed: Check, unclear: CircleHelp, missing: CircleDashed, out: X, dormant: Clock, added: Plus };
 
 /** `icon`: another picture where the colour's own would mislead, or false for a label that isn't a status. `wrap`: a long text (the agreement state) may break on a phone instead of running off the screen. */
 export function Pill({ tone, wrap = false, icon, children }: { tone: Tone; wrap?: boolean; icon?: false | Icon; children: ReactNode }) {

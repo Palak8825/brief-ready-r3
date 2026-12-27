@@ -2,9 +2,11 @@
 
 import { CircleAlert, Download, Link2 } from "@/components/icons";
 import { Fragment, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";
 import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, InfoTip, monoLabel, pageTitle, Pill, STAGE_ICONS, STAGE_TONE, type Tone } from "@/components/ui";
+import { BriefSide, useSideRoom } from "@/components/BriefSide";
 import { MainAction } from "@/components/MainAction";
 import { messageIn } from "@/lib/hinglish";
 import { type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
@@ -83,6 +85,8 @@ export interface BriefScreenProps {
   onMatchReply?: () => void;
   /** The client message was copied. */
   onMessageCopied?: () => void;
+  /** "Ask the client", beside what is still open: the questions on Review. */
+  onAskClient?: () => void;
   /** How the brief got here (decision-history.ts). Shown after the document; never in Copy, PDF or .md. */
   history?: DecisionHistory;
   /** Every reply's proposals and times, and when the brief was made: behind each decision's "History". */
@@ -182,7 +186,7 @@ function NameField({ value, hint, focus = false, onChange }: { value: string; hi
  * opens without an account: the brief rides in the link's fragment (after #),
  * so it never reaches our server. The first time, it asks for your name.
  */
-function Toolbar({ confirmation, agreed, markdown, title, onMatchReply, shareButton }: { /** The client agreed to this version: getting it out comes next, not sharing it again. */ agreed: boolean; shareButton: RefObject<HTMLButtonElement | null>; confirmation: BriefScreenProps["confirmation"]; markdown: () => string; title: string; onMatchReply?: () => void }) {
+function Toolbar({ side, confirmation, agreed, markdown, title, onMatchReply, shareButton }: { /** The panel beside the document takes the buttons, where there is one. */ side: HTMLElement | null; /** The client agreed to this version: getting it out comes next, not sharing it again. */ agreed: boolean; shareButton: RefObject<HTMLButtonElement | null>; confirmation: BriefScreenProps["confirmation"]; markdown: () => string; title: string; onMatchReply?: () => void }) {
   const [link, setLink] = useState<{ url: string; trimmed: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState(confirmation?.from ?? "");
@@ -234,10 +238,10 @@ function Toolbar({ confirmation, agreed, markdown, title, onMatchReply, shareBut
       {agreed ? "Download PDF" : "PDF"}
     </button>
   );
-  return (
-    <div className="flex flex-col gap-3 print:hidden">
+  const buttons = (
+    <>
       {/* The Brief tour's last step: every way of getting it out, together. */}
-      <div data-tour="brief-send" className="flex flex-wrap items-center gap-2 self-start sm:self-end">
+      <div data-tour="brief-send" className={`flex flex-wrap items-center gap-2 self-start ${side ? "" : "sm:self-end"}`}>
         {agreed ? <MainAction>{pdf}</MainAction> : shareLink && <MainAction>{shareLink}</MainAction>}
         {agreed && shareLink}
         <span title={BRIEF_COPY_HINT}>
@@ -250,6 +254,11 @@ function Toolbar({ confirmation, agreed, markdown, title, onMatchReply, shareBut
         </button>
       </div>
       {status && <LinkLine link={status} timesBelow={!!confirmation?.record} onStop={confirmation?.onStop} onStopped={() => setLink(null)} />}
+    </>
+  );
+  return (
+    <div className="flex flex-col gap-3 empty:hidden print:hidden">
+      {side ? createPortal(buttons, side) : buttons}
       {confirmation?.reminder && <ReminderCard reminder={confirmation.reminder} subject={emailSubject(title)} />}
       {asking && !link && (
         <form
@@ -784,10 +793,25 @@ export function BriefScreen(props: BriefScreenProps) {
   const agreed = agreement?.stage === "Agreed" && !d.agreement.includes(EDITED_AFTER);
   const verdict = readiness(props.result, props.edits);
   const changed = changedTimelines(d.timelines);
+  const room = useSideRoom();
+  const [side, setSide] = useState<HTMLElement | null>(null);
+  const record = (
+    <AgreementRecordLines
+      lines={d.agreement}
+      stage={agreement?.stage}
+      detail={agreement?.detail}
+      times={confirmation?.link?.times}
+      onShare={() => {
+        shareButton.current?.scrollIntoView({ block: "center" });
+        shareButton.current?.click();
+      }}
+    />
+  );
 
   return (
+    <div className={room ? "grid grid-cols-[minmax(0,760px)_minmax(200px,300px)] items-start gap-x-5 print:block" : "contents"}>
     <div className="mx-auto flex w-full max-w-[760px] lg:mx-0 flex-col gap-3">
-      <Toolbar agreed={agreed} shareButton={shareButton} confirmation={confirmation} markdown={markdown} title={d.title} onMatchReply={onMatchReply} />
+      <Toolbar side={room ? side : null} agreed={agreed} shareButton={shareButton} confirmation={confirmation} markdown={markdown} title={d.title} onMatchReply={onMatchReply} />
       {pendingReplies > 0 && onMatchReply && (
         <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-unclear-bg px-[18px] py-1.5 text-sm font-medium text-unclear-fg print:hidden">
           {pendingReplies === 1 ? "1 proposed update is" : `${pendingReplies} proposed updates are`} waiting.
@@ -797,16 +821,7 @@ export function BriefScreen(props: BriefScreenProps) {
         </p>
       )}
 
-      <AgreementRecordLines
-        lines={d.agreement}
-        stage={agreement?.stage}
-        detail={agreement?.detail}
-        times={confirmation?.link?.times}
-        onShare={() => {
-          shareButton.current?.scrollIntoView({ block: "center" });
-          shareButton.current?.click();
-        }}
-      />
+      {!room && record}
 
       <div className="rounded-xl border border-line bg-white px-5 py-7 sm:px-12 sm:py-10 print:border-0 print:p-0">
         {/* Printed alone (Download PDF): no buttons or inputs. */}
@@ -995,6 +1010,8 @@ export function BriefScreen(props: BriefScreenProps) {
         {/* In the same card, but outside what Download PDF prints; Copy and .md never include it. */}
         {props.history && <DecisionHistorySection history={props.history} />}
       </div>
+    </div>
+      {room && <BriefSide record={record} exportsRef={setSide} blockers={verdict.blockers} rows={d.decisions} onAskClient={d.openQuestions > 0 ? props.onAskClient : undefined} />}
     </div>
   );
 }

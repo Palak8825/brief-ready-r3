@@ -36,6 +36,7 @@ import { TitleOffer } from "@/components/TitleOffer";
 import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction } from "@/lib/brief-doc";
 import { browserStorage } from "@/lib/draft";
 import { readName, writeName } from "@/lib/my-name";
+import { SAMPLE_ANSWERED_KEY } from "@/lib/sample-link";
 import { briefIdFor, capVictim, createBrief, defaultTitle, headerTitle, renameBrief, openingState, startNewRequest, readStore, SAVE_ERROR, updateBrief, updateStore, type SaveResult } from "@/lib/briefs";
 import { EXAMPLE_REQUEST, isExampleRequest, SAMPLE_REPLY } from "@/lib/example";
 import { conversationText, labelSentences, type ConversationMessage } from "@/lib/conversation";
@@ -482,7 +483,8 @@ export default function BriefApp() {
     setConfirmation({ ...EMPTY_CONFIRMATION, shares: [{ version: demo.version, sentAt: sample.madeAt, refs: demo.refs, linkId: sample.id }] });
     setReplySample(demo.replyText);
     setRestored(false);
-    setReplyOpen(true);
+    // Beside the client's page (/judges/both) the box doesn't take the focus: the first step is on the other side.
+    setReplyOpen(window.parent === window);
     setView("reply");
     setMoved(false);
   }
@@ -717,10 +719,16 @@ export default function BriefApp() {
     const timer = waitingForReply ? setInterval(() => void check(), POLL_MS) : null;
     const onVisible = () => void check();
     document.addEventListener("visibilitychange", onVisible);
+    // The sample client, in another tab or beside this one, just sent their reply: no need to wait for the next look.
+    const onSample = (e: StorageEvent) => {
+      if (e.key === SAMPLE_ANSWERED_KEY) void check();
+    };
+    window.addEventListener("storage", onSample);
     return () => {
       cancelled = true;
       if (timer) clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("storage", onSample);
     };
   }, [currentId, linkKey, waitingForReply]);
 
@@ -1113,6 +1121,7 @@ export default function BriefApp() {
           {view === "brief" && (
             <BriefScreen
               key={nameSet}
+              onAskClient={openQuestions}
               result={effective}
               doc={doc}
               edits={edits}

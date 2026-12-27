@@ -2,7 +2,7 @@
 
 ## 2026-12-27: Round 3 in this repository
 
-**History:** the Round 2 commits (20 to 23 December, up to `f9e3e42`) were carried over. The Round 3 commits start at `95fb33c`.
+**History:** the project was moved to this repository with the organisers' approval. The Round 2 commits (20 to 23 December, up to `f9e3e42`) were carried over. The Round 3 commits start at `95fb33c`.
 
 **In the repository now**
 - The three improvements: Conversation Builder, Project Checklists, Client Sign-off Link. One page each in `docs/`.
@@ -32,6 +32,7 @@
 - One decision is now one item. The model splits lists as it likes, so code joins the parts again, using only the client's exact words.
 - Small talk is recognised by code before any AI call. The rule is narrow on purpose: any word about work sends the message to the AI.
 - One layout for a brief, with no change to the rules. From 1024 px: a 220 px rail with the stages, their state and counts, "All briefs" and "New brief", and a header with the brief's name (editable), its status and the one main action for that stage. Below that: a slim stage bar and the main action along the bottom. The main button exists once and only CSS moves it. Text columns are at most 760 px; Review and Client reply keep their side panel beside it.
+- On a computer: "Both sides at once" for judges (the client's page beside the brief), a rail that lists everything, a panel beside the final brief, and My briefs in the same frame with filters. Only what already existed is linked; the rules didn't change.
 - README rewritten to be read in three minutes and followed by someone new; everything else it held is now in `docs/FEATURES.md`.
 - The mixed demo could open scrolled past its heading on a slow phone: the landing page was still scrolling when the conversation replaced it. It now jumps there at once.
 - Polish, with no change to the rules: a stage rail on desktop, one set of icons, grey shapes instead of "Loading", a logo mark, and helper text behind (i). Before and after pictures are in `docs/screenshots/polish/`.
