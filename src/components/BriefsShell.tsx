@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ListSkeleton } from "@/components/Skeletons";
 import { Wordmark } from "@/components/ui";
 import { btnPrimary, monoLabel } from "@/components/ui-classes";
 
@@ -38,9 +39,7 @@ export function BriefsShell() {
   return (
     <div className="mx-auto flex w-full max-w-[1180px] flex-col px-[5%] pb-16 break-words">
       <BriefsTop />
-      <p role="status" className="mt-8 min-h-[320px] text-muted">
-        Loading your briefs…
-      </p>
+      <ListSkeleton />
       <StorageNote />
     </div>
   );

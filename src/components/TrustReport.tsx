@@ -5,6 +5,7 @@ import { btnPrimary, card, pageTitle } from "@/components/ui-classes";
 import { formatDay } from "@/lib/briefs";
 import { decisionName } from "@/lib/copy";
 import { comparison, EVAL_STATE_NAMES, measures, type EvalCase, type EvalRun, type PlainReading } from "@/lib/eval-score";
+import noteFile from "../../docs/eval/notes.json";
 import caseFile from "../../data/eval/cases.json";
 import plainFile from "../../docs/eval/plain-raw.json";
 import readingFile from "../../docs/eval/plain-readings.json";
@@ -46,6 +47,10 @@ export function TrustReport() {
   const backup = run.actuals.filter((a) => a.model !== run.model).length;
   const right = scores.filter((s) => s.passed).length;
   const earlier = runs.filter((r) => r.codeVersion !== run.codeVersion || r.ranAt !== run.ranAt);
+  const misses = scores.filter((s) => !s.passed);
+  // Written by hand about one run only: a new run drops them by itself.
+  const notes = noteFile.codeVersion === run.codeVersion ? (noteFile.notes as Record<string, string>) : {};
+  const notRun = cases.length - scores.length;
   const heading = `${pageTitle} text-[30px] leading-tight`;
   return (
     <div className="flex min-h-dvh flex-col break-words">
@@ -99,6 +104,39 @@ export function TrustReport() {
             ))}
           </Table>
         </section>
+
+        {(misses.length > 0 || notRun > 0) && (
+          <section aria-labelledby="misses-heading" data-misses className={`${card} p-5 sm:p-7`}>
+            <h2 id="misses-heading" className={heading}>
+              What it got wrong
+            </h2>
+            <ul className="mt-4 divide-y divide-line border-t border-line">
+              {misses.map((s) => (
+                <li key={s.id} className="flex flex-col gap-1 py-4 text-[15px] leading-relaxed text-body">
+                  <span className="text-ink">“{byId.get(s.id)!.text.split("\n").join(" ")}”</span>
+                  {s.rows
+                    .filter((r) => !r.ok)
+                    .map((r) => (
+                      <span key={r.decision} className="font-medium text-unclear-fg">
+                        {r.decision === "other" ? "A feature they asked for" : decisionName(r.decision as Parameters<typeof decisionName>[0])}: should be {EVAL_STATE_NAMES[r.expected]}
+                        {r.actual === r.expected ? ", came back with another date" : `, came back ${EVAL_STATE_NAMES[r.actual]}`}
+                        {s.invented.length > 0 && " (the invented one)"}
+                      </span>
+                    ))}
+                  {notes[s.id] && <span>{notes[s.id]}</span>}
+                </li>
+              ))}
+              {notRun > 0 && (
+                <li className="py-4 text-[15px] leading-relaxed text-body">
+                  <span className="font-medium text-ink">
+                    {scores.length} of our {cases.length} messages are in this run.
+                  </span>{" "}
+                  {notes.notRun ?? "The others got no answer from the AI. They are left out, not counted as right."}
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
 
         <section aria-labelledby="versus-heading" className={`${card} p-5 sm:p-7`}>
           <h2 id="versus-heading" className={heading}>

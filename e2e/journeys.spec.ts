@@ -89,6 +89,23 @@ test("Project Checklists: a café logo, then another checklist without a new AI 
   expect(calls).toEqual([]);
 });
 
+test("a demo opened twice is one brief, and an accepted change ends in Agreed", async ({ page }) => {
+  for (let i = 0; i < 2; i++) {
+    await page.goto("/?demo=cafe&notour");
+    await expect(page.locator("[data-readiness]")).toContainText(/2 of 12\s*decisions settled/);
+  }
+  await page.goto("/briefs");
+  await expect(page.getByRole("heading", { name: /Logo for café/ })).toHaveCount(1);
+
+  await page.goto("/?demo=confirmation&notour");
+  await page.getByRole("button", { name: /Try a sample reply/ }).click();
+  await page.getByRole("button", { name: /^Match/ }).click();
+  await page.getByRole("button", { name: /^(Accept|Use the reply)/ }).first().click();
+  await expect(page.locator("[data-undo]")).toBeVisible();
+  await tab(page, /^Brief/).click();
+  await expect(page.locator('[data-agreement-record="screen"]')).toContainText("Agreed (1 change accepted)");
+});
+
 test("a refresh keeps the tab and the brief; Back leaves nothing broken", async ({ page }) => {
   await page.goto("/?example&notour");
   await expect(page.locator("[data-readiness]")).toBeVisible();
@@ -123,4 +140,36 @@ test("the judges' page and the trust report open, and every live check passes", 
   await page.goto("/trust");
   await expect(page.locator("[data-measure]").first()).toBeVisible();
   expect(await fits(page)).toBe(true);
+});
+
+test("the sign-off demo, for a first-time visitor: Client reply is open, and the tour only starts when asked", async ({ page: sized, browser, baseURL }) => {
+  // No storage at all: the other tests start with the tour already seen.
+  const context = await browser.newContext({ baseURL, viewport: sized.viewportSize() });
+  const page = await context.newPage();
+  const tour = page.locator(".driver-popover");
+  const open = async () => {
+    await expect(tab(page, /^Client reply/)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Try a sample reply" })).toBeInViewport({ ratio: 1 });
+    await expect(tour).toHaveCount(0);
+  };
+  await page.goto("/?demo=confirmation");
+  await open();
+  // Long enough for a tour that starts by itself, and for the other tabs' code.
+  await page.waitForTimeout(3500);
+  await open();
+  await page.reload();
+  await open();
+  await page.locator("[data-offer-tour]").click();
+  await expect(tour).toBeVisible();
+  await context.close();
+});
+
+test("a demo link opens where it says: the example and the logo on Review, the mixed one on its conversation", async ({ page }) => {
+  for (const id of ["bakery", "cafe"]) {
+    await page.goto(`/?demo=${id}`);
+    await expect(tab(page, /^Review/)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("[data-readiness]")).toBeVisible();
+  }
+  await page.goto("/?demo=mixed");
+  await expect(page.getByRole("heading", { name: "Check the conversation" })).toBeInViewport();
 });

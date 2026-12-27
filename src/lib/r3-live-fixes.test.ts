@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ClientMessage } from "@/components/ClientMessage";
 import { InputScreen } from "@/components/InputScreen";
 import { loadingWords, SLOW, SLOW_AT, STEP_AT } from "@/components/LoadingSteps";
 import { ReplyScreen } from "@/components/ReplyScreen";
@@ -9,8 +10,9 @@ import { ReviewScreen } from "@/components/ReviewScreen";
 import { linkStatus } from "./agreement";
 import { buildBrief } from "./brief";
 import { buildBriefDoc, EMPTY_EDITS } from "./brief-doc";
-import { briefMarkdown, buildBriefDocument } from "./brief-document";
-import { buildReplyText, currentSnapshot, parseConfirmationReply, readConfirmationReply, type ConfirmationState, type Mark } from "./confirmation";
+import { briefMarkdown, buildBriefDocument, plainValue } from "./brief-document";
+import { briefIdFor, createBrief, DEMO_IDS, EMPTY_STORE } from "./briefs";
+import { agreementOf, buildReplyText, currentSnapshot, parseConfirmationReply, readConfirmationReply, type ConfirmationState, type Mark } from "./confirmation";
 import demo from "./demo-fixtures.json";
 import { buildDecisionHistory } from "./decision-history";
 import { clearlySmallTalk, NO_DETAILS, NOT_A_REQUEST, soundsLikeWork } from "./is-request";
@@ -20,6 +22,7 @@ import { withoutOldDate } from "./reply-verify";
 import type { Candidate } from "./schema";
 import { splitRequest } from "./speakers";
 import { parseConcreteDate } from "./status";
+import { TrustReport } from "@/components/TrustReport";
 import { TEST_COUNT } from "./test-count";
 import type { AnalyzeResponse } from "./types";
 
@@ -318,5 +321,74 @@ describe("the numbers on the judges' page", () => {
     expect(stats[1]).toMatch(/^3 of 3 attempts to trick the AI/);
     const readme = readFileSync("README.md", "utf8");
     expect(readme.match(/[\d,]+\+ tests/g)).toEqual([`${TEST_COUNT} tests`, `${TEST_COUNT} tests`]);
+  });
+});
+
+describe("an accepted change", () => {
+  it("shows a clean value, and keeps the whole quote beside it", () => {
+    const { accepted } = change("Payment", "Actually we want both cash and UPI at the counter");
+    const d = documentOf(accepted);
+    expect(row(d, "payment")).toMatchObject({ value: "Cash and UPI at the counter", quote: "Actually we want both cash and UPI at the counter", status: "Settled" });
+    expect(d.document.summary.text.toLowerCase()).not.toContain("actually");
+  });
+
+  it.each([
+    ["Actually we want both cash and UPI at the counter", "Cash and UPI at the counter"],
+    ["Sorry, please make it cash only", "Cash only"],
+    ["We'd like UPI please", "UPI"],
+    ["Home, menu, contact", "Home, menu, contact"],
+    ["We don't want online payments", "We don't want online payments"],
+    ["Both", "Both"],
+    ["We want to decide later", "We want to decide later"],
+  ])("“%s” reads “%s”", (said, value) => {
+    expect(plainValue(said)).toBe(value);
+  });
+
+  it("“no” that belongs to the request is never dropped", () => {
+    expect(plainValue("No online payments")).toBe("No online payments");
+    expect(plainValue("No, cash only")).toBe("Cash only");
+  });
+
+  it("every change accepted: Agreed, with how many; one refused: still partly", () => {
+    const { state, confirmation } = change("Launch date", NOTE);
+    const set = (to: "accepted" | "rejected") => ({ ...state, proposals: state.proposals.map((p) => (p.confirmation?.action === "change" ? { ...p, state: to } : p)) });
+    expect(agreementOf(confirmation, set("accepted"))).toEqual({ stage: "Agreed", detail: "1 change accepted" });
+    expect(agreementOf(confirmation, set("rejected")).stage).toBe("Partially agreed");
+  });
+});
+
+describe("a demo opened again", () => {
+  it("is the same brief in My briefs, started afresh; your own text always gets a new one", () => {
+    const input = { request: "Logo please, for a café", analysis: SALON };
+    let store = EMPTY_STORE;
+    for (const demo of ["cafe", "mixed", "cafe"] as const) store = createBrief(store, input, NOW, briefIdFor(input.request, demo)).store;
+    expect(store.briefs.map((b) => b.id)).toEqual([DEMO_IDS.cafe, DEMO_IDS.mixed]);
+    expect(store.currentId).toBe(DEMO_IDS.cafe);
+    expect(briefIdFor(input.request)).not.toBe(briefIdFor(input.request));
+  });
+});
+
+describe("the client's message", () => {
+  const html = (sentences: Parameters<typeof ClientMessage>[0]["sentences"]) => renderToStaticMarkup(createElement(ClientMessage, { sentences, items: [] }));
+  it("says each chat line's source once, and each plain sentence's own", () => {
+    const [a, b, d] = SALON.sentences;
+    const chat = html([{ ...a, source: "SS1·L1" }, { ...b, source: "SS1·L1" }, { ...d, source: "SS1·L2" }]);
+    expect(chat.match(/SS1·L1/g)).toHaveLength(1);
+    expect(chat.match(/SS1·L2/g)).toHaveLength(1);
+    expect(html([a, b]).match(/>S[12]</g)).toHaveLength(2);
+  });
+
+  it("never scrolls inside the page", () => {
+    expect(html(SALON.sentences)).not.toContain("overflow-y-auto");
+  });
+});
+
+describe("the trust report", () => {
+  const text = renderToStaticMarkup(createElement(TrustReport)).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  it("shows what it got wrong in the open, and why a message is missing from the run", () => {
+    const run = JSON.parse(readFileSync("docs/eval/results.json", "utf8")) as { actuals: unknown[] };
+    const total = (JSON.parse(readFileSync("data/eval/cases.json", "utf8")) as { cases: unknown[] }).cases.length;
+    expect(text).toContain("What it got wrong");
+    if (run.actuals.length < total) expect(text).toContain(`${run.actuals.length} of our ${total} messages are in this run`);
   });
 });

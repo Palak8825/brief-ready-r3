@@ -5,13 +5,15 @@ import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState 
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { AskBrief } from "@/components/AskBrief";
-import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
-import { ExampleBanner } from "@/components/ExampleBanner";
-import { hideTourStep, showHint, showTourStep } from "@/components/tour";
-import { inputPart, TAB_PARTS } from "@/components/app-parts";
-import { whenIdle } from "@/components/later-part";
-import { ChecklistBar } from "@/components/ProjectChecklist";
 import { ReviewScreen } from "@/components/ReviewScreen";
+import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
+import { nextStep } from "@/components/NextStep";
+import { RailNextStep, StageRail, useWide } from "@/components/StageRail";
+import { ExampleBanner } from "@/components/ExampleBanner";
+import { hideTourStep, loadTour } from "@/components/tour-later";
+import { askPart, inputPart, TAB_PARTS } from "@/components/app-parts";
+import { SETTLE_MS, whenIdle } from "@/components/later-part";
+import { ChecklistBar } from "@/components/ProjectChecklist";
 import { showProposalCard } from "@/components/ClientMessage";
 import { createAutoTourGate, HINT_TEXT, NOTOUR_PARAM, recordTourEnd, takeHint, tourSelector, type Hint } from "@/lib/tour";
 import {
@@ -28,7 +30,8 @@ import { buildBriefDocument } from "@/lib/brief-document";
 import { suggestTitle, UNTITLED } from "@/lib/brief-title";
 import { plainError } from "@/lib/errors";
 import { carriesRequest, clearlySmallTalk, NO_DETAILS, NOT_A_REQUEST } from "@/lib/is-request";
-import { PrecomputedNote } from "@/components/ui";
+import { Pill, PrecomputedNote, STAGE_ICONS, STAGE_TONE } from "@/components/ui";
+import { readiness } from "@/lib/readiness";
 import { TitleOffer } from "@/components/TitleOffer";
 import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction } from "@/lib/brief-doc";
 import { browserStorage } from "@/lib/draft";
@@ -165,6 +168,9 @@ function sessionFlag(key: string, on?: boolean): boolean {
   return false;
 }
 
+/** This tab opened the sign-off demo: the guided tour is offered, never started by itself. */
+const OFFER_TOUR_KEY = "briefready:offer-tour";
+
 /** One per page load: with storage blocked, the guided tour still auto-starts at most once per load. */
 const autoTour = createAutoTourGate();
 
@@ -216,6 +222,7 @@ export default function BriefApp() {
   }
   const [loading, setLoading] = useState(false);
   // A demo link, or "Try the example" on My briefs, opens a brief straight away: the landing page isn't fetched on the way.
+  const [shape] = useState(() => document.getElementById("brief-shell")?.innerHTML ?? "");
   const [demoOpening, setDemoOpening] = useState(intent.example || (intent.demo !== null && intent.demo !== "mixed"));
   // "Try an example": the example text shows in the box briefly before its brief opens.
   const [openingExample, setOpeningExample] = useState(false);
@@ -231,6 +238,8 @@ export default function BriefApp() {
   }, [currentId, view]);
   const [replyOpen, setReplyOpen] = useState(false);
   const [tabFailed, setTabFailed] = useState(false);
+  // A tab was switched: only then does the page fade in, never on the first load.
+  const [moved, setMoved] = useState(false);
   // The last tab asked for: one that arrives after you went elsewhere doesn't take over.
   const wanted = useRef<View>(view);
 
@@ -240,6 +249,7 @@ export default function BriefApp() {
     const show = () => {
       if (wanted.current !== next) return;
       setTabFailed(false);
+      setMoved(true);
       setShownView(next);
       then?.();
     };
@@ -247,13 +257,17 @@ export default function BriefApp() {
     if (!part || part.ready()) show();
     else part.load().then(show, () => wanted.current === next && setTabFailed(true));
   }
-  // The rest of the app, fetched quietly once this screen is up.
-  useEffect(() => whenIdle([TAB_PARTS.reply.load, TAB_PARTS.brief.load, TAB_PARTS.suggestions.load, inputPart.load]), []);
+  // The rest of the app, fetched quietly once this screen is up. On the landing page: at the first touch or key.
+  const hasBrief = result !== null;
+  useEffect(() => whenIdle([askPart.load, loadTour, TAB_PARTS.reply.load, TAB_PARTS.brief.load, TAB_PARTS.suggestions.load, inputPart.load], hasBrief ? SETTLE_MS : null), [hasBrief]);
 
   // One guided tour across the tabs: Review → Client reply → Brief. It starts by itself once per browser,
   // the first time a brief's Review tab is on screen; "How it works" runs it again from the current tab.
   // ?notour (screenshots) stops it starting by itself. Skipping on any step ends the whole tour.
-  const [notour] = useState(() => params.has(NOTOUR_PARAM));
+  // Nor on a link that names what it opens: a saved brief, or the sign-off demo, which is about its Client reply tab.
+  const [notour] = useState(() => params.has(NOTOUR_PARAM) || intent.open !== null);
+  // The sign-off demo offers the tour in a link instead, also after a refresh of this tab.
+  const [offerTour, setOfferTour] = useState(() => sessionFlag(OFFER_TOUR_KEY, fromLink ? intent.demo === "confirmation" : undefined) || intent.demo === "confirmation");
   const [tour, setTourState] = useState<TourState | null>(null);
   // driver.js buttons call back long after their render: they read the tour from here.
   const tourRef = useRef<TourState | null>(null);
@@ -280,6 +294,8 @@ export default function BriefApp() {
 
   /** "How it works": the full tour, from the tab on screen. */
   function requestTour() {
+    setOfferTour(false);
+    sessionFlag(OFFER_TOUR_KEY, false);
     hideTourStep();
     beginTour(false);
   }
@@ -329,12 +345,12 @@ export default function BriefApp() {
   // (never during "Opening the example…": that is the landing page). Remembered before it runs.
   useEffect(() => {
     if (view !== "review" || !result || loading || tourRef.current) return;
-    if (!autoTour.shouldStart(browserStorage(), { notour })) return;
+    if (!autoTour.shouldStart(browserStorage(), { notour: notour || offerTour })) return;
     autoTour.started(browserStorage());
     // Starting the tour is this effect's outcome: the first step shows after the next render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     autoStartTour();
-  }, [view, result, loading, notour]);
+  }, [view, result, loading, notour, offerTour]);
 
   // Shows the current step once its tab has rendered (two frames). A step whose element is missing is passed over.
   const shownTour = useRef<TourState | null>(null);
@@ -350,16 +366,22 @@ export default function BriefApp() {
     let inner = 0;
     const outer = requestAnimationFrame(() => {
       inner = requestAnimationFrame(() => {
-        if (cancelled) return;
-        shownTour.current = tour;
-        const action = step.action;
-        const shown = showTourStep(step, {
-          primary: action.kind === "next" ? "Next" : action.label,
-          onPrimary: () => onTourEvent({ type: "primary" }),
-          secondary: action.kind === "finish" ? action.closeLabel : undefined,
-          onClose: () => onTourEvent({ type: "close" }),
-        });
-        if (!shown) onTourEvent({ type: "missing" });
+        loadTour().then(
+          ({ showTourStep }) => {
+            if (cancelled) return;
+            shownTour.current = tour;
+            const action = step.action;
+            const shown = showTourStep(step, {
+              primary: action.kind === "next" ? "Next" : action.label,
+              onPrimary: () => onTourEvent({ type: "primary" }),
+              secondary: action.kind === "finish" ? action.closeLabel : undefined,
+              onClose: () => onTourEvent({ type: "close" }),
+            });
+            if (!shown) onTourEvent({ type: "missing" });
+          },
+          // No connection: no tour this time. The page works without it.
+          () => !cancelled && setTour(null),
+        );
       });
     });
     return () => {
@@ -384,7 +406,7 @@ export default function BriefApp() {
   function hintOnce(hint: Hint) {
     const { anchor, title, text: hintText } = HINT_TEXT[hint];
     if (!document.querySelector(tourSelector(anchor))) return;
-    if (takeHint(browserStorage(), hint)) showHint(anchor, title, hintText);
+    if (takeHint(browserStorage(), hint)) loadTour().then(({ showHint }) => showHint(anchor, title, hintText), () => {});
   }
 
   // After the first reply match: point at the first Accept button.
@@ -413,6 +435,10 @@ export default function BriefApp() {
     const history = { replies, confirmation, ...(times?.createdAt && { createdAt: times.createdAt }), ...(times?.lastReplyAt && { lastReplyAt: times.lastReplyAt }) };
     return askBook(buildBriefDocument({ title: "", date: new Date(), analysis: effective!, doc: doc!, edits, replies, history }), effective!, replies, doc!.questions, times?.createdAt);
   }, [effective, doc, edits, replies, confirmation, times]);
+
+  // A wide screen: the stage rail, and the place in it for Review's Next step card.
+  const wide = useWide();
+  const [nextStepSlot, setNextStepSlot] = useState<HTMLElement | null>(null);
 
   // A second click before React re-renders the disabled button must not send a second request.
   const analyzing = useRef(false);
@@ -454,6 +480,7 @@ export default function BriefApp() {
     setRestored(false);
     setReplyOpen(true);
     setView("reply");
+    setMoved(false);
   }
 
   function runJudgeDemo(demo: JudgeDemo) {
@@ -466,7 +493,12 @@ export default function BriefApp() {
     else if (demo === "cafe") {
       setText(CAFE_LOGO_REQUEST);
       void analyze(CAFE_LOGO_REQUEST);
-    } else runConfirmationDemo();
+    } else {
+      // Its tab's code first, so it opens there at once and Review isn't drawn on the way.
+      const { ready, load } = TAB_PARTS.reply;
+      if (ready()) runConfirmationDemo();
+      else void load().then(runConfirmationDemo, runConfirmationDemo);
+    }
   }
 
 
@@ -497,8 +529,8 @@ export default function BriefApp() {
       // The box keeps what was typed until the conversation's brief opens: a failed try can be checked and sent again.
       if (spans) setText(input);
       // Each analysis is a new saved brief, and the open one.
-      // The example always reuses its one brief (reset to a fresh run); any other request gets a new one.
-      const id = briefIdFor(input);
+      // The example and the demos reuse their one brief (reset to a fresh run); any other request gets a new one.
+      const id = briefIdFor(input, raw.meta.precomputed ? (input === CAFE_LOGO_REQUEST ? "cafe" : "mixed") : null);
       persist((s) => createBrief(s, { request: input, analysis }, new Date(), id).store);
       setCurrentId(id);
       setBriefTitle(defaultTitle(input, analysis));
@@ -833,12 +865,8 @@ export default function BriefApp() {
     </p>
   );
 
-  if (!result && demoOpening && !error)
-    return (
-      <p role="status" className="p-6 text-muted">
-        Opening the demo…
-      </p>
-    );
+  // The grey shape the page came with stays up: plain HTML, so a slow phone builds only the real page.
+  if (!result && demoOpening && !error) return <div className="flex w-full flex-1 flex-col" dangerouslySetInnerHTML={{ __html: shape }} />;
 
   if (!result || !effective || !doc) {
     return (
@@ -869,6 +897,22 @@ export default function BriefApp() {
   }
 
   const pending = replies.proposals.filter((p) => p.state === "pending").length;
+  const agreement = agreementOf(confirmation, replies);
+  const questions = doc.questions.filter((q) => q.included).length;
+  const messageCopied = Boolean(times?.messageCopiedAt);
+
+  /** The questions, on Review. */
+  const openQuestions = () => setView("review", () => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("client-questions")?.scrollIntoView({ block: "start" }))));
+  /** "Share for confirmation", on the Brief tab. */
+  const openShare = () =>
+    setView("brief", () =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: 0 });
+          document.querySelector<HTMLElement>("[data-share-start]")?.focus();
+        }),
+      ),
+    );
 
   // Reply words on the Review tab: open the Client reply tab at that proposal (unfolding "Reviewed" if it is there).
   const openProposal = (id: string) => {
@@ -895,8 +939,20 @@ export default function BriefApp() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={setView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} openSuggestions={suggestionCount(effective, edits)} checklist={view === "review" && <ChecklistBar result={effective} onChange={changeProjectType} />} />
-      <div className="mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-24 break-words print:p-0">
+      <AppHeader project={headerTitle(currentId, briefTitle, doc)} view={view} onView={setView} onNewRequest={startOver} onHowItWorks={requestTour} pendingReplies={pending} briefCount={briefCount} openSuggestions={suggestionCount(effective, edits)} checklist={view === "review" && <ChecklistBar result={effective} onChange={changeProjectType} />} tabs={!wide} agreement={wide && <Pill tone={STAGE_TONE[agreement.stage]} icon={STAGE_ICONS[agreement.stage]}>{agreement.stage}</Pill>} onShare={wide && view !== "brief" ? openShare : undefined} />
+      <div className={wide ? "mx-auto flex w-full max-w-[1440px] items-start gap-5 px-6 pt-3 print:block print:p-0" : "contents"}>
+      {wide && (
+        <StageRail
+          view={view}
+          status={{ questions, sent: messageCopied || confirmation.shares.length > 0, ready: readiness(effective, edits).ready, replies: replies.texts.length, pending, agreed: agreement.stage === "Agreed", suggestions: suggestionCount(effective, edits) }}
+          onView={setView}
+          onSend={openQuestions}
+          slotRef={setNextStepSlot}
+        >
+          {view !== "review" && <RailNextStep step={nextStep({ questions, pendingReplies: pending, messageCopied })} view={view} onView={setView} onSend={openQuestions} />}
+        </StageRail>
+      )}
+      <div className={wide ? "flex min-w-0 flex-1 flex-col pb-40 break-words print:p-0" : "mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-40 break-words print:p-0"}>
         {saveNotice}
         {tabFailed && (
           <p role="alert" data-tab-failed className="mt-6 self-start rounded-xl border border-out-line bg-out-card px-4 py-3 text-out-fg print:hidden">
@@ -912,7 +968,7 @@ export default function BriefApp() {
             <button
               type="button"
               data-client-replied
-              className="mt-4 inline-flex min-h-11 items-center gap-x-2.5 rounded-[22px] border border-ok-dot/40 bg-ok-bg px-4 text-left text-[15px] font-medium text-ok-fg hover:border-ok-dot pointer-fine:min-h-9"
+              className="fade-in mt-4 inline-flex min-h-11 items-center gap-x-2.5 rounded-xl border border-ok-dot/40 bg-ok-bg px-4 text-left text-[15px] font-medium text-ok-fg hover:border-ok-dot pointer-fine:min-h-9"
               onClick={() => setView("reply")}
             >
               <span aria-hidden className="size-2 shrink-0 rounded-full bg-ok-dot" />
@@ -925,7 +981,15 @@ export default function BriefApp() {
             </button>
           )}
         </div>
-        <div className="flex flex-col gap-4 pt-3 print:gap-0 print:pt-0">
+        <div key={view} className={`${moved ? "fade-in " : ""}${wide ? "flex flex-col gap-4 print:gap-0" : "flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"}`}>
+          {offerTour && !tour && autoTour.shouldStart(browserStorage()) && (
+            <p className="text-sm text-muted print:hidden">
+              New here?{" "}
+              <button type="button" data-offer-tour className="inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-4 pointer-fine:min-h-7" onClick={requestTour}>
+                Take the 1-minute tour
+              </button>
+            </p>
+          )}
           {view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
             <ExampleBanner
               onDismiss={() => {
@@ -951,7 +1015,8 @@ export default function BriefApp() {
               onOpenSuggestions={() => setView("suggestions")}
               onReplyAction={replyAction}
               pendingReplies={pending}
-              messageCopied={Boolean(times?.messageCopiedAt)}
+              messageCopied={messageCopied}
+              nextStepSlot={wide ? nextStepSlot : null}
               onOpenReply={() => {
                 setView("reply");
                 setReplyOpen(pending === 0);
@@ -1007,7 +1072,7 @@ export default function BriefApp() {
               replyState={replies}
               saved={times ? { createdAt: times.createdAt, ...(times.lastReplyAt && { lastReplyAt: times.lastReplyAt }) } : undefined}
               confirmation={{
-                agreement: agreementOf(confirmation, replies),
+                agreement,
                 onShare: shareForConfirmation,
                 ...(myName !== null && { from: myName }),
                 onName: saveName,
@@ -1020,6 +1085,7 @@ export default function BriefApp() {
             />
           )}
         </div>
+      </div>
       </div>
       <AskBrief
         key={`ask-${currentId}`}

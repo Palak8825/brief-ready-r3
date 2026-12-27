@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ProofTab } from "@/components/ProofTab";
 import { Wordmark } from "@/components/ui";
+import { btnPrimary, btnSecondary } from "@/components/ui-classes";
 import { browserStorage } from "@/lib/draft";
 import { EXAMPLE_REQUEST } from "@/lib/example";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
-import { confirmationDemoLink, demoHref, HONEST_POINTS, JUDGE_ACTS, type JudgeAct, type ProofPoint } from "@/lib/judge-demo";
+import { confirmationDemoLink, demoHref, HONEST_POINTS, JUDGE_ACTS, keepSampleLinkId, nextSampleLinkId, type JudgeAct, type ProofPoint } from "@/lib/judge-demo";
 import { POSITIONING } from "@/lib/positioning";
 
 /** Remembered in this browser, so coming back from a demo opens the demos again. */
@@ -92,9 +93,14 @@ function Welcome({ onIn }: { onIn: () => void }) {
   );
 }
 
+interface SampleLink {
+  id: string;
+  url: string;
+}
+
 function Dashboard({ proof, onOut }: { proof: ProofPoint[]; onOut: () => void }) {
   const [tab, setTab] = useState<"demos" | "proof">("demos");
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<SampleLink | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
 
   // The sample confirmation link: made in the browser from the committed bakery example (no AI call).
@@ -102,9 +108,16 @@ function Dashboard({ proof, onOut }: { proof: ProofPoint[]; onOut: () => void })
     const analysis = precomputedAnalysis(EXAMPLE_REQUEST);
     if (!analysis) return;
     let live = true;
-    void confirmationDemoLink(analysis, window.location.origin).then((url) => live && setLink(url));
+    const make = () => {
+      const id = nextSampleLinkId();
+      void confirmationDemoLink(analysis, window.location.origin, id).then((url) => live && setLink((l) => (l?.id === id ? l : { id, url })));
+    };
+    make();
+    // Answered in the other tab: back here, the button opens an unanswered link.
+    window.addEventListener("focus", make);
     return () => {
       live = false;
+      window.removeEventListener("focus", make);
     };
   }, []);
 
@@ -213,8 +226,8 @@ export function ProofStrip({ proof }: { proof: ProofPoint[] }) {
   );
 }
 
-const primary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-ink px-5 font-semibold text-paper hover:opacity-90";
-const secondary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-5 font-medium text-ink shadow-[0_0_0_1px_var(--color-line-strong)] hover:bg-field";
+const primary = `${btnPrimary} min-h-12 px-5 pointer-fine:min-h-11`;
+const secondary = `${btnSecondary} min-h-12 px-5 pointer-fine:min-h-11`;
 
 const NOTES: Record<JudgeAct["id"], string> = {
   mixed: "Example (precomputed): it opens on “Check the conversation”, then press Analyze. Change any word there and the live AI reads it instead. To test a real upload, download the sample files under the request box on the landing page.",
@@ -222,10 +235,10 @@ const NOTES: Record<JudgeAct["id"], string> = {
   confirmation: "Example (precomputed). The link opens in a new tab as the client sees it. Send your reply there, then open the freelancer’s side: it arrives by itself. In a hurry? On that tab press “Try a sample reply”, then Match.",
 };
 
-function ActCard({ act, n, link, ticked, onTick }: { act: JudgeAct; n: number; link: string | null; ticked: Set<string>; onTick: (key: string) => void }) {
+function ActCard({ act, n, link, ticked, onTick }: { act: JudgeAct; n: number; link: SampleLink | null; ticked: Set<string>; onTick: (key: string) => void }) {
   const done = act.lookFor.filter((_, i) => ticked.has(`${act.id}:${i}`)).length;
   return (
-    <li data-act={act.id} className="grid overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_0_0_1px_var(--color-line)] lg:grid-cols-[1fr_1.1fr]">
+    <li data-act={act.id} className="grid overflow-hidden rounded-xl border border-line bg-white lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col gap-5 p-7">
         <div className="flex items-baseline gap-4">
           <span className="font-serif font-normal tracking-[-0.02em] text-[48px] leading-none text-ink">{n}</span>
@@ -252,7 +265,7 @@ function ActCard({ act, n, link, ticked, onTick }: { act: JudgeAct; n: number; l
             {act.id === "confirmation" && (
               <>
                 {link ? (
-                  <a href={link} target="_blank" rel="noopener noreferrer" className={primary}>
+                  <a href={link.url} target="_blank" rel="noopener noreferrer" className={primary} onClick={() => keepSampleLinkId(link.id)} onAuxClick={() => keepSampleLinkId(link.id)}>
                     Open as the client <span aria-hidden>↗</span>
                   </a>
                 ) : (

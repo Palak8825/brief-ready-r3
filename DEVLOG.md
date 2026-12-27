@@ -2,6 +2,8 @@
 
 ## 2026-12-27: Round 3 in this repository
 
+**History:** the Round 2 commits (20 to 23 December, up to `f9e3e42`) were carried over. The Round 3 commits start at `95fb33c`.
+
 **In the repository now**
 - The three improvements: Conversation Builder, Project Checklists, Client Sign-off Link. One page each in `docs/`.
 - Decision Timeline, Ask your brief, trust report, judges' page with saved demos, quick check when the AI is down, "u decide", easier questions, Hinglish messages, backup of My briefs, and a new design for every screen.
@@ -29,6 +31,8 @@
 - Using the live site turned up 14 problems, each now fixed with a test ([list](docs/r3-testing.md#found-by-using-the-deployed-site)). The worst: a change note with a reason in it ("make it 1 February, we have a family wedding") was split into three and left the launch date Unclear.
 - One decision is now one item. The model splits lists as it likes, so code joins the parts again, using only the client's exact words.
 - Small talk is recognised by code before any AI call. The rule is narrow on purpose: any word about work sends the message to the AI.
+- Polish, with no change to the rules: a stage rail on desktop, one set of icons, grey shapes instead of "Loading", a logo mark, and helper text behind (i). Before and after pictures are in `docs/screenshots/polish/`.
+- Sign-off demo opened on Review and the tour pulled it back; now opens on Client reply. The tour is offered there in a link.
 - The docs said "Both" after "Cash or UPI?" stays Unclear. It gives "Cash and UPI", and they now say so.
 
 **Not done yet:** a repeat of the full trust run, uploads and a real phone on the deployed site, a chat exported from a real phone. See `docs/r3-testing.md`.

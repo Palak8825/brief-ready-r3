@@ -3,7 +3,7 @@
 import { sourceLabel } from "@/lib/conversation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useOptionalHighlight } from "@/components/SourceHighlight";
-import { card, monoLabel } from "@/components/ui";
+import { card, InfoTip, monoLabel } from "@/components/ui";
 import { replyToneSpans, segmentToned, toneSpans, type MessageTone, type ToneSpan } from "@/lib/highlight";
 import type { Proposal } from "@/lib/reply";
 import { markedLines } from "@/lib/reply-lines";
@@ -77,9 +77,9 @@ export function ClientMessage({
   replySentences?: readonly Sentence[];
   items: readonly BriefItem[];
   title?: string;
-  /** At most ~35vh with "Show full message": scrollable beside the items; on a phone it is cut, never a scroll inside the page's scroll. */
+  /** At most 45vh with "Show full message": cut, never a scroll inside the page's scroll. */
   collapsible?: boolean;
-  /** One small line under the message. */
+  /** Behind the (i) beside the title. */
   hint?: ReactNode;
   /** The reply's proposals: pending or kept open (amber) and confirmations (green) are coloured in the reply. */
   proposals?: readonly Proposal[];
@@ -112,7 +112,7 @@ export function ClientMessage({
 
   // An item or question was picked: its words scroll into view (inside the box too), unless the click came from here.
   useEffect(() => {
-    // Cut on a phone: the words may be in the hidden part, so the whole message opens.
+    // Cut: the words may be in the hidden part, so the whole message opens.
     const el = box.current;
     if (active && firstLit.current && el && getComputedStyle(el).overflowY === "hidden" && firstLit.current.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom) setExpanded(true);
     if (active && active.origin !== "message") firstLit.current?.scrollIntoView({ block: "nearest", behavior: smooth() ? "smooth" : "auto" });
@@ -138,14 +138,15 @@ export function ClientMessage({
 
   // The first highlighted words are the ones scrolled into view.
   const firstLitId = all.find((s) => lit.some((x) => x.start < s.end && x.end > s.start))?.id;
-  const sentence = (s: Sentence) => {
+  /** `tag`: the source ("SS1·L1") is said once for each chat line, not before each of its sentences. */
+  const sentence = (s: Sentence, tag: boolean) => {
     const own = isFreelancerLine(s);
     // "You" lines: context only, grey, never coloured.
     const segments = segmentToned(s, own ? [] : spans, lit);
     const firstIdx = s.id === firstLitId ? segments.findIndex((x) => x.active) : -1;
     return (
       <span key={s.id} data-sentence={s.id}>
-        <span className="mr-1 text-[11px] text-muted select-none">{s.source ?? s.id}</span>
+        {tag && <span className="mr-1 text-[11px] text-muted select-none">{s.source ?? s.id}</span>}
         {marks.has(s.id) && <span className="mr-1 text-muted">{marks.get(s.id)} · </span>}
         {segments.map((seg, i) => {
           const ref = i === firstIdx ? keepFirst : undefined;
@@ -213,23 +214,30 @@ export function ClientMessage({
               You:
             </span>
           )}
-          {b.map(sentence)}
+          {b.map((s, i) => sentence(s, i === 0 || !s.source || s.source !== b[i - 1].source))}
         </p>
       );
     });
 
   return (
     <section data-source-panel data-tour={api ? "source" : undefined} aria-labelledby={api ? "source-heading" : undefined} className="min-w-0">
-      <div className={api ? `${card} overflow-hidden` : ""}>
+      <div className={api ? card : ""}>
         {api && (
-          <h2 id="source-heading" className={`${monoLabel} px-5 pt-4 text-muted`}>
-            {title}
-          </h2>
+          <div className="flex items-center gap-1 px-5 pt-3">
+            <h2 id="source-heading" className={`${monoLabel} text-muted`}>
+              {title}
+            </h2>
+            {hint && (
+              <InfoTip label="How to use this message" align="left">
+                {hint}
+              </InfoTip>
+            )}
+          </div>
         )}
         <div
           ref={box}
           data-message-box
-          className={`flex flex-col gap-2 ${api ? "px-5 pt-2 pb-3" : ""} text-[16px] leading-[1.85] break-words ${collapsible && !expanded ? "max-h-[35vh] overflow-y-auto max-lg:max-h-[45vh] max-lg:overflow-y-hidden" : ""}`}
+          className={`flex flex-col gap-2 ${api ? "px-5 pt-1 pb-4" : ""} text-[16px] leading-[1.85] break-words ${collapsible && !expanded ? "max-h-[45vh] overflow-y-hidden" : ""}`}
         >
           {api && (
             <p aria-live="polite" className="text-sm text-muted empty:hidden">
@@ -248,13 +256,12 @@ export function ClientMessage({
           <button
             type="button"
             aria-expanded={expanded}
-            className="w-full border-t border-line-soft px-5 py-2 text-left text-sm font-medium text-ink hover:bg-field pointer-coarse:min-h-11"
+            className="w-full rounded-b-xl border-t border-line-soft px-5 py-2 text-left text-sm font-medium text-ink hover:bg-field pointer-coarse:min-h-11"
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? "Show less" : "Show full message"}
           </button>
         )}
-        {hint && <p className="px-5 pb-4 text-xs text-muted">{hint}</p>}
       </div>
     </section>
   );

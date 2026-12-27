@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/ask/route";
-import { AskPanel, NOT_MENTIONED } from "@/components/AskBrief";
+import { AskPanel, NOT_MENTIONED } from "@/components/AskPanel";
 import { askBook, askRequestOf, planFor, searchBook, type AskBook } from "./ask";
 import { askBrief, checkAnswer, type AskSentence } from "./ask-answer";
 import { buildBrief } from "./brief";

@@ -35,9 +35,10 @@ const TOUCHED = ["pointerdown", "keydown"] as const;
 /**
  * Runs the jobs one at a time, while the browser has nothing better to do.
  * They start once the screen has settled, or at the first touch or key: a tap
- * on a tab may be next. Returns how to stop.
+ * on a tab may be next. `settleMs` null: only at the first touch or key, so someone
+ * who just reads the page downloads nothing more. Returns how to stop.
  */
-export function whenIdle(jobs: readonly (() => Promise<unknown>)[], settleMs = SETTLE_MS): () => void {
+export function whenIdle(jobs: readonly (() => Promise<unknown>)[], settleMs: number | null = SETTLE_MS): () => void {
   let stopped = false;
   let started = false;
   const idle = (run: () => void) => (typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(run, { timeout: 3000 }) : window.setTimeout(run, 800));
@@ -52,7 +53,7 @@ export function whenIdle(jobs: readonly (() => Promise<unknown>)[], settleMs = S
     clean();
     next(0);
   };
-  const timer = setTimeout(start, settleMs);
+  const timer = settleMs === null ? undefined : setTimeout(start, settleMs);
   for (const e of TOUCHED) window.addEventListener(e, start, { passive: true });
   const clean = () => {
     clearTimeout(timer);

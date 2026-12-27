@@ -171,6 +171,8 @@ export interface TourScrollInput {
   height: number;
   viewportHeight: number;
   scrollY: number;
+  /** The bar that stays at the top of the screen, in pixels. */
+  bar?: number;
 }
 
 /**
@@ -180,8 +182,8 @@ export interface TourScrollInput {
  *   the top of the screen.
  * - Otherwise off-screen: centred, but never higher than that.
  */
-export function tourScrollTop({ top, height, viewportHeight, scrollY }: TourScrollInput): number | null {
-  const offset = TOUR_TOP_GAP;
+export function tourScrollTop({ top, height, viewportHeight, scrollY, bar = 0 }: TourScrollInput): number | null {
+  const offset = TOUR_TOP_GAP + bar;
   const room = viewportHeight - offset;
   const clear = top >= offset && top + height <= viewportHeight;
   if (clear) return null;

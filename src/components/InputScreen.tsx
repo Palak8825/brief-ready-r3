@@ -166,7 +166,7 @@ export function InputScreen({
         <LandingHeadline />
 
         <div className="mt-8 flex w-full max-w-[720px] flex-col gap-3">
-          <div id="mixed" className="scroll-mt-6 rounded-[20px] border border-line bg-white p-3.5 text-left shadow-[0_18px_40px_-18px_rgb(13_13_13/0.22)] focus-within:border-line-strong">
+          <div id="mixed" className="scroll-mt-6 rounded-xl border border-line bg-white p-3.5 text-left shadow-lg focus-within:border-line-strong">
             <label htmlFor="request" className="sr-only">
               Client request
             </label>

@@ -246,7 +246,7 @@ describe("the reply in the brief", () => {
     expect(changed.length).toBeGreaterThan(0);
     for (const k of changed) expect(k).toMatch(/payment|cash|UPI/i);
     expect(JSON.stringify(after.items)).toContain("UPI");
-    expect(agreementOf(confirmation, accepted).stage).toBe("Partially agreed");
+    expect(agreementOf(confirmation, accepted)).toEqual({ stage: "Agreed", detail: "1 change accepted" });
   });
 
   it("a rejected change leaves the brief as it was, and the record says so", () => {

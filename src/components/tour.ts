@@ -21,11 +21,14 @@ function scrollForStep(element: Element | undefined, smooth: boolean): void {
   // Floating steps get driver.js's centred placeholder: nothing to scroll to.
   if (!element || element.id === "driver-dummy-element") return;
   const r = element.getBoundingClientRect();
+  const header = document.querySelector("header");
+  const bar = header && getComputedStyle(header).position === "sticky" && !element.closest("[data-stage-rail]") ? header.offsetHeight : 0;
   const top = tourScrollTop({
     top: r.top,
     height: r.height,
     viewportHeight: window.innerHeight,
     scrollY: window.scrollY,
+    bar,
   });
   if (top !== null) window.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
 }
@@ -38,6 +41,11 @@ function baseConfig(): Config {
     // Our own scroll replaces driver.js's (which leaves a tall element's top off screen).
     scrollIntoView: false,
     onHighlightStarted: (element) => scrollForStep(element, !still),
+    // driver.js marks the element as a button that opens a dialog; a card or a heading isn't one.
+    onHighlighted: (element) => {
+      if (element?.matches("button, a")) return;
+      for (const name of ["aria-haspopup", "aria-expanded", "aria-controls"]) element?.removeAttribute(name);
+    },
     allowClose: true, // Esc and a click outside close it
     allowKeyboardControl: true, // ← → move between steps
     focus: "popover", // keyboard focus moves into the popover

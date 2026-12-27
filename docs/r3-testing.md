@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,214 tests pass** (65 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,240 tests pass** (67 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -16,15 +16,19 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Dates, budgets, repeats, off-topic, backup | `src/lib/r3-reliability.test.ts` | 39 |
 | New screens | `src/lib/r3-ui.test.ts` | 22 |
 | First fixes | `src/lib/r3-0-basics.test.ts` | 12 |
-| Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 47 |
+| Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 61 |
+| Stage rail, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 15 |
 
-`npm run test:e2e` (Playwright): **12 of 12 pass**. Six journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **18 of 18 pass**. Nine journeys, each on a 1440 px screen and on a 390 px phone (Pixel 7), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
 | Paste → review → questions → link → client replies → accept → export | The client answers in a separate browser. The reply arrives by itself, changes nothing until accepted, and the client's name is in the record |
 | Conversation Builder | The mixed example opens with no AI call, and the later message wins |
 | Project Checklists | Changing the checklist changes the questions, not the client's words, with no new AI call |
+| A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)" |
+| Sign-off demo, first visit | Client reply is open with the sample reply in view, the tour starts only when asked, and a refresh stays there |
+| Demo links | The bakery and logo demos open on Review, the mixed one on its conversation |
 | Refresh and Back | The tab and the brief are kept |
 | Pages that don't exist, a brief that isn't here, a cut link | Each says so |
 | Judges' page and trust report | Every live check on the Proof tab passes |
@@ -168,6 +172,13 @@ Each has an automated test. The sign-off fixes, the small talk check and the jud
 | After a refresh: "Restored your last draft" with a finished brief open | "Restored your brief" |
 | Decision history counted updates nobody had accepted | It counts what was accepted, and your own choices |
 | "Sent 11:41" when the link had only been made | "Link made 11:41" |
+| An accepted change showed as the raw sentence, "Actually we want both cash and UPI at the counter" | "Cash and UPI at the counter", with the full quote beside it |
+| "Partially agreed" after every change was accepted | "Agreed (3 changes accepted)" |
+| "4 of 11 settled" beside 5 Confirmed | "4 of 11 decisions settled". A feature, such as online ordering, is an item but not one of the checklist's decisions, and the info button says so |
+| Every click on a demo added another brief | One brief for each demo, started afresh |
+| The judges' sample link could come back with an earlier reply | Once it is answered, "Open as the client" makes a new link |
+| The trust report's misses were folded away | "What it got wrong" is on the page, with the reasons and why one message is missing |
+| "Accepted · Undo" covered buttons, the source was repeated on every sentence, and the message scrolled inside the page | All three fixed |
 
 ## Budget, dates and contacts, with the live AI
 
@@ -236,6 +247,17 @@ Accessibility and best practices are 100 on every page. Desktop meets every targ
 The landing and demo phone scores are from after a speed fix: less code to download, and the parts below the first screen are drawn after it. The version before it, measured again right afterwards on the same computer, scored 87 (86 to 89) and 72 (71 to 77). The other rows are from before the fix.
 
 **On the deployed site**, phone, three runs each. Before the speed fix: landing **74** (66 to 78), bakery demo **75** (70 to 78), client's page 90 (82 to 91). After it: landing **89** (88 to 96), bakery demo **87** (85 to 89). Accessibility and best practices were 100 every time.
+
+**After the polish pass**, the landing page and the sign-off demo were measured against the version before it. Five Lighthouse phone runs each, in turn, on the same computer, which was busy, so compare the two sides with each other and not with the table above. Middle values:
+
+| | Landing, before → after | Sign-off demo, before → after |
+|---|---|---|
+| Score | 82 → 83 | 65 → 78 |
+| First paint | 917 → 766 ms | 918 → 763 ms |
+| Largest paint | 3,475 → 3,403 ms | 4,476 → 4,186 ms |
+| Blocking time | 404 → 372 ms | 352 → 315 ms |
+
+Most of the demo's gain is one change: it now opens straight on Client reply, with no extra redraw and no tour starting by itself. The polish alone had raised its blocking time (404 → 511 ms).
 
 ## Not tested yet
 

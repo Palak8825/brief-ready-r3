@@ -197,20 +197,24 @@ export function createBrief(
     edits: EMPTY_EDITS,
     replies: EMPTY_REPLIES,
   };
-  // The example is one brief: running it again resets that brief to a fresh run (no edits, no replies).
-  if (brief.id === EXAMPLE_ID) {
-    const others = store.briefs.filter((b) => b.id !== EXAMPLE_ID);
+  // The example and each demo are one brief: running one again resets that brief to a fresh run (no edits, no replies).
+  if (FIXED_IDS.has(brief.id)) {
+    const others = store.briefs.filter((b) => b.id !== brief.id);
     const dropped = others.length < store.briefs.length ? null : capVictim(store);
     const kept = dropped ? others.filter((b) => b.id !== dropped.id) : others;
-    return { store: { ...store, currentId: EXAMPLE_ID, pendingRequest: "", briefs: [brief, ...kept] }, brief, dropped };
+    return { store: { ...store, currentId: brief.id, pendingRequest: "", briefs: [brief, ...kept] }, brief, dropped };
   }
   const dropped = capVictim(store);
   const kept = dropped ? store.briefs.filter((b) => b.id !== dropped.id) : store.briefs;
   return { store: { ...store, currentId: id, pendingRequest: "", briefs: [brief, ...kept] }, brief, dropped };
 }
 
-/** The id a new brief from this request gets: the example always has the same one. */
-export const briefIdFor = (request: string): string => (isExampleRequest(request) ? EXAMPLE_ID : newBriefId());
+/** The judges' demos other than the bakery: one saved brief each, however often they are opened. */
+export const DEMO_IDS = { cafe: "example-cafe-logo", mixed: "example-mixed" } as const;
+const FIXED_IDS: ReadonlySet<string> = new Set([EXAMPLE_ID, ...Object.values(DEMO_IDS)]);
+
+/** The id a new brief from this request gets: the example, and a demo opened on its saved result, always have the same one. */
+export const briefIdFor = (request: string, demo?: keyof typeof DEMO_IDS | null): string => (isExampleRequest(request) ? EXAMPLE_ID : demo ? DEMO_IDS[demo] : newBriefId());
 
 /** Old example copies: the exact example text, titled as the example (or the example's project name). */
 const isExampleCopy = (b: SavedBrief) =>

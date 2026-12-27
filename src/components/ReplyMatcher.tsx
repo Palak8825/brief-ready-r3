@@ -1,5 +1,6 @@
 "use client";
 
+import { Inbox } from "@/components/icons";
 import { LoadingSteps } from "@/components/LoadingSteps";
 import { nextQuestion } from "@/lib/easier";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
@@ -9,7 +10,7 @@ import { DecideForm } from "@/components/DecideForm";
 import { ReplyMedia, useReplyMedia } from "@/components/ReplyMedia";
 import { SourceButton } from "@/components/SourceHighlight";
 import { useRelabel, useSourceLabel } from "@/components/SourceLabels";
-import { btnMuted, btnPrimary, btnSecondary, card, monoLabel, Pill } from "@/components/ui";
+import { btnMuted, btnPrimary, btnSecondary, card, InfoTip, monoLabel, Pill } from "@/components/ui";
 import type { ReplySource } from "@/lib/reply-media";
 import { decisionName, formatIsoDate, primaryReason, reasonLabel, reasonLabels } from "@/lib/copy";
 import {
@@ -598,18 +599,36 @@ export function ReplyMatcher({
 
   const quoted = (ids: readonly string[]) => ids.map((id) => `${source(id)} “${replies.sentences.find((s) => s.id === id)?.text}”`).join(" · ");
 
+  const sampleButton = sampleReply && (
+    <button
+      type="button"
+      data-tour="sample-reply"
+      className={btnSecondary}
+      disabled={loading}
+      onClick={() => {
+        fillSample();
+        box.current?.focus();
+      }}
+    >
+      Try a sample reply
+    </button>
+  );
+  // In a demo waiting for its first reply, the sample is the thing to do: above the box, not under it.
+  const sampleFirst = waitingForReply && !last;
+
   const pasteBox = (
     <section aria-labelledby={last ? "paste-heading" : "reply-heading"} className={`${card} flex flex-col gap-3 px-5 py-4`}>
       <div className="flex flex-col gap-1">
-        <h2 id={last ? "paste-heading" : "reply-heading"} className={last ? `${monoLabel} text-muted` : "text-lg font-semibold text-ink"}>
+        <h2 id={last ? "paste-heading" : "reply-heading"} className={last ? `${monoLabel} text-muted` : "flex items-center gap-2 text-lg font-semibold text-ink"}>
+          {!last && <Inbox aria-hidden className="size-5 shrink-0 text-muted" />}
           {last ? "Paste another reply" : "Client reply"}
         </h2>
-        <p className="text-sm leading-relaxed text-body">
-          {last
-            ? "Paste what the client wrote back, or add their voice note or a screenshot. BriefReady matches it against the open questions and proposes updates. "
-            : "Sent your questions? When the client answers, paste the reply here, or add their voice note or a screenshot. "}
-          Nothing changes in the brief until you accept each one.
-        </p>
+        <div className="flex items-start gap-1">
+          <p className="text-sm leading-relaxed text-body">
+            {last ? "Paste their reply, or add a voice note or a screenshot." : "Sent your questions? When the client answers, paste the reply here, or add their voice note or a screenshot."} Nothing changes in the brief until you accept each one.
+          </p>
+          <InfoTip label="What happens to the reply">BriefReady matches it against the open questions and proposes updates.</InfoTip>
+        </div>
         {last && (
           <p className="text-sm text-muted">
             {replies.texts.length === 1 ? "1 reply matched" : `${replies.texts.length} replies matched`}
@@ -619,9 +638,10 @@ export function ReplyMatcher({
       </div>
 
       {waitingForReply && (
-        <p data-waiting className="rounded-[10px] bg-selected px-3.5 py-2.5 text-[15px] text-body">
-          Your sign-off link is out. The client’s reply appears here by itself when they send it; nothing to paste.
-        </p>
+        <div data-waiting className="flex flex-col items-start gap-2 rounded-[10px] bg-selected px-3.5 py-2.5 text-[15px] text-body">
+          <p>Your sign-off link is out. The client’s reply appears here by itself when they send it; nothing to paste.</p>
+          {sampleFirst && sampleButton}
+        </div>
       )}
       <div data-tour="reply-box" className="flex flex-col gap-3">
         <label htmlFor="reply" className="sr-only">
@@ -650,20 +670,7 @@ export function ReplyMatcher({
             <button type="button" data-tour="match-reply" className={btnPrimary} onClick={() => void match()} disabled={!canMatch}>
               Match client reply <span aria-hidden>→</span>
             </button>
-            {sampleReply && (
-              <button
-                type="button"
-                data-tour="sample-reply"
-                className={btnSecondary}
-                disabled={loading}
-                onClick={() => {
-                  fillSample();
-                  box.current?.focus();
-                }}
-              >
-                Try a sample reply
-              </button>
-            )}
+            {!sampleFirst && sampleButton}
           </span>
           <p id="reply-count" className={`text-xs ${text.length > MAX_REPLY_CHARS ? "text-out-fg" : "text-muted"}`}>
             {text.length} / {MAX_REPLY_CHARS}
@@ -684,18 +691,22 @@ export function ReplyMatcher({
             </button>
           </div>
         )}
-        <p className="text-sm text-muted">
-          The reply is sent to Google Gemini, like the original request; a voice note goes to Sarvam AI to be written out. Audio and images aren’t stored. Phone numbers and emails in the text are hidden first. Don’t paste confidential details. A reply from your sign-off link is read in this browser, with no AI call.
-        </p>
+        {/* Who gets the words stays in sight; the details are one tap away. */}
+        <div className="flex items-start gap-1 text-sm text-muted">
+          <p>Sent to Google Gemini; voice notes go to Sarvam AI. Don’t paste confidential details.</p>
+          <InfoTip label="Privacy of the reply">
+            Audio and images aren’t stored. Phone numbers and emails in the text are hidden first. A reply from your sign-off link is read in this browser, with no AI call.
+          </InfoTip>
+        </div>
       </div>
     </section>
   );
 
   // Desktop: the client's words on the left, the updates on the right. Phones: reply lines, updates, then the rest.
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-5">
-      {replyLines && <div className="min-w-0 lg:col-start-1 lg:row-start-1">{replyLines}</div>}
-      <div id="client-reply" className="min-w-0 scroll-mt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-5">
+      {replyLines && <div className="min-w-0 xl:col-start-1 xl:row-start-1">{replyLines}</div>}
+      <div id="client-reply" className="min-w-0 scroll-mt-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1">
         {last ? (
           <section aria-labelledby="reply-heading" data-tour="reply-updates" className="flex flex-col gap-3.5">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -859,7 +870,7 @@ export function ReplyMatcher({
           {pending > 0 ? `${pending} proposed ${pending === 1 ? "update" : "updates"} waiting` : ""}
         </span>
       </div>
-      <div className="flex min-w-0 flex-col gap-4 lg:col-start-1">
+      <div className="flex min-w-0 flex-col gap-4 xl:col-start-1">
         {originalRequest}
         {last && pasteBox}
       </div>

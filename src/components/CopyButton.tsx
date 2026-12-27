@@ -1,5 +1,6 @@
 "use client";
 
+import { Copy } from "@/components/icons";
 import { useRef, useState } from "react";
 import { btnPrimary, btnSecondary } from "@/components/ui";
 
@@ -44,7 +45,8 @@ export function CopyButton({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" aria-label={ariaLabel} className={primary ? `${btnPrimary} grow` : btnSecondary} onClick={copy}>
+        <button type="button" aria-label={ariaLabel} className={`${primary ? `${btnPrimary} grow` : btnSecondary} px-3 whitespace-nowrap`} onClick={copy}>
+          <Copy aria-hidden className="size-4 shrink-0" />
           {label}
         </button>
         {!toast && (
@@ -58,7 +60,7 @@ export function CopyButton({
         <p
           aria-live="polite"
           data-toast
-          className="fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-ink px-4 py-3 text-[15px] font-medium text-paper shadow-lg empty:hidden print:hidden"
+          className="fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 lg:right-52 lg:left-auto lg:translate-x-0 rounded-full bg-ink px-4 py-3 text-[15px] font-medium text-paper shadow-lg empty:hidden print:hidden"
         >
           {copied ? toast : ""}
         </p>

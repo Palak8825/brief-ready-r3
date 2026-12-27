@@ -1,10 +1,12 @@
 "use client";
 
+import { Check, CircleHelp, Pencil, type Icon } from "@/components/icons";
+import { ConfirmSkeleton } from "@/components/Skeletons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 // prefetch={false} on every link here: a client on a phone shouldn't download the freelancer's app.
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
-import { btnPrimary, btnQuiet, btnSecondary, monoLabel, pageTitle, Pill, Wordmark, type Tone } from "@/components/ui";
+import { btnPrimary, btnQuiet, btnSecondary, InfoTip, monoLabel, pageTitle, Pill, Wordmark, type Tone } from "@/components/ui";
 import { answersFrom, isTurnedOff, MAX_ANSWER_CHARS, REPLY_TTL_DAYS, reportSeen, sendAnswers } from "@/lib/confirm-send";
 import {
   buildReplyText,
@@ -25,6 +27,7 @@ import {
   type ConfirmStatus,
   type Mark,
 } from "@/lib/confirm-link";
+import { noteSampleAnswered } from "@/lib/sample-link";
 
 /**
  * /confirm#<payload>.<link id>: the client's side of the confirmation link.
@@ -80,7 +83,7 @@ export function ClientWelcome({ broken = false }: { broken?: boolean }) {
               : "See each point beside your own words, mark it correct or ask for a change, then send one reply back. No account or password."}
           </p>
         </div>
-        <form onSubmit={(e) => void open(e)} className="flex flex-col gap-3 rounded-[20px] border border-line bg-white p-5 shadow-[0_18px_40px_-18px_rgb(13_13_13/0.22)]">
+        <form onSubmit={(e) => void open(e)} className="flex flex-col gap-3 rounded-xl border border-line bg-white p-5 shadow-lg">
           <label htmlFor="client-link" className="text-[15px] font-semibold text-ink">
             Paste the link your freelancer sent you
           </label>
@@ -139,18 +142,18 @@ export function LinkClosed({ reason, from, title }: { reason: "off" | "expired";
 export function ItemCard({ item, mark, sender = "your freelancer", onMark }: { item: ConfirmItem; mark: Mark | undefined; sender?: string; onMark: (m: Mark | undefined) => void }) {
   const kind = mark?.kind;
   const border = kind === "confirm" ? "border-ok-dot/50" : kind === "change" ? "border-unclear-dot" : kind === "unsure" ? "border-missing" : "border-line";
-  const choice = (k: "confirm" | "change" | "unsure", symbol: string, label: string, on: string) => (
+  const choice = (k: "confirm" | "change" | "unsure", Icon: Icon, label: string, on: string) => (
     <button
       type="button"
       aria-pressed={kind === k}
       className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-2.5 text-[15px] font-medium whitespace-nowrap min-[420px]:px-4 disabled:cursor-default ${kind === k ? on : "border-line-strong bg-white text-ink hover:bg-field disabled:opacity-40"}`}
       onClick={() => onMark(kind === k ? undefined : k === "change" ? { kind: k, note: "" } : { kind: k })}
     >
-      <span aria-hidden>{symbol}</span> {label}
+      <Icon aria-hidden className="size-4 shrink-0" /> {label}
     </button>
   );
   return (
-    <li data-confirm-item={item.id} className={`flex flex-col gap-2 rounded-[14px] border bg-white px-[18px] py-4 ${border}`}>
+    <li data-confirm-item={item.id} className={`flex flex-col gap-2 rounded-xl border bg-white px-[18px] py-4 ${border}`}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <Pill tone={TONE[item.status]}>{item.status === "Added" ? `Added by ${sender}` : STATUS_WORD[item.status]}</Pill>
         <h2 className="min-w-0 text-[17px] font-semibold text-ink">{item.label}</h2>
@@ -165,9 +168,9 @@ export function ItemCard({ item, mark, sender = "your freelancer", onMark }: { i
       {/* "? Not sure" is a button of its own below. */}
       <AnswerOptions item={item} chosen={kind === "change" ? mark!.note : undefined} without={NOT_SURE_YET} onPick={(note) => onMark({ kind: "change", note })} />
       <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={item.label}>
-        {choice("confirm", "✓", "Correct", "border-ok-dot bg-ok-dot text-white")}
-        {choice("change", "✎", "Change", "border-unclear-dot bg-unclear-dot text-white")}
-        {choice("unsure", "?", "Not sure", "border-missing-fg bg-missing-fg text-white")}
+        {choice("confirm", Check, "Correct", "border-ok-dot bg-ok-dot text-white")}
+        {choice("change", Pencil, "Change", "border-unclear-dot bg-unclear-dot text-white")}
+        {choice("unsure", CircleHelp, "Not sure", "border-missing-fg bg-missing-fg text-white")}
       </div>
       {kind === "change" && (
         <label className="flex flex-col gap-1 pt-1">
@@ -208,7 +211,7 @@ const answerBox = "w-full rounded-[10px] border border-line-strong bg-white px-3
 /** What was never mentioned: each open question with a box for the answer. */
 export function QuestionsCard({ items, marks, sender, onMark }: { items: readonly ConfirmItem[]; marks: Marks; sender: string; onMark: (id: string, m: Mark | undefined) => void }) {
   return (
-    <section data-questions aria-labelledby="questions-heading" className="flex flex-col gap-4 rounded-[14px] border border-line bg-white px-[18px] py-4">
+    <section data-questions aria-labelledby="questions-heading" className="flex flex-col gap-4 rounded-xl border border-line bg-white px-[18px] py-4">
       <h2 id="questions-heading" className="text-[17px] font-semibold text-ink">
         {sender[0].toUpperCase() + sender.slice(1)} has {items.length === 1 ? "1 question" : `${items.length} questions`}
       </h2>
@@ -296,7 +299,7 @@ export function ReplyPanel({
     </div>
   );
   return (
-    <section data-reply-panel={state} aria-labelledby="your-reply" className="flex flex-col gap-3.5 rounded-[14px] border border-line bg-white px-[18px] py-[18px]">
+    <section data-reply-panel={state} aria-labelledby="your-reply" className="flex flex-col gap-3.5 rounded-xl border border-line bg-white px-[18px] py-[18px]">
       <h2 id="your-reply" className={`${monoLabel} text-muted`}>
         Your reply
       </h2>
@@ -452,7 +455,7 @@ export default function ConfirmPage() {
     }
   }, [load, marks, sending, name]);
 
-  if (load.state === "loading") return <p className="p-6 text-muted">Opening the brief…</p>;
+  if (load.state === "loading") return <ConfirmSkeleton />;
   if (load.state === "off" || load.state === "expired") return <LinkClosed reason={load.state} from={load.from} title={load.title} />;
   if (load.state !== "ready") return <ClientWelcome key={load.state} broken={load.state === "invalid"} />;
 
@@ -489,6 +492,7 @@ export default function ConfirmPage() {
     busy.current = false;
     // Turned off while the page was open: nothing was stored, and the page says why.
     if (!result.ok && result.off) return setLoad({ state: "off", title: payload.title, ...(payload.from && { from: payload.from }) });
+    if (result.ok) noteSampleAnswered(linkId);
     setSending(result.ok ? "sent" : "copy");
   }
 
@@ -545,8 +549,13 @@ export default function ConfirmPage() {
               {error}
             </p>
           )}
-          <p className="px-1 text-sm leading-relaxed text-muted">
-            The summary is inside this link, not stored on our server. Only your name, your reply and the time you first opened this are kept, for up to {REPLY_TTL_DAYS} days, so {inSentence} can read them.{" "}
+          <div className="flex items-start gap-1 px-1 text-sm leading-relaxed text-muted">
+            <p>We keep your name and reply for up to {REPLY_TTL_DAYS} days.</p>
+            <InfoTip label="What is kept">
+              The summary is inside this link, not stored on our server. Only your name, your reply and the time you first opened this are kept, for up to {REPLY_TTL_DAYS} days, so {inSentence} can read them.
+            </InfoTip>
+          </div>
+          <p className="px-1 text-sm">
             <Link prefetch={false} href="/?new" className="text-ink underline underline-offset-2">
               What is BriefReady?
             </Link>

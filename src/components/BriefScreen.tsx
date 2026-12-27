@@ -1,9 +1,10 @@
 "use client";
 
+import { CircleAlert, Download, Link2 } from "@/components/icons";
 import { Fragment, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";
-import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, monoLabel, pageTitle, Pill, type Tone } from "@/components/ui";
+import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, InfoTip, monoLabel, pageTitle, Pill, STAGE_ICONS, STAGE_TONE, type Tone } from "@/components/ui";
 import { messageIn } from "@/lib/hinglish";
 import { type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
 import {
@@ -105,13 +106,6 @@ export interface BriefScreenProps {
   };
 }
 
-const STAGE_TONE: Record<AgreementStage, Tone> = {
-  Draft: "missing",
-  "Sent to client": "unclear",
-  "Client replied": "unclear",
-  "Partially agreed": "unclear",
-  Agreed: "confirmed",
-};
 
 /** "Turn this link off?": said before it can't be undone. */
 export const STOP_CONFIRM = "Turn this link off? Your client won’t be able to open it, and a reply still waiting on our server is deleted. Replies already here stay.";
@@ -221,12 +215,14 @@ function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: {
           <button
             ref={shareButton}
             type="button"
+            data-share-start
             className={btnPrimary}
             title="Your client marks each item correct or to be changed. No account needed."
             // Never shared from this browser before: ask for the name first.
             onClick={() => (confirmation.from === undefined && !link ? setAsking(true) : void share())}
             disabled={busy && !link}
           >
+            <Link2 aria-hidden className="size-4 shrink-0" />
             {busy && !link ? "Making the link…" : link ? "Make a fresh link" : "Share for confirmation"}
           </button>
         )}
@@ -234,9 +230,11 @@ function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: {
           <CopyButton label="Copy" ariaLabel="Copy brief" getText={markdown} toast={BRIEF_COPIED_TOAST} />
         </span>
         <button type="button" className={btnSecondary} aria-label="Download PDF" onClick={() => printBrief(title)}>
+          <Download aria-hidden className="size-4 shrink-0" />
           PDF
         </button>
         <button type="button" className={btnSecondary} aria-label="Download .md" onClick={() => downloadMarkdown(title, markdown())}>
+          <Download aria-hidden className="size-4 shrink-0" />
           .md
         </button>
       </div>
@@ -318,14 +316,14 @@ function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: {
 }
 
 /** The agreement record, word for word as in Copy, .md and PDF: a bar over the document on screen, at the foot of the printed page. */
-function AgreementRecordLines({ lines, stage, times, onShare, foot = false }: { lines: readonly string[]; stage?: AgreementStage; times?: string; onShare?: () => void; foot?: boolean }) {
+function AgreementRecordLines({ lines, stage, detail, times, onShare, foot = false }: { lines: readonly string[]; stage?: AgreementStage; /** "3 changes accepted", beside "Agreed". */ detail?: string | null; times?: string; onShare?: () => void; foot?: boolean }) {
   if (lines.length === 0) return null;
   const edited = lines.includes(EDITED_AFTER);
   return (
     <div data-agreement-record={foot ? "print" : "screen"} className={foot ? "hidden border-t border-line pt-3 text-[13px] text-body print:block" : `flex flex-col gap-1.5 rounded-xl border border-l-4 border-line bg-white px-[18px] py-3 text-[15px] text-body print:hidden ${edited ? "border-l-unclear-dot" : "border-l-ok-dot"}`}>
       {stage && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <Pill tone={edited ? "unclear" : stage === "Agreed" ? "confirmed" : STAGE_TONE[stage]}>{stage === "Agreed" ? "Agreed by client" : stage}</Pill>
+          <Pill tone={edited ? "unclear" : stage === "Agreed" ? "confirmed" : STAGE_TONE[stage]} icon={edited ? undefined : STAGE_ICONS[stage]}>{stage === "Agreed" ? (detail?.includes("accepted") ? `Agreed (${detail})` : "Agreed by client") : stage}</Pill>
           {times && <span className="text-sm text-muted">{times}</span>}
         </div>
       )}
@@ -789,6 +787,7 @@ export function BriefScreen(props: BriefScreenProps) {
       <AgreementRecordLines
         lines={d.agreement}
         stage={agreement?.stage}
+        detail={agreement?.detail}
         times={confirmation?.link?.times}
         onShare={() => {
           shareButton.current?.scrollIntoView({ block: "center" });
@@ -819,11 +818,11 @@ export function BriefScreen(props: BriefScreenProps) {
                 {d.openQuestions} {d.openQuestions === 1 ? "question" : "questions"} open
               </Pill>
               <span data-readiness={verdict.ready ? "ready" : "blocked"} title={verdict.ready ? undefined : `Still open: ${verdict.blockers.map((b) => b.name).join(", ")}`}>
-                <Pill tone={verdict.ready ? "confirmed" : "unclear"}>{verdict.label}</Pill>
+                <Pill tone={verdict.ready ? "confirmed" : "unclear"} icon={verdict.ready ? undefined : CircleAlert}>{verdict.label}</Pill>
               </span>
               {agreement && (
                 <span data-agreement className="print:hidden">
-                  <Pill wrap tone={STAGE_TONE[agreement.stage]}>
+                  <Pill wrap tone={STAGE_TONE[agreement.stage]} icon={STAGE_ICONS[agreement.stage]}>
                     {agreement.stage}
                     {agreement.detail && <span data-agreement-detail>&nbsp;· {agreement.detail}</span>}
                   </Pill>
@@ -836,7 +835,7 @@ export function BriefScreen(props: BriefScreenProps) {
             id="summary"
             className="relative"
             tour="brief-summary"
-            aside={!d.summary.edited && <span className="text-[13px] text-muted print:hidden">Written by code from settled facts only; it updates as the brief does.</span>}
+            aside={!d.summary.edited && <span className="print:hidden"><InfoTip label="Who writes the summary" align="left">Written by code from settled facts only; it updates as the brief does.</InfoTip></span>}
           >
             <Summary d={d} dispatch={dispatch} />
           </Section>
