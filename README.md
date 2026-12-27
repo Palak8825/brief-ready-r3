@@ -14,7 +14,7 @@ Built solo by Palak Agarwal (team Fine Print) for **CodeUnited India 2026**.
 
 What was promised, delivered and left out: [the three improvements](#round-3-the-three-improvements).
 
-![Review: the client's message highlighted by status, the sorted items and what still blocks a price](docs/screenshots/02-review.jpg)
+![BriefReady landing page: paste the client's message, or add a voice note, screenshots or a WhatsApp chat](docs/screenshots/01-landing.jpg)
 
 ## The problem
 
@@ -24,7 +24,9 @@ BriefReady works from the message the client already sent, and gets their yes on
 
 ## Product tour
 
-**Review.** Everything the client said, sorted into Confirmed, Unclear, Missing and Out of scope, each with their exact words (the picture above).
+**Review.** Everything the client said, sorted into Confirmed, Unclear, Missing and Out of scope, each with their exact words.
+
+![Review: the client's message highlighted by status, the sorted items and what still blocks a price](docs/screenshots/02-review.jpg)
 
 **Client reply.** Paste the answer: each line becomes a proposed update, and nothing changes until you accept it.
 
