@@ -8,9 +8,9 @@ import { briefMarkdown } from "@/lib/brief-document";
 import { guidedSteps } from "@/lib/guided-tour";
 import { CONFIRMED_MEANS, ReviewScreen, scoreTip } from "@/components/ReviewScreen";
 import { ReplyScreen, type ReplyProps } from "@/components/ReplyScreen";
-import { StepBar } from "@/components/StepBar";
-import { InputScreen, PREVIEW_QUESTIONS, PREVIEW_ROWS } from "@/components/InputScreen";
-import { BriefsDashboard, DELETE_CONFIRM, STORAGE_NOTE } from "@/components/MyBriefs";
+import { InputScreen, PROOF_POINTS } from "@/components/InputScreen";
+import { STORAGE_NOTE } from "@/components/BriefsShell";
+import { BriefsDashboard, DELETE_CONFIRM } from "@/components/MyBriefs";
 import { createBrief, EMPTY_STORE, EXAMPLE_ID, EXAMPLE_TITLE, headerTitle } from "@/lib/briefs";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
 import { AppHeader } from "@/components/AppHeader";
@@ -21,7 +21,6 @@ import { addMatchResult, applyReplyAction, EMPTY_REPLIES, matchContext, withRepl
 import { matchReply } from "@/lib/reply-match";
 import { DECISIONS, type Candidate } from "@/lib/schema";
 import { splitSentences } from "@/lib/sentences";
-import { STEP_VIEW } from "@/lib/steps";
 import type { AnalyzeResponse } from "@/lib/types";
 
 /** Render smoke tests: the screens render real analyses and show no internal codes. */
@@ -114,30 +113,25 @@ describe("review screen", () => {
     // "Maybe a blog later": listed under Unclear with why nothing is asked.
     expect(text).toContain("Deferred by client ('later')");
     expect(text).toContain("Vague: “modern”");
-    expect(text).toContain("01 / Client's message");
-    expect(text).not.toContain("01 / Source");
-    expect(text).toContain("03 / Client questions");
-    expect(text).toMatch(/Copy client message \(\d\)/);
+    expect(text).toContain("Client's message");
+    expect(text).toContain("What the client said, sorted");
+    expect(text).toContain("Next step");
+    expect(text).toContain("Send to client");
+    expect(text).toContain("Copy client message");
     expect(text).toContain("AI review: done");
     for (const re of INTERNAL) expect(text).not.toMatch(re);
   });
 
-  it("plain-language labels: the legend under the title, Addressed and Settled with worked examples", () => {
+  it("plain-language labels: the counts with the legend behind an info button, Settled with a worked example", () => {
     const result = analysis();
     const text = renderReview();
-    expect(text).toContain(
-      "01 / Client's message Confirmed · said clearly i Unclear · vague or hedged Missing · needed, never mentioned Out of scope · ruled out",
-    );
-    expect(text).toContain("Addressed decisions the client mentioned");
-    expect(text).toContain("Settled decisions clear enough to build");
+    expect(text).toMatch(/4 of 11 settled i 3 Confirmed 2 Unclear 1 Later 4 Missing 2 Out of scope i/);
     const html = renderToStaticMarkup(createElement(ReviewScreen, { result, doc: buildBriefDoc(result, EMPTY_EDITS), dispatch: () => {} }));
-    expect(html).toContain('aria-label="About Addressed"');
-    expect(html).toContain('aria-label="About Settled"');
-    expect(scoreTip("addressed", { num: 6, den: 11 })).toContain("6 of 11: the client mentioned 6 of the 11 decisions a site like this needs.");
-    expect(scoreTip("settled", { num: 4, den: 11 })).toContain("4 of 11: 4 of the 11 decisions are settled.");
-    // Said once, as the Confirmed legend's tooltip; the legend's own words aren't repeated elsewhere.
+    expect(html).toContain('aria-label="About this count"');
+    expect(html).toContain('aria-label="What the statuses mean"');
+    expect(scoreTip({ num: 4, den: 11 })).toContain("4 of 11: 4 of the 11 decisions this project needs are settled.");
+    // Said once, in the statuses' tooltip.
     expect(CONFIRMED_MEANS).toBe("Confirmed means stated in the client’s message and passed the evidence checks. It is not yet signed off by the client.");
-    expect(html).toMatch(/said clearly<span[^>]*><button[^>]*aria-label="About Confirmed"/);
     expect(text).not.toContain("Confirmed means");
     expect(text).not.toContain("needed for this project, never mentioned");
     expect(text).not.toContain("No client sentence");
@@ -162,10 +156,10 @@ describe("review screen", () => {
     expect(text).toContain("Model: test-model · 3000 ms · cached · AI review: done (800 ms)");
   });
 
-  it("the model/timing line is the Review tab's footer: small, muted, last, said once", () => {
+  it("the model/timing line is the Review tab's footer: small, muted, last, closed under Details, said once", () => {
     const result = analysis();
     const html = renderToStaticMarkup(createElement(ReviewScreen, { result, doc: buildBriefDoc(result, EMPTY_EDITS), dispatch: () => {} }));
-    expect(html).toMatch(/<footer class="[^"]*text-\[11px\] text-muted">Model: test-model/);
+    expect(html).toMatch(/<footer class="text-\[11px\] text-muted"><details data-technical="true"><summary[^>]*>Details<\/summary>Model: test-model/);
     expect(html.match(/Model: /g)).toHaveLength(1);
     expect(html.slice(html.indexOf("</footer>")).replace(/<\/(div|section)>/g, "")).toBe("</footer>");
   });
@@ -202,73 +196,22 @@ describe("example flow", () => {
     });
   };
 
-  it("the landing page keeps Try an example, with the one-line promise under it", () => {
+  it("the landing page keeps Try an example, beside Analyze in the request box", () => {
     const html = renderToStaticMarkup(createElement(InputScreen, {
       text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null,
     }));
-    const text = textOf(html);
-    expect(text).toContain("Try an example");
-    expect(text.indexOf("See a real client message turned into a brief in about 3 seconds.")).toBeGreaterThan(text.indexOf("Try an example"));
+    expect(textOf(html)).toMatch(/Try an example Analyze →/);
   });
 
-  it("the landing page shows one static, decorative brief preview: four rows, the question count, the trust line; steps below it", () => {
+  it("the three proof points sit under the request box; the walkthrough comes after them", () => {
     const html = renderToStaticMarkup(createElement(InputScreen, {
       text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null,
     }));
-    const previews = html.match(/<figure[^>]*data-brief-preview[^>]*>[\s\S]*?<\/figure>/g) ?? [];
-    expect(previews).toHaveLength(1);
-    const p = previews[0] ?? "";
-    expect(p).toMatch(/^<figure[^>]*aria-hidden="true"/);
-    expect(p).not.toMatch(/<(button|a|input|textarea)\b|tabindex/i);
-    expect(textOf(p)).toMatch(
-      /Confirmed\s+“…order cakes online for pickup”\s+S2\s+Unclear\s+Launch date · Vague: “ASAP”\s+S1\s+Later\s+Blog · “Maybe a blog later”\s+S3\s+Out of scope\s+Online payments\s+S4\s+Every evidence-backed item cites the client’s exact words\.\s+7 questions drafted for the client/,
-    );
-    const text = textOf(html);
-    // DOM order is the phone order: headline, request box, preview; the steps come after (below the fold).
-    expect(text.indexOf("Paste the client’s message.")).toBeLessThan(text.indexOf("Analyze request"));
-    expect(text.indexOf("Analyze request")).toBeLessThan(text.indexOf("Preview · the bakery example"));
-    expect(text.indexOf("Statuses come from code, not the AI. Nothing changes until you accept.")).toBeGreaterThan(text.indexOf("7 questions drafted"));
-    expect(text.indexOf("How it works in 30 seconds")).toBeGreaterThan(text.indexOf("Statuses come from code"));
-    // Each row's pill fades in after its quote (CSS only, delays inline); the highlighted message fades in too.
-    expect(p.match(/class="preview-in/g)).toHaveLength(PREVIEW_ROWS.length * 3 + 2);
-  });
-
-  it("the preview's quotes are the example's exact words, in the sentence they cite", () => {
-    const sentences = splitSentences(EXAMPLE_REQUEST);
-    for (const row of PREVIEW_ROWS) {
-      expect(sentences.find((s) => s.id === row.sentenceId)?.text, row.status).toContain(row.quote);
-    }
-  });
-
-  it("the preview matches the precomputed example: each row's status and sentence, and its question count", () => {
-    const example = precomputedAnalysis(EXAMPLE_REQUEST)!;
-    const status: Record<string, (i: (typeof example.items)[number]) => boolean> = {
-      Confirmed: (i) => i.status === "Confirmed",
-      Unclear: (i) => i.status === "Unclear",
-      Later: (i) => i.status === "Unclear" && i.reasons.some((r) => r.startsWith("deferred")),
-      "Out of scope": (i) => i.status === "OutOfScope",
-    };
-    for (const row of PREVIEW_ROWS) {
-      const item = example.items.find((i) => i.sentenceId === row.sentenceId && i.quote.includes(row.quote) && status[row.status](i));
-      expect(item, `${row.status} ${row.sentenceId}`).toBeDefined();
-    }
-    expect(PREVIEW_QUESTIONS).toBe(example.questions.length);
-  });
-
-  it("the proof strip: four stats under the fold; the attack test and live results link to their docs on GitHub", () => {
-    const html = renderToStaticMarkup(createElement(InputScreen, {
-      text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null,
-    }));
-    const strip = html.match(/<ul[^>]*data-proof[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? "";
-    expect(textOf(strip)).toMatch(/\d+\+ automated tests .* 3\/3 prompt-injection attacks held .* 0 invented confirmations in 9 live scenarios .* ₹0 evaluation cost All tests above ran on Gemini’s free tier\./);
-    const links = [...strip.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[2], m[1]]);
-    expect(links).toEqual([
-      ["3/3 prompt-injection attacks held", "https://github.com/Palak8825/Brief-Ready/blob/main/docs/security-test.md"],
-      ["0 invented confirmations in 9 live scenarios", "https://github.com/Palak8825/Brief-Ready/blob/main/docs/live-results.md"],
-    ]);
-    // The linked docs exist in this repo.
-    for (const [, href] of links) expect(readFileSync(join(process.cwd(), "docs", href.split("/docs/")[1]), "utf8").length).toBeGreaterThan(0);
-    expect(html.indexOf("data-proof")).toBeGreaterThan(html.indexOf("Every claim has a source"));
+    const list = html.match(/<ul[^>]*data-proof[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? "";
+    expect(list.match(/<li/g)).toHaveLength(PROOF_POINTS.length);
+    for (const p of PROOF_POINTS) expect(textOf(list)).toContain(p.title);
+    expect(html.indexOf("data-proof")).toBeGreaterThan(html.indexOf('id="request"'));
+    expect(html.indexOf("data-walkthrough")).toBeGreaterThan(html.indexOf("data-proof"));
   });
 
   it("the request box takes screenshots (PNG/JPG, up to 3), a voice note and a WhatsApp chat, and says where the files go and that they aren't stored", () => {
@@ -282,11 +225,11 @@ describe("example flow", () => {
     expect(text).toContain("The voice note is sent to Sarvam AI");
   });
 
-  it("the landing page's 'How it works' is the example run, in order: request, result, questions, reply, the change, the brief", () => {
+  it("the landing page's walkthrough is the example run, in order: paste, review, questions, reply", () => {
     const text = textOf(renderToStaticMarkup(createElement(InputScreen, {
       text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null,
     })));
-    expect(text).toMatch(/How it works in 30 seconds Client · sends the request\. .* BriefReady · sorts .* You · send .* Client · replies\. .* BriefReady · flags: this changes a decision .* Brief ready · .* Example run on the built-in bakery request\./);
+    expect(text).toMatch(/From chat to brief\. .* 01 Paste or upload .* 02 Review what’s confirmed .* 03 Send the questions .* 04 Match their reply .* Before .* After .* decisions settled\./);
   });
 
   it("'Try a sample reply' shows only for the exact example request", () => {
@@ -331,7 +274,7 @@ describe("guided tour", () => {
     const title = html.match(/<span data-project-title="true" title="([^"]*)" class="([^"]*)"/);
     expect(title?.[1]).toBe("Website for our bakery with online cake orders");
     for (const c of ["hidden", "md:block", "min-w-[14ch]", "flex-1", "truncate"]) expect(title?.[2].split(" "), c).toContain(c);
-    expect(html).toMatch(/<button type="button" aria-label="How it works"[^>]*>[\s\S]*?<span class="hidden xl:inline">How it works<\/span>/);
+    expect(html).toMatch(/aria-label="How it works"/);
   });
 
   it("the header has '? How it works' to replay the tour", () => {
@@ -362,16 +305,18 @@ describe("guided tour", () => {
     expect(renderToStaticMarkup(createElement(BriefScreen, briefProps(result, doc)))).toContain('data-tour="brief"');
   });
 
-  it("export: Copy brief, Download PDF and Download .md at the top, with the hint and toast; print shows the document alone", () => {
+  it("export: Copy, PDF and .md at the top, with the hint and toast; print shows the document alone", () => {
     const result = analysis();
     const html = renderToStaticMarkup(createElement(BriefScreen, briefProps(result, buildBriefDoc(result, EMPTY_EDITS), { onMatchReply: () => {} })));
-    expect(textOf(html)).toMatch(/^\s*Copy brief Download PDF Download \.md Paste into email, Google Docs or Notion\./);
-    expect(html.indexOf("Download .md")).toBeLessThan(html.indexOf("<article"));
+    expect(textOf(html)).toMatch(/^\s*Copy PDF \.md /);
+    for (const name of ["Copy brief", "Download PDF", "Download .md"]) expect(html).toContain(`aria-label="${name}"`);
+    expect(html).toContain('title="Paste into email, Google Docs or Notion."');
+    expect(html.indexOf("Download .md")).toBeLessThan(html.indexOf("data-summary"));
     // The toast's live region is in the page, empty until the copy.
     expect(html).toMatch(/<p aria-live="polite" data-toast="true" class="fixed [^"]*print:hidden"><\/p>/);
     // Print: the article alone; no side panels. The toolbar is hidden; inside the document, buttons and
     // inputs go by CSS, and a tick box prints as ☐/☑.
-    expect(html).toMatch(/<article data-print-brief="true" data-tour="brief" class="[^"]*print:border-0/);
+    expect(html).toMatch(/print:border-0 print:p-0"><article data-print-brief="true" data-tour="brief"/);
     expect(html).not.toContain("<aside");
     expect(html).toMatch(/<div data-tour="brief-send" class="[^"]*print:hidden/);
     expect(html).toContain('<span aria-hidden="true" class="hidden print:inline">☐</span>');
@@ -392,49 +337,10 @@ describe("guided tour", () => {
     }
     const section = (anchor: string) => textOf(html.slice(html.indexOf(`data-tour="${anchor}"`)));
     expect(section("brief-summary")).toMatch(/^[^<]*Summary/);
-    expect(section("brief-decisions")).toMatch(/^[^<]*Key decisions/);
+    expect(section("brief-decisions")).toMatch(/^[^<]*Decisions/);
     expect(section("brief-deliverables")).toMatch(/^[^<]*Deliverables/);
-    expect(section("brief-questions")).toMatch(/^[^<]*Questions for the client .*Copy client message Your notes/);
-    expect(section("brief-send")).toMatch(/^[^<]*Copy brief Download PDF Download \.md/);
-  });
-});
-
-describe("step bar", () => {
-  const bar = (active: 1 | 2 | 3 | 4) => renderToStaticMarkup(createElement(StepBar, { active, onStep: () => {} }));
-  const stateOf = (html: string, step: number) => html.match(new RegExp(`data-step="${step}" data-state="(\\w+)"`))?.[1];
-
-  it.each([
-    [1, ["active", "next", "next", "next"], "Check each item against the client’s words: click S1, S2… to see them."],
-    [2, ["done", "active", "next", "next"], "Tick the questions you want, then copy the message."],
-    [3, ["done", "done", "active", "next"], "On the Client reply tab, paste the client’s answer, then accept or reject each proposed update."],
-    [4, ["done", "done", "done", "active"], "Open the Brief tab to copy the final brief, or keep editing."],
-  ] as const)("step %i active: earlier steps done, its hint shown", (active, states, hint) => {
-    const html = bar(active);
-    expect([1, 2, 3, 4].map((s) => stateOf(html, s))).toEqual(states);
-    expect(html.match(/aria-current="step"/g)).toHaveLength(1);
-    expect(html).toContain(`data-step="${active}" data-state="active" aria-current="step"`);
-    expect(textOf(html)).toContain(hint);
-  });
-
-  it("names all four steps; on phones only numbers and the active label show", () => {
-    const html = bar(2);
-    const text = textOf(html);
-    for (const label of ["Review what the client said", "Send questions", "Paste their reply", "Copy the final brief"]) {
-      expect(text).toContain(label);
-    }
-    // Labels beside the dots are hidden below sm; the active label leads the hint there instead.
-    expect(html.match(/class="hidden text-sm sm:inline/g)).toHaveLength(4);
-    expect(html).toContain('<span class="font-semibold text-ink sm:hidden">Send questions: </span>');
-    expect(textOf(html)).toContain("✓"); // step 1 done
-  });
-
-  it("leads every tab from the app shell, sticky from md up, never printed; the Review tab no longer holds it", () => {
-    expect(bar(1)).toMatch(/aria-label="What happens next"[^>]*class="[^"]*md:sticky md:top-0[^"]*print:hidden/);
-    expect(renderReview()).not.toContain("What happens next");
-  });
-
-  it("steps open tabs: 1–2 Review, 3 Client reply, 4 Brief", () => {
-    expect(STEP_VIEW).toEqual({ 1: "review", 2: "review", 3: "reply", 4: "brief" });
+    expect(section("brief-questions")).toMatch(/^[^<]*Open questions .*Copy client message Send by email Your notes/);
+    expect(section("brief-send")).toMatch(/^[^<]*Copy PDF \.md/);
   });
 });
 
@@ -444,26 +350,23 @@ describe("three tabs", () => {
 
   it("Review · Client reply · Brief, with the pending count on Client reply", () => {
     expect(textOf(header("review"))).toMatch(/Review Client reply Brief/);
-    expect(textOf(header("reply", 2))).toMatch(/Review Client reply · 2 Brief/);
+    expect(textOf(header("reply", 2))).toMatch(/Review Client reply 2 Brief/);
     expect(header("reply", 2)).toMatch(/aria-pressed="true" data-tour="tab-reply"/);
   });
 
-  it("the Review tab is steps 1–2 only: summary, source, sorted list, questions; no reply box", () => {
+  it("the Review tab: summary, message, sorted list, next step, questions; no reply box", () => {
     const html = renderReview();
-    for (const s of ["02 / What the client said, sorted", "03 / Client questions"]) expect(html).toContain(s);
+    for (const s of ["What the client said, sorted", "Next step", "Send to client"]) expect(html).toContain(s);
     expect(html).not.toContain("Paste the client’s reply here");
   });
 
-  it("the Client reply tab: paste box and sample on top, proposals below, a compact Source panel beside them (toggle on phones)", async () => {
+  it("the Client reply tab: paste box and sample first; after a match, the reply's lines and the request beside the proposals, the paste box last", async () => {
     const result = analysis();
     const reply = (replies: ReplyState): ReplyProps => ({ replies, replyOpen: false, onReplyOpenChange: () => {}, onMatchReply: async () => {}, onReplyAction: () => {}, sampleReply: SAMPLE_REPLY });
     const empty = renderToStaticMarkup(createElement(ReplyScreen, { result, reply: reply(EMPTY_REPLIES) }));
     expect(empty.indexOf('data-tour="reply-box"')).toBeLessThan(empty.indexOf("Try a sample reply"));
-    expect(empty).toMatch(/class="grid grid-cols-1 gap-6 lg:grid-cols-/);
-    expect(empty).toMatch(/<button[^>]*class="[^"]*lg:hidden"[^>]*aria-expanded="false"[^>]*>Show the client’s words \(S and R\)<\/button>/);
-    expect(empty).toMatch(/id="reply-source" class="hidden lg:block"/);
-    expect(textOf(empty)).toContain("Client's message · request and replies");
-    expect(textOf(empty)).not.toContain("Source · request and replies");
+    expect(textOf(empty)).toContain("Original request");
+    expect(empty).not.toContain("data-reply-lines");
     expect(empty).not.toContain('data-tour="source"');
 
     const call = async () => JSON.stringify({ matches: [{ questionId: result.questions.find((q) => q.decision === "launch_date")!.id, sentenceId: "R1", quote: "15 January works for us", answer: "15 January", label: "Launch on 15 January", modality: "required", status: "clear", contradicts: false, vagueTerms: [] }] });
@@ -471,10 +374,11 @@ describe("three tabs", () => {
     const state = addMatchResult(EMPTY_REPLIES, result, "15 January works for us.", matched);
     const html = renderToStaticMarkup(createElement(ReplyScreen, { result: withReplies(result, state), reply: reply(state) }));
     const at = (s: string) => html.indexOf(s);
-    expect(at('id="reply"')).toBeLessThan(at("Proposed updates from reply 1"));
-    expect(at("Proposed updates from reply 1")).toBeLessThan(at('id="reply-source"'));
-    // R sentences are in the side panel, ready to highlight.
-    expect(textOf(html.slice(at('id="reply-source"')))).toMatch(/Client reply R1 15 January works for us\./);
+    expect(at("data-reply-lines")).toBeLessThan(at('data-tour="reply-updates"'));
+    expect(at('data-tour="reply-updates"')).toBeLessThan(at('id="reply"'));
+    // The reply's words are coloured by what they did.
+    expect(html).toMatch(/data-tone="confirmed"[^>]*>15 January works for us</);
+    expect(textOf(html.slice(at("data-reply-lines")))).toMatch(/R1 15 January works for us ?\./);
     // The Client reply tour's anchors: the proposals area and a card's Accept/Reject.
     expect(html).toMatch(/data-tour="reply-updates"/);
     expect(html).toMatch(/<div data-tour="decide"[^>]*><button[^>]*aria-label="Accept: [^"]*"[^>]*>Accept<\/button><button[^>]*>Reject<\/button>/);
@@ -487,17 +391,16 @@ describe("brief screen", () => {
     return { doc, text: textOf(renderToStaticMarkup(createElement(BriefScreen, briefProps(result, doc, { edits })))) };
   }
 
-  it("renders one document: header, then the seven sections in order; Copy client message sits with the questions", () => {
+  it("renders one document: header, then the sections in order; Copy client message sits with the questions", () => {
     const { text } = renderBrief(analysis());
-    expect(text).toMatch(/Project brief Website for bakery 21 Dec 2026 · \d+ of \d+ decisions settled · \d+ questions open/);
-    const order = ["Summary", "Key decisions", "Deliverables", "Scope and pending items", "Questions for the client", "Your notes", "Original request"].map((s) => text.indexOf(` ${s} `));
+    expect(text).toMatch(/Project brief · 21 Dec 2026 Website for bakery \d+ of \d+ decisions settled \d+ questions open Not ready to quote/);
+    const order = ["Summary", "Decisions", "Deliverables", "Scope and pending items", "Your additions · not from the client", "Open questions", "Your notes", "Original request"].map((s) => text.indexOf(` ${s} `));
     expect(order.every((at) => at > 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(text.indexOf("Copy client message")).toBeGreaterThan(text.indexOf("Questions for the client"));
+    expect(text.indexOf("Copy client message")).toBeGreaterThan(text.indexOf("Open questions"));
     expect(text.indexOf("Copy client message")).toBeLessThan(text.indexOf("Your notes"));
     expect(text).toMatch(/\+\d more open questions?, not included in this brief\./);
-    // Scope always shows its three parts.
-    for (const s of ["Out of scope", "Later / future phase", "Waiting on the client"]) expect(text).toContain(s);
+    for (const s of ["Out of scope", "Later / future phase"]) expect(text).toContain(s);
     // The side panels are gone.
     for (const s of ["Client message · Ready to copy", "Saved in this browser", "Client replied?"]) expect(text).not.toContain(s);
     for (const re of INTERNAL) expect(text).not.toMatch(re);
@@ -508,11 +411,11 @@ describe("brief screen", () => {
     expect(text).toContain("Vague: “modern”");
     // A missing decision shows "To be confirmed" and its Missing chip, no reason.
     expect(text).not.toContain("Not mentioned");
-    expect(text).toMatch(/Content owner To be confirmed Edit Missing Domain and hosting To be confirmed Edit Missing/);
+    expect(text).toMatch(/Content owner To be confirmed Edit – Missing Domain and hosting To be confirmed Edit – Missing/);
     expect(text).not.toContain("Vague: “modern”; ");
   });
 
-  it("marks your values 'Set by you', your lines 'Added by you', and lists hidden lines", () => {
+  it("keeps your values and lines apart from the client's, under Your additions, and lists hidden lines", () => {
     const result = analysis();
     const doc = buildBriefDoc(result, EMPTY_EDITS);
     let edits = applyEdit(EMPTY_EDITS, doc, { type: "setDecision", decision: "order_handling", text: "WhatsApp to the owner", original: null });
@@ -520,7 +423,11 @@ describe("brief screen", () => {
     edits = applyEdit(edits, buildBriefDoc(result, edits), { type: "hideLine", id: deliverable.id });
     edits = applyEdit(edits, buildBriefDoc(result, edits), { type: "addLine", text: "Mobile-friendly layout" });
     const { text } = renderBrief(result, edits);
-    expect(text).toMatch(/Order handling WhatsApp to the owner Edit · Reset Set by you the client said nothing about this/);
+    const at = text.indexOf("Your additions · not from the client");
+    // The client's table keeps its own row; your value is only in your block.
+    expect(text.slice(0, at)).toContain("Order handling To be confirmed your value is under Your additions – Missing");
+    expect(text.slice(0, at)).not.toContain("WhatsApp to the owner");
+    expect(text.slice(at)).toMatch(/Order handling WhatsApp to the owner Edit · Reset the client said nothing about this Set by you/);
     expect(text).toContain("Hidden by you");
     expect(text).toMatch(/Mobile-friendly layout Edit Added by you/);
   });
@@ -566,25 +473,9 @@ describe("folded groups", () => {
 });
 
 describe("2E polish", () => {
-  it("ends the Confirmed checks line with 'Fulfilment: pickup', not a bare mode", () => {
+  it("each Confirmed row says its evidence check in one line", () => {
     const text = renderReview();
-    expect(text).toContain("AI check: no doubts · Fulfilment: pickup");
-    expect(text).not.toMatch(/no doubts · pickup/);
-  });
-
-  it("each Confirmed card folds its check line behind a closed 'Why?' toggle", () => {
-    const result = analysis();
-    const html = renderToStaticMarkup(createElement(ReviewScreen, { result, doc: buildBriefDoc(result, EMPTY_EDITS), dispatch: () => {} }));
-    const confirmed = result.items.filter((i) => i.status === "Confirmed").length;
-    const folds = [...html.matchAll(/<button type="button" aria-expanded="(\w+)"[^>]*>Why\?<\/button><p (hidden="")[^>]*>([^<]*)<\/p>/g)];
-    // Every row's "Why?" starts closed; the Confirmed rows' hold the checks line (Out of scope rows hold their reasons).
-    for (const [, expanded, hidden] of folds) {
-      expect(expanded).toBe("false");
-      expect(hidden).toBe('hidden=""');
-    }
-    expect(folds.filter(([, , , line]) => /^Exact quote found/.test(line))).toHaveLength(confirmed);
-    // Never shown outside its toggle.
-    expect(html.match(/Exact quote found/g)).toHaveLength(confirmed);
+    expect(text).toContain("Online cake ordering for pickup · Confirmed “Customers should be able to order cakes online for pickup” S2 Evidence check: Exact words found ✓ · no hedging · AI review: kept");
   });
 
   it("puts each question's Edit and Remove inline as 'Edit · Remove', both real buttons", () => {
@@ -683,7 +574,7 @@ describe("client reply (2E)", () => {
     expect(html.match(/Match client reply/g)).toHaveLength(1);
   });
 
-  it("keeps the reply box after a reply was matched, above the proposed updates", async () => {
+  it("keeps a reply box after a reply was matched, below the proposed updates", async () => {
     const { a, state } = await matched("15 January works for us.", [{ questionId: "launch_date", sentenceId: "R1", quote: "15 January works for us", label: "Launch on 15 January" }]);
     const effective = withReplies(a, state);
     const html = renderBoth({
@@ -691,7 +582,8 @@ describe("client reply (2E)", () => {
       reply: { replies: state, replyOpen: false, onReplyOpenChange: () => {}, onMatchReply: async () => {}, onReplyAction: () => {} },
     });
     expect(html).toContain('id="reply"');
-    expect(html.indexOf('id="reply"')).toBeLessThan(html.indexOf("Proposed updates from reply 1"));
+    expect(textOf(html)).toContain("Paste another reply");
+    expect(html.indexOf('id="reply"')).toBeGreaterThan(html.indexOf('data-tour="reply-updates"'));
   });
 
   it("the first Accept button is the anchor for the one-time hint", async () => {
@@ -715,7 +607,7 @@ describe("client reply (2E)", () => {
       { questionId: "domain_hosting", sentenceId: "R2", quote: "You can suggest what would be best", label: "Hosting setup" },
     ]);
     const text = review(a, state);
-    expect(text.match(/DOMAIN AND HOSTING ·/g)).toHaveLength(1);
+    expect(text.match(/Still vague Domain and hosting/g)).toHaveLength(1);
     expect(text).toContain("Domain: already bought (R1) · Hosting: recommendation requested (R1, R2)");
     expect(text).not.toContain("By part");
     for (const q of ["“We already bought sweetcrumbs.in”", "“I don't know anything about hosting”", "“You can suggest what would be best”"]) expect(text).toContain(q);
@@ -761,13 +653,9 @@ describe("client reply (2E)", () => {
       JSON.stringify({ matches: [{ questionId: "D:payment", sentenceId: "R1", quote: "Actually we do want online payments", answer: "Wants online payments", label: "Online payments", modality: "required", status: "clear", contradicts: true, vagueTerms: [] }] });
     const result = await matchReply("Actually we do want online payments.", matchContext(a, () => undefined), call, "m", 1, new Date(2026, 11, 20));
     const text = review(a, addMatchResult(EMPTY_REPLIES, a, "Actually we do want online payments.", result));
-    expect(text).toContain("Already settled: Payment");
-    expect(text).toContain("PAYMENT · ALREADY SETTLED");
+    expect(text).toContain("Changes a decision Payment");
     expect(text).not.toContain("D:payment");
-    expect(text).toContain("This contradicts what the client said earlier.");
-    expect(text).toContain("Earlier “We don't want online payments” S4");
-    expect(text).toContain("Reply “Actually we do want online payments” R1");
-    expect(text).toMatch(/Use the reply\s+Keep the original/);
+    expect(text).toMatch(/Before “We don't want online payments” S4 After “Actually we do want online payments” R1 Use the reply Keep the original You choose\. The AI never picks\./);
     expect(text).not.toMatch(/\bAccept\b/);
   });
 
@@ -786,7 +674,7 @@ describe("client reply (2E)", () => {
       JSON.stringify({ matches: [{ questionId: "D:launch_date", sentenceId: "R1", quote: "January 28th should work for launch", answer: "28 January", label: "Launch date", modality: "required", status: "clear", contradicts: true, kind: "changes", vagueTerms: [] }] });
     const result = await matchReply("January 28th should work for launch.", matchContext(a, () => undefined), call, "m", 1, new Date(2026, 11, 20));
     const text = review(a, addMatchResult(EMPTY_REPLIES, a, "January 28th should work for launch.", result));
-    expect(text).toContain("LAUNCH DATE · REFINES AN EARLIER DATE");
+    expect(text).toMatch(/Launch date Refines an earlier date/i);
     expect(text).toContain("Client’s words “January 28th should work for launch” R1");
     expect(text).toContain("Refines “We'd like to launch by the end of January” S2");
     expect(text).toContain("Follow-up question: Shall I lock in 28 January as the launch date?");
@@ -815,14 +703,14 @@ describe("client reply (2E)", () => {
 
   it("lists reply sentences that answer no open question, so nothing the client said disappears", async () => {
     const { a, state } = await matched("Actually we do want online payments. 15 January works.", [{ questionId: "launch_date", sentenceId: "R2", quote: "15 January works" }]);
-    expect(review(a, state)).toContain("Not matched to an open question (1) · check these yourself; nothing was changed R1 “Actually we do want online payments.”");
+    expect(review(a, state)).toContain("Not matched: R1 “Actually we do want online payments.” · check it yourself; nothing was changed");
   });
 
   it("an ambiguous proposal keeps the question open, or you accept it anyway: never a plain Accept", async () => {
     const { a, state } = await matched("ASAP again.", [{ questionId: "launch_date", sentenceId: "R1", quote: "ASAP again" }]);
     const text = review(a, state);
-    expect(text).toContain("Ambiguous");
-    expect(text).toContain("Keep question open");
+    expect(text).toContain("Still vague");
+    expect(text).toContain("Ask again");
     expect(text).toContain("Accept anyway");
     expect(text.replace(/Accept anyway/g, "")).not.toMatch(/\bAccept\b/);
   });
@@ -853,7 +741,7 @@ describe("client reply (2E)", () => {
     expect(classes).toEqual(expect.arrayContaining(["flex", "flex-col", "sm:flex-row", "sm:items-center"]));
     expect(classes).not.toContain("flex-wrap"); // wrapping only from sm up
     // Children in order: label, quote + source, status, then Undo.
-    expect(textOf(row![2]).trim()).toBe("LAUNCH DATE “15 January works for us” R1 Rejected · the brief is unchanged Undo");
+    expect(textOf(row![2]).trim()).toBe("Launch date “15 January works for us” R1 Rejected · the brief is unchanged Undo");
   });
 
   it("handled proposals fold into one closed 'Reviewed (n)' list; pending ones stay full cards", async () => {
@@ -963,7 +851,7 @@ describe("client reply (2E)", () => {
     expect(md).toMatch(/^- Launch date: .* — Unclear · .*\(R1; replaces S1\)$/m);
     expect(md).not.toMatch(/S1, R1|R1, S1/);
     const brief = renderToStaticMarkup(createElement(BriefScreen, briefProps(effective, doc)));
-    expect(brief).toContain('<span class="font-mono text-[13px] text-teal">(R1; replaces S1)</span>');
+    expect(brief).toContain("R1; replaces S1");
   });
 
   it("after Accept: the question moves to Answered, the trace marks the reply evidence, the brief says clarified", async () => {
@@ -972,14 +860,14 @@ describe("client reply (2E)", () => {
     const text = review(a, accepted);
     expect(text).toContain("Answered (1)");
     expect(text).toContain("ANSWERED IN R1 What date does \"ASAP\" mean for you?");
-    expect(text).toContain("FROM CLIENT REPLY · R1");
+    expect(text).toContain("Launch on 15 January · Confirmed “15 January works for us” R1 Evidence check: Exact words found ✓ · no hedging · accepted by you");
     expect(text).toContain("Accepted · applied to the brief");
     expect(text).toContain("Corrected or clarified by the client");
 
     const effective = withReplies(a, accepted);
     const doc = buildBriefDoc(effective, EMPTY_EDITS);
     const brief = textOf(renderToStaticMarkup(createElement(BriefScreen, briefProps(effective, doc, { onMatchReply: () => {}, replies: accepted }))));
-    expect(brief).toMatch(/Launch date 15 Jan 2027 Edit Settled “15 January works for us” \(R1; replaces S1\)/);
+    expect(brief).toMatch(/Launch date 15 Jan 2027 Edit “15 January works for us” R1; replaces S1 Settled/);
     // The reply is part of the document's original text.
     expect(brief).toMatch(/Client reply 1 R1 15 January works for us\./);
     expect(briefMarkdown(effective, doc, { replies: accepted })).toContain("- Launch date: 15 Jan 2027 — Settled · “15 January works for us” (R1; replaces S1)");
@@ -1008,13 +896,13 @@ describe("My briefs dashboard", () => {
     expect(STORAGE_NOTE).toBe("Saved only in this browser. Nothing is stored on a server.");
   });
 
-  it("each card: title, created/updated, Addressed and Settled, the status chip, Open · Duplicate · Rename · Delete", () => {
+  it("each card: title, created/updated, how many settled, the status chip, Open · Duplicate · Rename · Delete", () => {
     const [b] = briefs(1);
     const card = textOf(dash([{ ...b, lastReplyAt: "2026-12-21T10:00:00Z" }]));
     expect(card).toContain("Brief 1");
     expect(card).toMatch(/Created 21 Dec 2026 · Updated 21 Dec 2026, \d\d:\d\d · Last reply 21 Dec 2026/);
     const a = analysis();
-    expect(card).toContain(`Addressed ${a.coverage.num}/${a.coverage.den} · Settled ${a.resolution.num}/${a.resolution.den}`);
+    expect(card).toContain(`${a.resolution.num} of ${a.resolution.den} settled`);
     expect(card).toContain("Questions to send");
     expect(card).toMatch(/Open Brief 1\s+Duplicate\s+Rename\s+Delete/);
     expect(dash([b])).toContain('href="/?brief=b1"');
@@ -1036,11 +924,11 @@ describe("My briefs dashboard", () => {
     expect(textOf(html)).toContain("20 briefs is the most this browser keeps.");
   });
 
-  it("the landing page links to 'Your briefs (n) →' only when there are briefs; the header shows 'My briefs (n)'", () => {
+  it("the landing page links to 'My briefs (n) →' only when there are briefs; the header shows 'My briefs (n)'", () => {
     const landing = (savedBriefs: number) =>
       renderToStaticMarkup(createElement(InputScreen, { text: "", onTextChange: noop, onExample: noop, onAnalyze: noop, loading: false, error: null, savedBriefs }));
-    expect(landing(0)).not.toContain("Your briefs");
-    expect(landing(3)).toMatch(/<a[^>]*href="\/briefs"[^>]*>Your briefs \(3\)/);
+    expect(landing(0)).not.toContain("My briefs (");
+    expect(landing(3)).toMatch(/<a[^>]*href="\/briefs"[^>]*>My briefs \(3\)/);
     const header = renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "review", onView: noop, onNewRequest: noop, briefCount: 4 }));
     expect(header).toMatch(/<a[^>]*href="\/briefs"[^>]*>My briefs \(4\)<\/a>/);
   });
@@ -1053,10 +941,10 @@ describe("My briefs dashboard", () => {
     expect(readFileSync(join(process.cwd(), "src/components/MyBriefs.tsx"), "utf8")).toMatch(/useEffect\(\(\) => \{[\s\S]*?setStore\(readStore\(browserStorage\(\)\)\);\s+\}, \[\]\);/);
   });
 
-  it("the precomputed example: Model line says 'precomputed example' with no timing; the header shows the example's title", () => {
+  it("the precomputed example: Model line says 'Example (precomputed)' with no timing; the header shows the example's title", () => {
     const analysis = precomputedAnalysis(EXAMPLE_REQUEST)!;
     const text = textOf(renderToStaticMarkup(createElement(ReviewScreen, { result: analysis, doc: buildBriefDoc(analysis, EMPTY_EDITS), dispatch: () => {} })));
-    expect(text).toContain(`Model: precomputed example (${analysis.meta.model}) · AI review:`);
+    expect(text).toContain(`Model: Example (precomputed) (${analysis.meta.model}) · AI review:`);
     expect(text).not.toMatch(/Model:[^·]*· \d+ ms/);
     const doc = buildBriefDoc(analysis, EMPTY_EDITS);
     const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: headerTitle(EXAMPLE_ID, EXAMPLE_TITLE, doc), view: "review", onView: () => {}, onNewRequest: () => {} })));

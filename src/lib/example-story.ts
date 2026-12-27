@@ -1,5 +1,5 @@
 /**
- * "How it works in 30 seconds" on the landing page: the built-in bakery example
+ * "From chat to brief" on the landing page: the built-in bakery example
  * played through, from the committed fixture (no model call). Every number and
  * quote here is computed from the example's real data, never typed in, so the
  * landing page can't drift from what the app does with the example.
@@ -20,11 +20,12 @@ export interface ExampleCounts {
 }
 
 export interface ExampleStory {
-  request: string;
+  analysis: AnalyzeResponse;
   counts: ExampleCounts;
-  /** Questions drafted, and how many are ticked for the client message by default. */
-  questions: { drafted: number; ticked: number };
-  reply: string;
+  /** The checklist rows the client never mentioned. */
+  missing: string[];
+  /** Questions drafted, how many are ticked for the client message by default, and those questions. */
+  questions: { drafted: number; ticked: number; texts: string[] };
   /** Updates the reply proposed, and how many "Accept all clear" takes in one click. */
   proposals: { total: number; clear: number };
   /** The update that contradicts the request: what the client said first, then in the reply. */
@@ -44,6 +45,7 @@ export function exampleStory(): ExampleStory | null {
   const analysis = precomputedAnalysis(EXAMPLE_REQUEST);
   if (!analysis) return null;
   const doc = buildBriefDoc(analysis, EMPTY_EDITS);
+  const ticked = doc.questions.filter((q) => q.included);
   const shown = new Map(doc.questions.map((q) => [q.id, q.text]));
   const matched = precomputedMatch(SAMPLE_REPLY, matchContext(analysis, (id) => shown.get(id)), 1);
   if (!matched) return null;
@@ -67,10 +69,10 @@ export function exampleStory(): ExampleStory | null {
     replies: used,
   });
   return {
-    request: EXAMPLE_REQUEST,
+    analysis,
     counts: countsOf(analysis),
-    questions: { drafted: doc.questions.length, ticked: doc.questions.filter((q) => q.included).length },
-    reply: SAMPLE_REPLY,
+    missing: analysis.checklist.filter((r) => r.state === "Missing").map((r) => decisionName(r.decision)),
+    questions: { drafted: doc.questions.length, ticked: ticked.length, texts: ticked.map((q) => q.text) },
     proposals: { total: replies.proposals.length, clear: accepted },
     change: {
       decision: decisionName(proposal.decision, earlier.label),

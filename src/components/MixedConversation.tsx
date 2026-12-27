@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChatChoice } from "@/components/ChatChoice";
-import { btnPrimary, btnQuiet, btnSecondary, monoLabel, Wordmark } from "@/components/ui";
+import { btnPrimary, btnQuiet, btnSecondary, card, monoLabel, pageTitle, Wordmark } from "@/components/ui";
 import {
   buildConversation,
   conversationSummary,
@@ -19,8 +19,6 @@ import { CONTACTS_HIDDEN } from "@/lib/contact-mask";
 import { audioSeconds, readScreenshotBubbles, transcribeVoiceNote } from "@/lib/conversation-client";
 import { SCREENSHOT_TYPES } from "@/lib/screenshot-limits";
 import { AUDIO_ACCEPT, DEVANAGARI_FLAG, hasDevanagari, MAX_SCREENSHOTS } from "@/lib/transcribe-limits";
-
-const card = "rounded-xl border border-line bg-white";
 
 /** One thing added: a transcribed voice note or a read screenshot, with what the reader said about it. */
 export interface AddedPart {
@@ -371,7 +369,7 @@ export function CheckConversation({
       </header>
 
       <div className="mx-auto w-full max-w-[1320px] px-4 pt-8 pb-16 break-words sm:px-[3%]">
-        <h1 ref={heading} tabIndex={-1} className="font-display text-[32px] leading-[1.1] font-extrabold tracking-[-0.03em] text-ink outline-none! sm:text-[40px]">
+        <h1 ref={heading} tabIndex={-1} className={`${pageTitle} text-[38px] leading-[1.1] outline-none! sm:text-[46px]`}>
           Check the conversation
         </h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
@@ -437,7 +435,7 @@ export function CheckConversation({
                     <li
                       key={m.id}
                       data-message={m.source}
-                      className={`grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-4 py-3 ${m.kind === "voice" ? "bg-unclear-card" : ""}`}
+                      className={`grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-4 py-3 ${m.kind === "voice" ? "bg-[#fffaf0]" : ""}`}
                     >
                       <span className="flex gap-0.5 sm:row-span-2 pointer-fine:flex-col">
                         <button type="button" className={moveButton} disabled={off || i === 0} aria-label={`Move ${m.source} up`} onClick={() => onEdit({ type: "move", id: m.id, by: -1 })}>
@@ -451,14 +449,14 @@ export function CheckConversation({
                         type="button"
                         title="Click to switch who said this"
                         aria-label={`Speaker: ${you ? "You" : "Client"}. Switch`}
-                        className={`inline-flex min-h-11 w-16 items-center justify-center rounded-full text-[13px] font-medium hover:ring-1 hover:ring-line-strong disabled:opacity-40 pointer-fine:min-h-6 ${you ? "bg-source-active text-missing-fg" : "bg-ok-bg text-ok-fg"}`}
+                        className={`inline-flex min-h-11 w-16 items-center justify-center rounded-full text-[13px] font-medium hover:ring-1 hover:ring-line-strong disabled:opacity-40 pointer-fine:min-h-6 ${you ? "bg-missing-bg text-missing-fg" : "bg-ok-bg text-ok-fg"}`}
                         disabled={off}
                         onClick={() => onEdit({ type: "flip", id: m.id })}
                       >
                         {you ? "You" : "Client"}
                       </button>
                       <span className="col-start-4 flex items-center justify-end gap-1">
-                        <span className="rounded-md bg-source-active px-1.5 py-0.5 text-xs font-medium text-muted">{m.source}</span>
+                        <span className="rounded-md bg-missing-bg px-1.5 py-0.5 text-xs font-medium text-muted">{m.source}</span>
                         <button
                           type="button"
                           className="inline-flex size-11 items-center justify-center rounded-md text-base text-muted hover:bg-field hover:text-ink disabled:opacity-40 pointer-fine:size-6"
@@ -502,12 +500,12 @@ export function CheckConversation({
                   );
                 })}
               </ol>
-              <div className="flex flex-wrap items-center gap-3 border-t border-line-soft bg-field px-4 py-3.5">
+              <div className="flex flex-wrap items-center gap-3 border-t border-line-soft bg-[#fcfbf9] px-4 py-3.5">
                 <p className="mr-auto text-sm text-muted">
                   {messages.length} message{messages.length === 1 ? "" : "s"} · {clientLines} from the client · {messages.length - clientLines} yours (context only)
                 </p>
                 {onAdd && (
-                  <label className={`${btnSecondary} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal ${off ? "pointer-events-none opacity-50" : ""}`}>
+                  <label className={`${btnSecondary} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink ${off ? "pointer-events-none opacity-50" : ""}`}>
                     Add another
                     <input
                       type="file"
@@ -543,7 +541,7 @@ export function CheckConversation({
 function Source({ kind, title, detail }: { kind: ConversationPart["kind"]; title: string; detail: string }) {
   return (
     <li className="flex items-center gap-3">
-      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-source-active text-missing-fg">
+      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-missing-bg text-missing-fg">
         <SourceIcon kind={kind} />
       </span>
       <span className="min-w-0">
@@ -558,7 +556,7 @@ function Source({ kind, title, detail }: { kind: ConversationPart["kind"]; title
 export function Busy({ children }: { children: ReactNode }) {
   return (
     <p role="status" aria-live="polite" className="flex items-center gap-3 text-[15px] text-body">
-      <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-teal" />
+      <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-ink" />
       {children}
     </p>
   );

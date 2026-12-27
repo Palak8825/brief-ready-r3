@@ -116,6 +116,7 @@ const REASON_RULES: ReasonRule[] = [
   { match: /^updated by the client in (R\d+)$/, label: (m) => `Updated by the client in ${m[1]}` },
   { match: "settled by you", label: "Settled by you" },
   { match: "partial answer in reply", label: "Partial answer in the client's reply" },
+  { match: /^you chose ([SR]\d+)$/, label: (m) => `You chose ${m[1]}` },
   { match: /^delegated: "(.+)"$/, label: (m) => `Recommendation requested ("${m[1]}")` },
   { match: "delegated", label: "Recommendation requested" },
   { match: /^unknown: "(.+)"$/, label: (m) => `Not decided yet ("${m[1]}")` },

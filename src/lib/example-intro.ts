@@ -7,7 +7,7 @@ import type { DraftStorage } from "./draft";
  */
 
 export const EXAMPLE_BANNER_TEXT =
-  "Example: a bakery owner's WhatsApp message. Their exact words are in 01 / Client's message; every item below cites them.";
+  "Example: a bakery owner's WhatsApp message. Their exact words are in the client's message; every item below cites them.";
 
 const bannerKey = (briefId: string) => `briefready:example-banner-dismissed:${briefId}`;
 

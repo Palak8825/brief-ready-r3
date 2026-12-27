@@ -113,7 +113,7 @@ function replyPart(ctx: TourContext): GuidedStep[] {
     {
       anchor: "proposal-card",
       title: "Proposed updates",
-      description: "Each update shows the client’s words, before and after. Accept or reject.",
+      description: "Each update shows what the brief says now and what the client’s words would change. Accept or reject.",
       tab: "reply",
       action: next,
     },
@@ -156,8 +156,8 @@ function briefPart(): GuidedStep[] {
     },
     {
       anchor: "brief-decisions",
-      title: "Key decisions",
-      description: "Each decision with its status and source. Unclear and Missing ones are still open.",
+      title: "Decisions",
+      description: "Each decision with its value, source and status. Only the client’s: anything you add is listed apart, under Your additions.",
       tab: "brief",
       action: next,
     },
@@ -170,15 +170,15 @@ function briefPart(): GuidedStep[] {
     },
     {
       anchor: "brief-questions",
-      title: "Questions for the client",
+      title: "Open questions",
       description: "The questions still open. Edit them, then Copy client message.",
       tab: "brief",
       action: next,
     },
     {
       anchor: "brief-send",
-      title: "Copy brief / PDF / .md",
-      description: "Copy or download the whole brief. Your edits are marked as yours.",
+      title: "Copy, PDF or .md",
+      description: "Copy or download the whole brief. Your additions stay marked as yours.",
       floating: true,
       tab: "brief",
       action: { kind: "finish", label: FINISH_LABEL, href: FINISH_HREF, closeLabel: "Close" },

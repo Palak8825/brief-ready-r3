@@ -1,23 +1,30 @@
 "use client";
 
+import { sourceLabel } from "@/lib/conversation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useOptionalHighlight } from "@/components/SourceHighlight";
-import { monoLabel } from "@/components/ui";
+import { card, monoLabel } from "@/components/ui";
 import { replyToneSpans, segmentToned, toneSpans, type MessageTone, type ToneSpan } from "@/lib/highlight";
-import { sourceLabel } from "@/lib/conversation";
 import type { Proposal } from "@/lib/reply";
 import { isFreelancerLine, type Sentence } from "@/lib/sentences";
 import type { BriefItem } from "@/lib/status";
 
-/** Each status has its own colour and underline style, so it reads without colour too. */
+/** Each status's highlight. Its name is on the words too (tooltip and screen-reader label), and on the item they lead to. */
 export const TONE_CLASS: Record<MessageTone, string> = {
-  confirmed: "bg-ok-bg/60 underline decoration-ok-fg decoration-2 underline-offset-4",
-  unclear: "bg-unclear-bg/60 underline decoration-unclear-fg decoration-wavy decoration-1 underline-offset-4",
-  out: "bg-out-bg/60 underline decoration-out-fg decoration-dashed decoration-2 underline-offset-4",
-  /** An original quote a reply replaced: kept visible, greyed and struck. */
-  replaced: "bg-transparent text-muted line-through decoration-muted decoration-1",
+  confirmed: "bg-ok-bg text-ok-fg",
+  unclear: "bg-unclear-bg text-unclear-fg",
+  out: "bg-out-bg text-out-fg",
+  /** A quote the client later replaced: kept visible, greyed and struck. */
+  replaced: "bg-missing-bg text-muted line-through decoration-muted decoration-1",
 };
-const TONE_NAME: Record<MessageTone, string> = { confirmed: "Confirmed", unclear: "Unclear", out: "Out of scope", replaced: "Replaced" };
+/** The selected item's words: a 2px ring in its status colour. */
+export const RING_CLASS: Record<MessageTone, string> = {
+  confirmed: "ring-2 ring-ok-dot",
+  unclear: "ring-2 ring-unclear-dot",
+  out: "ring-2 ring-out-dot",
+  replaced: "ring-2 ring-missing",
+};
+export const TONE_NAME: Record<MessageTone, string> = { confirmed: "Confirmed", unclear: "Unclear", out: "Out of scope", replaced: "Replaced" };
 
 /** The id of an item's row on the Review tab: a click on its words scrolls there. */
 export const itemRowId = (itemId: string) => `review-item-${itemId}`;
@@ -26,6 +33,16 @@ export const itemRowId = (itemId: string) => `review-item-${itemId}`;
 export const proposalCardId = (proposalId: string) => `proposal-${proposalId}`;
 
 const smooth = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Scrolls to a proposal's card and focuses it, unfolding "Reviewed" if it is in there. */
+export function showProposalCard(proposalId: string) {
+  const el = document.getElementById(proposalCardId(proposalId));
+  if (!el) return;
+  const fold = el.closest("details");
+  if (fold) fold.open = true;
+  el.scrollIntoView({ block: "center", behavior: smooth() ? "smooth" : "auto" });
+  el.focus({ preventScroll: true });
+}
 
 /** Sentences grouped into blocks: one per chat message (so "You" lines stand apart), one for a plain message. */
 function blocks(sentences: readonly Sentence[]): Sentence[][] {
@@ -42,30 +59,27 @@ function blocks(sentences: readonly Sentence[]): Sentence[][] {
  * The client's message, full width, with every verified quote coloured by its
  * item's status (toneSpans: exact offsets only, never a guess; "You" lines
  * never). On the Review tab a quote is a button that scrolls to its item, and
- * the item (or question) the visitor picked pulses here. Without a
- * SourceProvider (the landing preview) it is static.
+ * the item (or question) the visitor picked is outlined here. Without a
+ * SourceProvider (the landing walkthrough) it is static, with no card of its own.
  */
 export function ClientMessage({
   sentences,
   replySentences = [],
   items,
-  missing = [],
-  title = "01 / Client's message",
+  title = "Client's message",
   collapsible = true,
-  legend,
+  hint,
   proposals = [],
   onOpenProposal,
 }: {
   sentences: readonly Sentence[];
   replySentences?: readonly Sentence[];
   items: readonly BriefItem[];
-  /** Missing decisions, by name: "Never mentioned: …". */
-  missing?: readonly string[];
   title?: string;
-  /** At most ~35vh, scrollable, with "Show full message". */
+  /** At most ~35vh with "Show full message": scrollable beside the items; on a phone it is cut, never a scroll inside the page's scroll. */
   collapsible?: boolean;
-  /** Beside the heading: the Review tab's one-line status legend. */
-  legend?: ReactNode;
+  /** One small line under the message. */
+  hint?: ReactNode;
   /** The reply's proposals: pending or kept open (amber) and confirmations (green) are coloured in the reply. */
   proposals?: readonly Proposal[];
   /** Opens a proposal on the Client reply tab. */
@@ -88,15 +102,17 @@ export function ClientMessage({
   useLayoutEffect(() => {
     const el = box.current;
     if (!el || !collapsible) return;
-    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
-    measure();
-    const ro = new ResizeObserver(measure);
+    // It reports once by itself before the first paint. Measuring here as well made phones lay the page out twice.
+    const ro = new ResizeObserver(() => setOverflows(el.scrollHeight > el.clientHeight + 1));
     ro.observe(el);
     return () => ro.disconnect();
   }, [collapsible]);
 
   // An item or question was picked: its words scroll into view (inside the box too), unless the click came from here.
   useEffect(() => {
+    // Cut on a phone: the words may be in the hidden part, so the whole message opens.
+    const el = box.current;
+    if (active && firstLit.current && el && getComputedStyle(el).overflowY === "hidden" && firstLit.current.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom) setExpanded(true);
     if (active && active.origin !== "message") firstLit.current?.scrollIntoView({ block: "nearest", behavior: smooth() ? "smooth" : "auto" });
   }, [active]);
 
@@ -105,7 +121,7 @@ export function ClientMessage({
     const link = span.link ?? { kind: "item", id: span.itemId };
     if (link.kind === "proposal") return onOpenProposal?.(link.id);
     // A replaced quote: the line that replaced it lights up and scrolls into view here.
-    if (link.kind === "line") return api.toggle({ key: `line:${span.itemId}`, spans: [link.span], targets: [] });
+    if (link.kind === "line") return api.toggle({ key: `line:${span.itemId}`, spans: [link.span], targets: [span.itemId], origin: "message" });
     const key = `item:${link.id}`;
     if (active?.key !== key) api.toggle({ key, spans: [{ start: span.start, end: span.end }], targets: [link.id], origin: "message" });
     document.getElementById(itemRowId(link.id))?.scrollIntoView({ block: "center", behavior: smooth() ? "smooth" : "auto" });
@@ -120,21 +136,19 @@ export function ClientMessage({
 
   // The first highlighted words are the ones scrolled into view.
   const firstLitId = all.find((s) => lit.some((x) => x.start < s.end && x.end > s.start))?.id;
-  const sentence = (s: Sentence, before?: Sentence) => {
+  const sentence = (s: Sentence) => {
     const own = isFreelancerLine(s);
     // "You" lines: context only, grey, never coloured.
     const segments = segmentToned(s, own ? [] : spans, lit);
     const firstIdx = s.id === firstLitId ? segments.findIndex((x) => x.active) : -1;
     return (
       <span key={s.id} data-sentence={s.id}>
-        {/* A voice note's or bubble's source once, before its first sentence. */}
-        {(!s.source || s.source !== before?.source) && <span className="mr-1 font-mono text-[11px] text-muted select-none">{s.source ?? s.id}</span>}
+        <span className="mr-1 text-[11px] text-muted select-none">{s.source ?? s.id}</span>
         {segments.map((seg, i) => {
           const ref = i === firstIdx ? keepFirst : undefined;
-          const glow = seg.active ? `span-pulse bg-mark` : "";
           if (!seg.tone || !seg.itemId) {
             return seg.active ? (
-              <mark key={`${i}-${active?.key}`} ref={ref} className={`scroll-my-24 rounded-sm text-ink ${glow}`}>
+              <mark key={`${i}-${active?.key}`} ref={ref} className="scroll-my-24 rounded-[5px] bg-transparent box-decoration-clone text-ink ring-2 ring-ink">
                 {seg.text}
               </mark>
             ) : (
@@ -143,11 +157,11 @@ export function ClientMessage({
           }
           const span = spans.find((x) => x.itemId === seg.itemId)!;
           const replaced = span.link?.kind === "line" ? span.link : null;
-          const cls = `scroll-my-24 rounded-sm box-decoration-clone ${replaced ? "" : "text-ink"} ${TONE_CLASS[seg.tone]} ${glow}`;
+          const cls = `scroll-my-24 rounded-[5px] box-decoration-clone px-0.5 ${TONE_CLASS[seg.tone]} ${seg.active ? RING_CLASS[seg.tone] : ""}`;
           // "replaced by R1" once, after the quote's last piece; inline-block so the strike doesn't run through it.
           const tag =
             replaced && segments[i + 1]?.itemId !== seg.itemId ? (
-              <span data-replaced-by={replaced.sentenceId} className="ml-1 inline-block rounded bg-field px-1 font-mono text-[11px] leading-5 text-muted">
+              <span data-replaced-by={replaced.sentenceId} className="ml-1 inline-block rounded px-1 text-[11px] leading-5 text-muted">
                 replaced by {sourceLabel(all, replaced.sentenceId)}
               </span>
             ) : null;
@@ -163,6 +177,7 @@ export function ClientMessage({
               data-tone={seg.tone}
               data-link={span.link?.kind}
               aria-label={describe(span, seg.text)}
+              title={TONE_NAME[seg.tone]}
               className={`cursor-pointer ${cls}`}
               onClick={() => pick(span)}
               onKeyDown={(e) => {
@@ -195,26 +210,23 @@ export function ClientMessage({
               You:
             </span>
           )}
-          {b.map((s, i) => sentence(s, b[i - 1]))}
+          {b.map(sentence)}
         </p>
       );
     });
 
   return (
-    <section data-source-panel data-tour={api ? "source" : undefined} aria-labelledby={api ? "source-heading" : undefined} className="flex min-w-0 flex-col gap-2">
-      {api && (
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-          <h2 id="source-heading" className={`${monoLabel} text-muted`}>
+    <section data-source-panel data-tour={api ? "source" : undefined} aria-labelledby={api ? "source-heading" : undefined} className="min-w-0">
+      <div className={api ? `${card} overflow-hidden` : ""}>
+        {api && (
+          <h2 id="source-heading" className={`${monoLabel} px-5 pt-4 text-muted`}>
             {title}
           </h2>
-          {legend}
-        </div>
-      )}
-      <div className="rounded-xl border border-line bg-white">
+        )}
         <div
           ref={box}
           data-message-box
-          className={`flex flex-col gap-2 px-4 py-3 text-[16px] leading-7 break-words ${collapsible && !expanded ? "max-h-[35vh] overflow-y-auto" : ""}`}
+          className={`flex flex-col gap-2 ${api ? "px-5 pt-2 pb-3" : ""} text-[16px] leading-[1.85] break-words ${collapsible && !expanded ? "max-h-[35vh] overflow-y-auto max-lg:max-h-[45vh] max-lg:overflow-y-hidden" : ""}`}
         >
           {api && (
             <p aria-live="polite" className="text-sm text-muted empty:hidden">
@@ -224,7 +236,7 @@ export function ClientMessage({
           {list(sentences)}
           {replySentences.length > 0 && (
             <>
-              <h3 className="border-t border-line-soft pt-2 font-mono text-[12px] font-medium tracking-[0.08em] text-teal uppercase">Client reply</h3>
+              <h3 className="border-t border-line-soft pt-3 text-xs font-semibold tracking-[0.04em] text-muted uppercase">Client reply</h3>
               {list(replySentences)}
             </>
           )}
@@ -233,18 +245,14 @@ export function ClientMessage({
           <button
             type="button"
             aria-expanded={expanded}
-            className="w-full border-t border-line-soft px-4 py-2 text-left text-sm font-medium text-teal hover:bg-field pointer-coarse:min-h-11"
+            className="w-full border-t border-line-soft px-5 py-2 text-left text-sm font-medium text-ink hover:bg-field pointer-coarse:min-h-11"
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? "Show less" : "Show full message"}
           </button>
         )}
+        {hint && <p className="px-5 pb-4 text-xs text-muted">{hint}</p>}
       </div>
-      {missing.length > 0 && (
-        <p data-never-mentioned className="text-sm text-body">
-          <span className="font-semibold text-ink">Never mentioned:</span> {missing.join(", ")}
-        </p>
-      )}
     </section>
   );
 }

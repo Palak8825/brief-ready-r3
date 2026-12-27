@@ -197,6 +197,8 @@ export interface ReplyState {
    * `askedYou`: "Share some sample designs": asked of you, nothing in the brief changes (absent in older saves).
    */
   last: { round: number; unanswered: string[]; unverified: UnverifiedMatch[]; unused: string[]; askedYou?: string[] } | null;
+  /** Decisions taken back with "Undo", for the decision history (undo.ts). Absent until the first one. */
+  undone?: { label: string; at: string }[];
   /** Length of the reply log (replies joined by a blank line). */
   logLength: number;
   nextProposal: number;
@@ -338,6 +340,7 @@ export function addMatchResult(
     },
     logLength: state.logLength + gap + reply.length,
     nextProposal: state.nextProposal + proposals.length,
+    ...(state.undone && { undone: state.undone }),
   };
 }
 

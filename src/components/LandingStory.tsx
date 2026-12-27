@@ -1,144 +1,170 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
-import { monoLabel, Pill } from "@/components/ui";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ClientMessage } from "@/components/ClientMessage";
+import { btnSecondary, monoLabel, pageTitle, Pill } from "@/components/ui";
 import { exampleStory, type ExampleStory } from "@/lib/example-story";
 
 /** The bakery example played through, computed once from the committed fixture (no model call). */
 export const STORY: ExampleStory | null = exampleStory();
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/* Small line icons (24px grid, currentColor): decorative, the actor's name says who. */
-const ICONS: Record<"client" | "app" | "you" | "change" | "brief", ReactNode> = {
-  client: <path d="M4 5h16v11H9l-5 4z" />,
-  app: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-  you: <path d="M4 12l16-7-5 15-3.5-6.5z" />,
-  change: <path d="M5 8h12l-3-3M19 16H7l3 3" />,
-  brief: <path d="M7 3h7l4 4v14H7zM10 12h5M10 16h5" />,
-};
-
-function Icon({ kind }: { kind: keyof typeof ICONS }) {
-  return (
-    <span aria-hidden className="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-white text-teal">
-      <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-        {ICONS[kind]}
-      </svg>
-    </span>
+const REDUCED = "(prefers-reduced-motion: reduce)";
+/** Whether the walkthrough may play by itself: never on the server, without JS or with reduced motion. */
+function useMotion(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const media = window.matchMedia(REDUCED);
+      media.addEventListener("change", changed);
+      return () => media.removeEventListener("change", changed);
+    },
+    () => !window.matchMedia(REDUCED).matches,
+    () => false,
   );
 }
 
-function Quote({ children, id }: { children: ReactNode; id?: string }) {
-  return (
-    <p className="mt-1.5 rounded-lg rounded-tl-sm border border-line bg-white px-3 py-2 text-[15px] leading-relaxed text-ink">
-      “{children}”{id && <span className="ml-1.5 font-mono text-[12px] font-medium text-teal">{id}</span>}
-    </p>
-  );
-}
+const STEPS: { title: string; body: string; state: string }[] = [
+  { title: "Paste or upload", body: "A message, chat screenshots or a voice note, in English or Hinglish.", state: "Just pasted" },
+  { title: "Review what’s confirmed", body: "Every item quotes the client. What they never mentioned is listed too.", state: "Checked" },
+  { title: "Send the questions", body: "Only what’s still open, as one message you copy.", state: "Questions ready" },
+  { title: "Match their reply", body: "Paste what they answer. Each update waits for you to accept or reject it.", state: "Client replied" },
+];
 
-/** One entry of the timeline: icon, who, one line (and the words, where there are some). */
-function Entry({ icon, actor, line, children }: { icon: keyof typeof ICONS; actor: string; line: ReactNode; children?: ReactNode }) {
-  return (
-    <li className="group/entry relative flex gap-3 pb-6 last:pb-0">
-      {/* The rail between icons. */}
-      <span aria-hidden className="absolute top-9 bottom-0 left-[17px] w-px bg-line group-last/entry:hidden" />
-      <Icon kind={icon} />
-      <div className="min-w-0 flex-1 pt-1.5">
-        <p className="text-[15px] text-body">
-          <span className="font-semibold text-ink">{actor}</span> <span aria-hidden>·</span> {line}
-        </p>
-        {children}
-      </div>
-    </li>
-  );
-}
-
-/** "How it works in 30 seconds": the example run as a chat-log timeline. Every number comes from STORY. */
-export function StoryTimeline({ story = STORY }: { story?: ExampleStory | null }) {
+/**
+ * "From chat to brief": the example run in four steps, playing by itself
+ * while it is on screen (globals.css, .walk-progress: its end moves to the next
+ * step). Without JS or with reduced motion everything is shown at once. Every
+ * number and quote comes from STORY.
+ */
+export function Walkthrough({ story = STORY }: { story?: ExampleStory | null }) {
+  const motion = useMotion();
+  const [picked, setPicked] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [onScreen, setOnScreen] = useState(false);
   const section = useRef<HTMLElement | null>(null);
 
-  // The steps reveal one by one the first time the timeline scrolls into view (globals.css, [data-reveal]).
-  // Rendered visible; only here, with motion allowed, are they hidden first. No JS or reduced motion: all shown, no Replay.
   useEffect(() => {
     const el = section.current;
-    if (!el || typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    el.dataset.reveal = "armed";
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        el.dataset.reveal = "play";
-        io.disconnect();
-      },
-      { threshold: 0.2 },
-    );
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => setOnScreen(entries.at(-1)!.isIntersecting), { threshold: 0.25 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
 
-  function replay() {
-    const el = section.current;
-    if (!el) return;
-    el.dataset.reveal = "armed";
-    void el.offsetWidth; // restart the animation
-    el.dataset.reveal = "play";
-  }
-
   if (!story) return null;
-  const { counts, questions, proposals, change, brief } = story;
+  // null: every step shown at once.
+  const step = picked ?? (motion ? 0 : null);
+  const reached = (n: number) => step === null || step >= n;
+  const { analysis, counts, missing, questions, proposals, change, brief } = story;
+  // Later steps share one place in the card, so it keeps its height while it plays.
+  const panel = (n: number) => (step === null ? "" : `[grid-area:1/1] transition-opacity duration-300 ${step === n ? "" : "invisible opacity-0"}`);
+
   return (
-    <section ref={section} id="how-it-works" aria-labelledby="how-heading" data-story className="scroll-mt-6">
-      <h2 id="how-heading" className="font-display text-[26px] font-extrabold tracking-[-0.02em] text-ink">
-        How it works in 30 seconds
-      </h2>
-      <ol data-story-steps className="mt-6 flex max-w-[680px] flex-col">
-        <Entry icon="client" actor="Client" line="sends the request.">
-          <Quote>{story.request}</Quote>
-        </Entry>
-        <Entry icon="app" actor="BriefReady" line="sorts every statement and checks each quote is really in the message.">
-          <ul aria-label="Example result" className="mt-2 flex flex-wrap gap-1.5">
-            <li><Pill tone="confirmed">{counts.confirmed} Confirmed</Pill></li>
-            <li><Pill tone="unclear">{counts.unclear} Unclear</Pill></li>
-            <li><Pill tone="missing">{counts.missing} Missing</Pill></li>
-            <li><Pill tone="out">{counts.out} Out of scope</Pill></li>
-          </ul>
-        </Entry>
-        <Entry
-          icon="you"
-          actor="You"
-          line={`send ${plural(questions.ticked, "question")} as one message (${questions.drafted} drafted, you pick).`}
-        />
-        <Entry icon="client" actor="Client" line={`replies. BriefReady proposes ${plural(proposals.total, "update")}; ${proposals.clear} clear ones are accepted in one click.`}>
-          <Quote>{story.reply}</Quote>
-        </Entry>
-        <Entry icon="change" actor="BriefReady" line={<>flags: <strong className="font-semibold text-ink">this changes a decision</strong> ({change.decision}). You choose.</>}>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            <div className="rounded-lg border border-out-line bg-out-card px-3 py-2">
-              <p className={`${monoLabel} text-[11px] text-out-fg`}>Before</p>
-              <p className="text-[15px] text-ink">
-                “{change.before.quote}” <span className="font-mono text-[12px] font-medium text-teal">{change.before.sentenceId}</span>
+    <section ref={section} id="how-it-works" aria-labelledby="how-heading" data-walkthrough data-step={step === null ? "all" : step + 1} className="mx-auto w-full max-w-[1320px] scroll-mt-6 px-5 pt-20 pb-24">
+      <div className="text-center">
+        <h2 id="how-heading" className={`${pageTitle} text-[40px] leading-[1.08] sm:text-[58px]`}>
+          From chat to brief.
+        </h2>
+        <p className="mt-2 text-[17px] text-muted">One bakery owner’s message, sped up from paste to brief.</p>
+      </div>
+
+      <div className="mt-9 grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,0.53fr)_minmax(0,1fr)]">
+        <div>
+          <ol data-walkthrough-steps>
+            {STEPS.map(({ title, body }, i) => {
+              const active = step === null || step === i;
+              return (
+                <li key={title} className={`border-t ${step === i ? "border-ink" : "border-line"}`}>
+                  <button
+                    type="button"
+                    aria-current={step === i ? "step" : undefined}
+                    className={`block w-full py-4 text-left ${active ? "" : "text-muted hover:text-ink"}`}
+                    onClick={() => {
+                      setPicked(i);
+                      setPaused(true);
+                    }}
+                  >
+                    <span className="block text-[13px] font-medium text-muted">0{i + 1}</span>
+                    <span className="mt-0.5 block text-[21px] leading-snug font-semibold tracking-[-0.01em]">{title}</span>
+                    {active && <span className="mt-1.5 block min-h-[3.25em] text-[15px] leading-relaxed text-body">{body}</span>}
+                  </button>
+                  {motion && step === i && (
+                    <span aria-hidden className="mb-4 block h-0.5 overflow-hidden bg-line">
+                      <span
+                        key={i}
+                        className="walk-progress block h-full bg-ink"
+                        style={{ animationPlayState: paused || !onScreen ? "paused" : "running" }}
+                        onAnimationEnd={() => setPicked((i + 1) % STEPS.length)}
+                      />
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {motion && (
+              <button type="button" data-walkthrough-toggle className={`${btnSecondary} text-sm`} onClick={() => setPaused(!paused)}>
+                {paused ? "Play" : "Pause"}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <figure data-brief-preview className="min-w-0 rounded-[20px] border border-line bg-white p-5 shadow-[0_30px_60px_-28px_rgb(13_13_13/0.25)] sm:p-8">
+          <figcaption className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+            <span className={`${monoLabel} text-muted`}>Client’s message · WhatsApp</span>
+            <span className="text-[13px] text-muted">{STEPS[step ?? STEPS.length - 1].state}</span>
+          </figcaption>
+          {/* The Review tab's own message and colours, static: plain until step 2. */}
+          <div className={`mt-2 sm:text-[17px] [&_mark]:transition-colors [&_mark]:duration-500 ${reached(1) ? "" : "[&_mark]:bg-transparent [&_mark]:text-ink [&_mark]:no-underline"}`}>
+            <ClientMessage sentences={analysis.sentences} items={analysis.items} collapsible={false} />
+          </div>
+          <div className={`mt-4 transition-opacity duration-300 ${reached(1) ? "" : "invisible opacity-0"}`}>
+            <ul aria-label="Example result" className="flex flex-wrap gap-2">
+              <li><Pill tone="confirmed">{counts.confirmed} Confirmed</Pill></li>
+              <li><Pill tone="unclear">{counts.unclear} Unclear</Pill></li>
+              <li><Pill tone="missing">{counts.missing} Missing</Pill></li>
+              <li><Pill tone="out">{counts.out} Out of scope</Pill></li>
+            </ul>
+            <p className="mt-2.5 text-[13px] text-muted">Never mentioned: {missing.join(" · ")}</p>
+          </div>
+          <div className={`mt-5 grid gap-5 border-t pt-4 transition-colors duration-300 ${reached(2) ? "border-line" : "border-transparent"}`}>
+            <div data-panel="questions" className={panel(2)}>
+              <p className="text-[15px] font-semibold text-ink">
+                {questions.ticked} questions, one message{" "}
+                <span className="font-normal text-muted">· {questions.drafted} drafted, you pick</span>
               </p>
+              <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-body marker:text-muted">
+                {questions.texts.map((q) => (
+                  <li key={q}>{q}</li>
+                ))}
+              </ol>
             </div>
-            <div className="rounded-lg border border-ok-bg bg-white px-3 py-2">
-              <p className={`${monoLabel} text-[11px] text-ok-fg`}>After</p>
-              <p className="text-[15px] text-ink">
-                “{change.after.quote}” <span className="font-mono text-[12px] font-medium text-teal">{change.after.sentenceId}</span>
+            <div data-panel="reply" className={panel(3)}>
+              <p className="text-[15px] font-semibold text-ink">
+                The client’s reply{" "}
+                <span className="font-normal text-muted">
+                  · {proposals.total} updates proposed, {proposals.clear} clear
+                </span>
+              </p>
+              <p className="mt-2 text-[15px] text-body">One changes a decision ({change.decision}). You choose:</p>
+              <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
+                {([["Before", change.before], ["After", change.after]] as const).map(([when, said]) => (
+                  <div key={when} className="rounded-[10px] bg-field px-3 py-2">
+                    <p className={`${monoLabel} text-[11px] text-muted`}>{when}</p>
+                    <p className="text-[15px] text-ink">
+                      “{said.quote}” <span className="text-xs text-muted">{said.sentenceId}</span>
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2.5 text-[13px] text-muted">
+                Then: {brief.settled} of {brief.decisions} decisions settled.
               </p>
             </div>
           </div>
-          <p className="mt-1.5 text-sm text-muted">“Use the reply” or “Keep the original”: nothing changes until you pick.</p>
-        </Entry>
-        <Entry
-          icon="brief"
-          actor="Brief ready"
-          line={`${brief.settled} of ${brief.decisions} decisions settled, ${plural(brief.deliverables, "deliverable")}, every line traced to the client’s words.`}
-        />
-      </ol>
-      <p className="mt-5 flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
-        Example run on the built-in bakery request.
-        <button type="button" data-story-replay onClick={replay} className="inline-flex min-h-11 items-center font-medium text-teal underline-offset-2 hover:underline pointer-fine:min-h-6">
-          Replay
-        </button>
-      </p>
+        </figure>
+      </div>
     </section>
   );
 }
@@ -148,43 +174,50 @@ export const GEMINI_TERMS = "https://ai.google.dev/gemini-api/terms";
 
 /** Facts from the code: briefs.ts (localStorage), the API routes (server-side key), result-cache.ts (memory only). */
 export const PRIVACY: { title: string; body: ReactNode }[] = [
-  { title: "No account", body: "No sign-up and no login. Open the page and paste." },
   {
-    title: "Saved only in this browser",
-    body: "Briefs are kept in this browser’s local storage, not on our server. Delete any brief from My briefs at any time.",
+    title: "In your browser",
+    body: "Briefs are saved in this browser’s local storage only. Delete any of them from My briefs.",
   },
   {
-    title: "Sent to an AI service only to read it",
+    title: "On our server",
+    body: "There is no database, and nothing is written to disk: not the brief, chats, audio or screenshots. To skip repeat AI calls, results stay in memory for up to 24 hours, then are dropped. A WhatsApp chat export is opened in your browser; only the messages you check are sent.",
+  },
+  {
+    title: "AI providers",
     body: (
       <>
-        The message (or screenshot) goes to Google Gemini to be read. A voice note goes to Sarvam AI to be written out, or to Gemini if Sarvam can’t take it. The API keys stay on our server. On Gemini’s free tier,{" "}
-        <a href={GEMINI_TERMS} target="_blank" rel="noopener noreferrer" className="underline decoration-line-strong underline-offset-2 hover:text-teal">
+        Phone numbers and emails in the text are hidden in your browser first; inside a screenshot or voice note they are not. Text and screenshots go to Google Gemini, only to analyse them. Voice notes go to Sarvam AI to be written out, or to Gemini if
+        Sarvam can’t take them. On Gemini’s free tier,{" "}
+        <a href={GEMINI_TERMS} target="_blank" rel="noopener noreferrer" className="underline decoration-line-strong underline-offset-2 hover:text-ink">
           Google may use it to improve its products and people may review it
         </a>
-        , so avoid pasting confidential or personal details. Phone numbers and email addresses in the text are swapped for stand-ins before it leaves your browser and put back in your brief; the ones inside a screenshot or a voice note can’t be.
+        , so avoid pasting confidential or personal details.
       </>
     ),
-  },
-  {
-    title: "No database",
-    body: "Nothing is written to a database or to disk. To skip repeat AI calls, the server keeps results in memory for up to 24 hours, then drops them. Screenshots and voice notes aren’t kept. A WhatsApp chat export is opened in your browser; only the messages you check are sent.",
   },
 ];
 
 export function PrivacySection() {
   return (
-    <section id="privacy" aria-labelledby="privacy-heading" className="scroll-mt-6">
-      <h2 id="privacy-heading" className="font-display text-[26px] font-extrabold tracking-[-0.02em] text-ink">
-        Your client’s words stay yours
-      </h2>
-      <ul className="mt-5 grid gap-x-10 gap-y-5 sm:grid-cols-2">
-        {PRIVACY.map(({ title, body }) => (
-          <li key={title} className="flex min-w-0 flex-col gap-1">
-            <h3 className="font-display text-lg font-bold text-ink">{title}</h3>
-            <p className="text-[15px] leading-relaxed text-body">{body}</p>
-          </li>
-        ))}
-      </ul>
+    <section id="privacy" aria-labelledby="privacy-heading" className="scroll-mt-0 bg-white">
+      <div className="mx-auto grid w-full max-w-[1140px] gap-x-16 gap-y-8 px-5 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:py-24">
+        <div>
+          <h2 id="privacy-heading" className={`${pageTitle} text-[40px] leading-[1.08] sm:text-[58px]`}>
+            Your client’s words stay yours.
+          </h2>
+          <p className="mt-4 text-[17px] leading-relaxed text-muted">
+            No account, and your briefs never sit on our server. Here is exactly where your text goes, and for how long.
+          </p>
+        </div>
+        <dl className="divide-y divide-line border-y border-line">
+          {PRIVACY.map(({ title, body }) => (
+            <div key={title} className="grid gap-x-6 gap-y-1 py-5 sm:grid-cols-[120px_minmax(0,1fr)]">
+              <dt className="text-[13px] leading-[26px] font-medium text-muted">{title}</dt>
+              <dd className="text-[16px] leading-[26px] text-body">{body}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </section>
   );
 }
@@ -194,7 +227,7 @@ export function PrivacySection() {
  * the example data, not here (a test keeps digits out).
  */
 export const FAQ: [string, string][] = [
-  ["What can I paste?", "An email, chat, call notes or a two-sided WhatsApp chat. You can also add a voice note, a few screenshots or an exported WhatsApp chat, and they become one conversation. English and Hinglish both work."],
+  ["What can I paste?", "An email, a chat or call notes. You can also add a voice note, chat screenshots, or WhatsApp’s own chat export. English and Hinglish both work."],
   [
     "How do I know a requirement wasn’t made up?",
     "Every evidence-backed item quotes the client’s exact words, and code checks that quote is really in the message. No match, no “Confirmed”.",
@@ -204,34 +237,40 @@ export const FAQ: [string, string][] = [
     "Wanted but not defined, like “something modern” or “ASAP”, or said loosely, like “maybe a blog later”. Undefined ones get a question to settle them; things put off for later are listed as Later.",
   ],
   ["Will it change my brief on its own?", "No. A client reply only proposes changes. You accept or reject each one, and can undo."],
-  ["Can I send the questions straight to my client?", "Yes. Tick the ones you want and copy them as one ready-to-send message."],
+  ["Can I send the questions straight to my client?", "Yes. Tick the ones you want, then copy them as one ready-to-send message, or open them in WhatsApp or your own email app."],
   [
     "What happens when the client replies?",
     "Paste the reply. Each answer is matched to the item it settles; lines that answer nothing are set aside. If it changes a decision, you see before and after and choose.",
   ],
   ["Does it mix up my lines with the client’s?", "No. In a two-sided chat, your own lines are context only, never evidence."],
   ["Do I need an account?", "No. Briefs are saved in this browser only."],
+  [
+    "Can I use voice notes and screenshots?",
+    "Yes. Add a Hinglish or English voice note and a few chat screenshots. BriefReady writes out the voice note (Sarvam AI, or Gemini if Sarvam can’t take it), merges overlapping screenshots and lists everything in order. You fix any word before analysis, and every item shows where it came from: the voice note, or the screenshot and line. The audio is not stored.",
+  ],
   ["What can I export?", "Copy, PDF or Markdown."],
   ["Does it work for apps or design jobs?", "Websites only, for now: the checklist of decisions it checks for is a website one."],
 ];
 
 export function Faq() {
   return (
-    <section id="faq" aria-labelledby="faq-heading" className="grid scroll-mt-6 gap-x-14 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <h2 id="faq-heading" className="font-display text-[26px] leading-tight font-extrabold tracking-[-0.02em] text-ink">
-        Questions people ask first
+    <section id="faq" aria-labelledby="faq-heading" className="mx-auto w-full max-w-[800px] scroll-mt-0 px-5 py-20 lg:py-24">
+      <h2 id="faq-heading" className={`${pageTitle} text-center text-[40px] leading-[1.08] sm:text-[58px]`}>
+        Questions people ask first.
       </h2>
-      <div className="divide-y divide-line border-y border-line">
+      <div className="mt-9 divide-y divide-line border-y border-line">
         {FAQ.map(([q, a]) => (
           <details key={q} className="group">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 text-[17px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-[66px] cursor-pointer list-none items-center justify-between gap-4 py-3 text-[17px] font-medium text-ink [&::-webkit-details-marker]:hidden">
               {q}
-              {/* + when closed, × when open (the same glyph turned 45°). */}
-              <span aria-hidden className="shrink-0 font-mono text-xl leading-none text-teal transition-transform group-open:rotate-45">
+              <span aria-hidden className="shrink-0 text-xl leading-none text-muted group-open:hidden">
                 +
               </span>
+              <span aria-hidden className="hidden shrink-0 text-xl leading-none text-muted group-open:inline">
+                −
+              </span>
             </summary>
-            <p className="pb-4 text-[15px] leading-relaxed text-body">{a}</p>
+            <p className="pr-10 pb-6 text-[15px] leading-relaxed text-body">{a}</p>
           </details>
         ))}
       </div>

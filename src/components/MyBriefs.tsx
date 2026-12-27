@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { use, useEffect, useState, type FormEvent } from "react";
 import { browser } from "react-dom";
-import { btnMuted, btnPrimary, btnQuiet, btnSecondary, monoLabel, Pill, Wordmark, type Tone } from "@/components/ui";
+import { BriefsTop, StorageNote } from "@/components/BriefsShell";
+import { btnMuted, btnPrimary, btnQuiet, btnSecondary, Pill, type Tone } from "@/components/ui";
 import {
   briefScores,
   briefStatus,
@@ -27,7 +28,6 @@ import { browserStorage } from "@/lib/draft";
 export const SEARCH_FROM = 6;
 
 export const DELETE_CONFIRM = "Delete this brief? This can't be undone.";
-export const STORAGE_NOTE = "Saved only in this browser. Nothing is stored on a server.";
 
 const STATUS_TONE: Record<BriefStatus["kind"], Tone> = {
   send: "added",
@@ -88,22 +88,7 @@ export function BriefsDashboard({
 
   return (
     <div className="mx-auto flex w-full max-w-[1180px] flex-col px-[5%] pb-16 break-words">
-      <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b border-line py-6">
-        <Link href="/" className="rounded-md" aria-label="BriefReady: back to the open brief">
-          <Wordmark />
-        </Link>
-        <Link href="/?new" className={btnPrimary}>
-          New request
-        </Link>
-      </header>
-
-      <div className="flex flex-wrap items-end justify-between gap-4 pt-10">
-        <div className="flex flex-col gap-1">
-          <p className={`${monoLabel} text-teal`}>Saved in this browser</p>
-          <h1 className="font-display text-[34px] leading-tight font-extrabold tracking-[-0.02em] text-ink sm:text-[40px]">
-            My briefs{briefs.length > 0 && <span className="text-muted"> ({briefs.length})</span>}
-          </h1>
-        </div>
+      <BriefsTop count={briefs.length > 0 && <span className="text-muted"> ({briefs.length})</span>}>
         {searchable && (
           <label className="flex w-full flex-col gap-1 sm:w-72">
             <span className="text-sm font-medium text-ink">Search by title</span>
@@ -115,7 +100,7 @@ export function BriefsDashboard({
             />
           </label>
         )}
-      </div>
+      </BriefsTop>
 
       {saveError && (
         <p role="alert" className="mt-6 rounded-xl border border-out-line bg-out-card px-4 py-3 text-out-fg">
@@ -154,7 +139,7 @@ export function BriefsDashboard({
         </>
       )}
 
-      <p className="mt-12 border-t border-line pt-6 text-sm text-muted">{STORAGE_NOTE}</p>
+      <StorageNote />
     </div>
   );
 }
@@ -175,7 +160,7 @@ function BriefCard({
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const status = briefStatus(brief);
-  const { addressed, settled } = briefScores(brief);
+  const { settled } = briefScores(brief);
 
   function submitRename(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -209,7 +194,7 @@ function BriefCard({
             </button>
           </form>
         ) : (
-          <h2 className="min-w-0 flex-[1_1_12rem] font-display text-lg leading-snug font-bold text-ink">{brief.title}</h2>
+          <h2 className="min-w-0 flex-[1_1_12rem] text-lg leading-snug font-semibold text-ink">{brief.title}</h2>
         )}
         <Pill tone={STATUS_TONE[status.kind]}>{status.label}</Pill>
       </div>
@@ -218,7 +203,7 @@ function BriefCard({
         {brief.lastReplyAt && <> · Last reply {formatDay(brief.lastReplyAt)}</>}
       </p>
       <p className="font-mono text-[13px] text-body">
-        Addressed {addressed.num}/{addressed.den} · Settled {settled.num}/{settled.den}
+        {settled.num} of {settled.den} settled
       </p>
       {confirming ? (
         <div role="group" aria-label="Confirm delete" className="flex flex-wrap items-center gap-2 rounded-lg border border-out-line bg-out-card px-3 py-2 text-sm text-out-fg">

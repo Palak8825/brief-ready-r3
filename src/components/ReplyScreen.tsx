@@ -1,13 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef } from "react";
+import { RING_CLASS, showProposalCard, TONE_CLASS } from "@/components/ClientMessage";
 import { ReplyMatcher } from "@/components/ReplyMatcher";
-import { SourcePanel, SourceProvider, useHasHighlight } from "@/components/SourceHighlight";
+import { SourceProvider, useOptionalHighlight } from "@/components/SourceHighlight";
 import { SourceLabels } from "@/components/SourceLabels";
-import { btnSecondary } from "@/components/ui";
-import { wavySpans } from "@/lib/highlight";
+import { card, monoLabel } from "@/components/ui";
+import { relabel } from "@/lib/conversation";
 import type { ReplyTourCommand } from "@/lib/guided-tour";
+import { segmentToned, type ToneSpan } from "@/lib/highlight";
 import type { ReplyAction, ReplyState } from "@/lib/reply";
+import { replacedSpans, replyLineSpans } from "@/lib/reply-lines";
+import { isFreelancerLine, type Sentence } from "@/lib/sentences";
 import type { AnalyzeResponse } from "@/lib/types";
 
 export interface ReplyProps {
@@ -27,49 +31,101 @@ export interface ReplyProps {
   tourCommand?: ReplyTourCommand | null;
 }
 
+/** What the words of each colour did, as their tooltip. */
+const DID: Record<ToneSpan["tone"], string> = {
+  confirmed: "Answers or confirms",
+  out: "Changes a decision",
+  unclear: "Still vague",
+  replaced: "Replaced",
+};
+
 /**
- * The compact Source panel: beside the proposals from lg up, behind a toggle
- * on phones. A source chip clicked while it is closed opens it.
+ * The client's sentences with marks: the reply's words by what they did (a
+ * click opens their card), the request's words a reply replaces struck. The
+ * words a source chip points at get a ring.
  */
-function ReplySource({ result, replies }: { result: AnalyzeResponse; replies: ReplyState }) {
-  const [open, setOpen] = useState(false);
-  const pointedAt = useHasHighlight();
-  const shown = open || pointedAt;
-  return (
-    <aside
-      aria-label="The client’s words"
-      className="min-w-0 lg:sticky lg:top-32 lg:max-h-[calc(100vh-9rem)] lg:self-start lg:overflow-auto"
-    >
-      <button
-        type="button"
-        className={`${btnSecondary} min-h-11 w-full lg:hidden`}
-        aria-expanded={shown}
-        aria-controls="reply-source"
-        onClick={() => setOpen(!shown)}
-      >
-        {shown ? "Hide the client’s words" : "Show the client’s words (S and R)"}
-      </button>
-      <div id="reply-source" className={shown ? "mt-3 lg:mt-0" : "hidden lg:block"}>
-        <SourcePanel
-          compact
-          sentences={result.sentences}
-          wavy={wavySpans(result.sentences, result.vagueTerms, result.items)}
-          replySentences={replies.sentences}
-        />
-      </div>
-    </aside>
-  );
+function Words({ sentences, spans, struck }: { sentences: readonly Sentence[]; spans: readonly (ToneSpan & { by?: string })[]; struck?: boolean }) {
+  const active = useOptionalHighlight()?.active ?? null;
+  const lit = active?.spans ?? [];
+  const firstLit = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (active) firstLit.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [active]);
+  const firstId = sentences.find((s) => lit.some((x) => x.start < s.end && x.end > s.start))?.id;
+  const keep = (el: HTMLElement | null) => {
+    firstLit.current = el;
+  };
+
+  return sentences.map((s) => {
+    const own = isFreelancerLine(s);
+    const segments = segmentToned(s, own ? [] : spans, lit);
+    const first = s.id === firstId ? segments.findIndex((x) => x.active) : -1;
+    return (
+      <li key={s.id} data-line={s.id} className={struck ? "inline" : undefined}>
+        <span className="mr-1.5 text-[11px] text-muted select-none">
+          {s.source ?? s.id}
+          {own && " You:"}
+        </span>
+        {segments.map((seg, i) => {
+          const ref = i === first ? keep : undefined;
+          const span = seg.itemId ? spans.find((x) => x.itemId === seg.itemId) : undefined;
+          if (!span || !seg.tone)
+            return seg.active ? (
+              <mark key={i} ref={ref} className="scroll-my-24 rounded-[5px] bg-transparent box-decoration-clone text-ink ring-2 ring-ink">
+                {seg.text}
+              </mark>
+            ) : (
+              <span key={i}>{seg.text}</span>
+            );
+          const ring = seg.active ? RING_CLASS[seg.tone] : "";
+          if (struck)
+            return (
+              <span key={i} ref={ref} data-tone={seg.tone} className={`scroll-my-24 rounded-[5px] box-decoration-clone ${ring}`}>
+                <s className={seg.tone === "out" ? "text-out-fg" : "text-muted"}>{seg.text}</s>
+                {segments[i + 1]?.itemId !== seg.itemId && <span className="text-[11px] whitespace-nowrap text-muted"> → {span.by}</span>}
+              </span>
+            );
+          const proposalId = span.link?.kind === "proposal" ? span.link.id : null;
+          return (
+            // A span, not a <button>, so a long line wraps with its highlight (as in ClientMessage).
+            <span
+              key={i}
+              ref={ref}
+              role="button"
+              tabIndex={0}
+              data-source-trigger
+              data-tone={seg.tone}
+              title={DID[seg.tone]}
+              aria-label={`${DID[seg.tone]}: “${seg.text}”. Show its update`}
+              className={`scroll-my-24 cursor-pointer rounded-[5px] box-decoration-clone px-0.5 ${TONE_CLASS[seg.tone]} ${ring}`}
+              onClick={() => proposalId && showProposalCard(proposalId)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                if (proposalId) showProposalCard(proposalId);
+              }}
+            >
+              {seg.text}
+            </span>
+          );
+        })}{" "}
+      </li>
+    );
+  });
 }
 
-/** Step 3 of the bar: paste the reply, decide on each proposed update, with the client's words beside them. */
+/** Step 3 of the bar: the reply's lines and the original request on the left, the proposed updates on the right. */
 export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply: ReplyProps }) {
+  const { replies } = reply;
+  const ids = replies.sentences.map((s) => s.id);
+  const named = [...result.sentences, ...replies.sentences];
+  const replaced = replacedSpans(result.sentences, replies, result.items).map((x) => ({ ...x, by: relabel(x.by, named) }));
   return (
     <SourceProvider>
-      <SourceLabels sentences={[...result.sentences, ...reply.replies.sentences]}>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-8">
+      <SourceLabels sentences={named}>
         <ReplyMatcher
           effective={result}
-          replies={reply.replies}
+          replies={replies}
           focusRequested={reply.replyOpen}
           onFocusHandled={() => reply.onReplyOpenChange(false)}
           onMatch={reply.onMatchReply}
@@ -78,9 +134,31 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
           sampleReply={reply.sampleReply}
           onSampleFilled={reply.onSampleFilled}
           tourCommand={reply.tourCommand ?? null}
+          replyLines={
+            ids.length > 0 && (
+              <section data-reply-lines aria-labelledby="reply-lines-heading" className={`${card} flex flex-col gap-3 px-5 py-4`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 id="reply-lines-heading" className={`${monoLabel} text-muted`}>
+                    Client’s reply · {replies.sentences.some((s) => s.source) ? `${ids.length} ${ids.length === 1 ? "line" : "lines"}` : ids.length > 1 ? `${ids[0]}–${ids.at(-1)}` : ids[0]}
+                  </h2>
+                </div>
+                <ol className="flex flex-col gap-2 text-[15px] leading-relaxed text-ink">
+                  <Words sentences={replies.sentences} spans={replyLineSpans(replies, result.items)} />
+                </ol>
+              </section>
+            )
+          }
+          originalRequest={
+            <section data-original-request aria-labelledby="original-request-heading" className={`${card} flex flex-col gap-2 px-5 py-4`}>
+              <h2 id="original-request-heading" className={`${monoLabel} text-muted`}>
+                Original request
+              </h2>
+              <ol className="text-[15px] leading-relaxed text-body">
+                <Words struck sentences={result.sentences} spans={replaced} />
+              </ol>
+            </section>
+          }
         />
-        <ReplySource result={result} replies={reply.replies} />
-      </div>
       </SourceLabels>
     </SourceProvider>
   );

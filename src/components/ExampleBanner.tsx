@@ -8,10 +8,10 @@ export function ExampleBanner({ onDismiss }: { onDismiss: () => void }) {
     <aside
       data-example-banner
       aria-label="About this example"
-      className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-edit-line bg-added-bg px-3 py-1.5 text-sm text-ink print:hidden"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-line bg-white px-4 py-1 text-sm text-body print:hidden"
     >
       <p className="min-w-0 flex-[1_1_320px]">{EXAMPLE_BANNER_TEXT}</p>
-      <Link href="/?new" className="font-semibold text-teal underline underline-offset-2">
+      <Link href="/?new" className="inline-flex min-h-11 items-center gap-1 font-semibold text-ink underline underline-offset-2">
         Try your own <span aria-hidden>→</span>
       </Link>
       <button type="button" className={btnQuiet} onClick={onDismiss} aria-label="Dismiss the example note">

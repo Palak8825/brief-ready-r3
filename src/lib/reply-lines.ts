@@ -1,0 +1,66 @@
+import type { Span } from "./clause";
+import type { MessageTone, ToneSpan } from "./highlight";
+import { findContradictions, type Proposal, type ReplyState } from "./reply";
+import { isFreelancerLine, type Sentence } from "./sentences";
+import type { BriefItem } from "./status";
+
+/**
+ * The Client reply tab's left column, display only: what each reply line did,
+ * and which of the client's earlier words it replaces or would replace. Exact
+ * offsets only, as toneSpans; statuses and proposals are never changed here.
+ */
+
+/** The earlier items a waiting proposal would replace: code-detected contradictions. */
+export function changedItems(p: Proposal, items: readonly BriefItem[]): BriefItem[] {
+  return findContradictions(p, items);
+}
+
+/** Green: answers or confirms. Red: changes a decision. Amber: still vague. Null: you rejected it. */
+export function lineTone(p: Proposal, items: readonly BriefItem[]): MessageTone | null {
+  if (p.state === "rejected") return null;
+  if (p.state === "confirms") return "confirmed";
+  if (p.state === "kept_original" || p.supersedes?.length) return "out";
+  if (p.state === "kept_open") return "unclear";
+  if (p.state === "pending" && (p.innerConflict?.length || changedItems(p, items).length > 0)) return "out";
+  if (p.settledByYou) return "confirmed";
+  return p.status === "Clear" && p.kind !== "reopens" && p.kind !== "later" ? "confirmed" : "unclear";
+}
+
+/** True when the words at these offsets are exactly the quote, in one of the client's own sentences. */
+function exact(sentences: readonly Sentence[], at: Span | null, quote: string): at is Span {
+  if (!at || at.start >= at.end) return false;
+  const s = sentences.find((x) => x.start <= at.start && at.end <= x.end);
+  return !!s && !isFreelancerLine(s) && s.text.slice(at.start - s.start, at.end - s.start) === quote;
+}
+
+/** The reply's words, coloured by what they did; each leads to its proposal. */
+export function replyLineSpans(replies: Pick<ReplyState, "sentences" | "proposals">, items: readonly BriefItem[]): ToneSpan[] {
+  return replies.proposals.flatMap((p) => {
+    const tone = lineTone(p, items);
+    if (!tone) return [];
+    return (p.passages?.length ? p.passages : [p])
+      .filter((x) => exact(replies.sentences, x.offsets, x.quote))
+      .map((x) => ({ ...x.offsets, tone, itemId: `proposal:${p.id}`, link: { kind: "proposal" as const, id: p.id } }));
+  });
+}
+
+/** The request's words a reply replaced ("→ R5"), or would replace if you use it ("→ R5?"). */
+export function replacedSpans(
+  request: readonly Sentence[],
+  replies: Pick<ReplyState, "proposals">,
+  items: readonly BriefItem[],
+): (ToneSpan & { by: string })[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const out: (ToneSpan & { by: string })[] = [];
+  for (const i of items) {
+    const later = i.status === "Superseded" ? byId.get(i.supersededBy ?? "") : undefined;
+    if (later && exact(request, i.offsets, i.quote)) out.push({ ...i.offsets, tone: "replaced", itemId: i.id, by: later.sentenceId });
+  }
+  for (const p of replies.proposals) {
+    if (p.state !== "pending") continue;
+    for (const i of changedItems(p, items)) {
+      if (exact(request, i.offsets, i.quote) && !out.some((x) => x.itemId === i.id)) out.push({ ...i.offsets, tone: "out", itemId: i.id, by: `${p.sentenceId}?` });
+    }
+  }
+  return out;
+}

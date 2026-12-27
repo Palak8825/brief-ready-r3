@@ -144,10 +144,9 @@ describe("B. Accept anyway", () => {
     expect(v.effective.checklist.find((r) => r.decision === "visual_style")?.state).toBe("Settled");
     const line = v.doc.lines.find((l) => l.id === "item:RP1")!;
     expect([line.section, line.detail]).toEqual(["deliverables", 'settled by you, client said: "Something with a cutesy theme"']);
-    // A decision: its row in Key decisions, with the client's words kept.
+    // A decision: its row in Decisions, with the client's words kept.
     expect(v.markdown).toMatch(/- Visual style: .* — Settled by you · client said: “Something with a cutesy theme” \(R1; replaces S3\)/);
-    expect(v.review).toContain("FROM CLIENT REPLY · R1 · SETTLED BY YOU");
-    expect(v.review).toContain("settled by you (the client's answer was not clear)");
+    expect(v.review).toMatch(/“Something with a cutesy theme” R1 Evidence check: Exact words found ✓ .*settled by you/);
     expect(v.replyTab).toContain("Settled by you · applied to the brief");
   });
 

@@ -1,0 +1,21 @@
+/**
+ * Shared look: buttons, cards, labels, as plain strings.
+ * Targets are 44px tall on touch, a little smaller with a mouse.
+ */
+
+export const btnPrimary =
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-ink bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-40 pointer-fine:min-h-9";
+export const btnSecondary =
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line-strong bg-white px-4 text-[15px] font-medium text-ink hover:bg-field disabled:cursor-not-allowed disabled:opacity-40 pointer-fine:min-h-9";
+/** Small text button for row actions (Edit, Hide, Remove). */
+export const btnQuiet =
+  "inline-flex min-h-11 items-center rounded-full px-2 text-sm font-medium text-ink underline-offset-4 hover:underline pointer-fine:min-h-7";
+/** The same, in the muted colour (Hide, Remove, Delete). */
+export const btnMuted =
+  "inline-flex min-h-11 items-center rounded-full px-2 text-sm font-medium text-muted underline-offset-4 hover:text-ink hover:underline pointer-fine:min-h-7";
+/** Small capitals over a card or a field. */
+export const monoLabel = "text-xs font-semibold tracking-[0.04em] uppercase";
+/** A card on the canvas. */
+export const card = "rounded-xl border border-line bg-white";
+/** The serif title at the top of a page. */
+export const pageTitle = "font-serif font-normal tracking-[-0.02em] text-ink";

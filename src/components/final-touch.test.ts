@@ -47,40 +47,30 @@ describe("Out of scope is clearly red, apart from Unclear's amber, and passes WC
   });
 
   it("struck Out of scope labels use the same red, not the old rust", () => {
-    for (const f of ["ReviewScreen.tsx", "BriefScreen.tsx"]) {
-      const src = readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
-      expect(src).toContain("text-out-fg line-through decoration-out-fg");
-      expect(src).not.toContain("text-out-fg line-through decoration-rust");
-    }
+    const src = readFileSync(new URL("./BriefScreen.tsx", import.meta.url), "utf8");
+    expect(src).toContain("text-out-fg line-through decoration-out-fg");
+    expect(src).not.toContain("decoration-rust");
   });
 });
 
-describe("How it works: revealed one by one, final state without JS", () => {
+describe("From chat to brief: plays by itself only where it can", () => {
   const html = () =>
     renderToStaticMarkup(createElement(InputScreen, { text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null }));
 
-  it("server markup: every step present and visible (no data-reveal), Replay rendered but hidden by CSS until JS arms it", () => {
+  it("server markup: all four steps shown at once, nothing hidden, no Pause button until it can play", () => {
     const h = html();
-    const story = h.match(/<section[^>]*data-story="true"[^>]*>/)![0];
-    expect(story).not.toContain("data-reveal");
-    expect(h.match(/<ol data-story-steps="true"[\s\S]*?<\/ol>/)![0].match(/<li /g)).toHaveLength(6);
-    expect(h).toMatch(/<button type="button" data-story-replay="true"[^>]*>Replay<\/button>/);
-    expect(css).toMatch(/\[data-story\]:not\(\[data-reveal\]\) \[data-story-replay\] \{\s*display: none;/);
+    const walk = h.slice(h.indexOf("data-walkthrough"), h.indexOf('id="privacy"'));
+    expect(walk).toContain('data-step="all"');
+    expect(walk.match(/<ol data-walkthrough-steps="true"[\s\S]*?<\/ol>/)![0].match(/<li /g)).toHaveLength(4);
+    expect(walk).not.toContain("invisible");
+    expect(walk).not.toContain("data-walkthrough-toggle");
   });
 
-  it("the CSS: hidden only when armed; ~450 ms apart, about 3 s in all; reduced motion shows everything", () => {
-    expect(css).toMatch(/\[data-story\]\[data-reveal="armed"\] \[data-story-steps\] > li \{\s*opacity: 0;\s*transform: translateY\(8px\);/);
-    const delays = [...css.matchAll(/li:nth-child\((\d)\) \{\s*animation-delay: (\d+)ms;/g)].map((m) => [Number(m[1]), Number(m[2])]);
-    expect(delays).toEqual([[2, 450], [3, 900], [4, 1350], [5, 1800], [6, 2250]]);
-    const duration = Number(css.match(/animation: story-in (\d+)ms/)![1]);
-    expect(2250 + duration).toBeGreaterThanOrEqual(2500);
-    expect(2250 + duration).toBeLessThanOrEqual(3200);
-    expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\[data-story\] \[data-story-steps\] > li \{\s*opacity: 1 !important;\s*transform: none !important;\s*animation: none !important;/,
-    );
-    // Opacity and transform only: nothing that changes layout.
-    const armed = css.match(/\[data-reveal="armed"\][^{]*\{([^}]*)\}/)![1];
-    expect(armed).not.toMatch(/height|display|margin|padding/);
+  it("reduced motion never plays it, and the bar animates its width only by transform", () => {
+    const src = readFileSync(new URL("./LandingStory.tsx", import.meta.url), "utf8");
+    expect(src).toContain("(prefers-reduced-motion: reduce)");
+    expect(css).toMatch(/\.walk-progress \{/);
+    expect(css.match(/@keyframes walk[\w-]* \{[\s\S]*?\n\}/)![0]).toMatch(/transform: scaleX\(/);
   });
 });
 

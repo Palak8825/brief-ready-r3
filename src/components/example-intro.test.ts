@@ -80,14 +80,14 @@ describe("example banner (Review tab, example brief only)", () => {
     );
     expect(textOf(html)).toContain(EXAMPLE_BANNER_TEXT);
     expect(EXAMPLE_BANNER_TEXT).toBe(
-      "Example: a bakery owner's WhatsApp message. Their exact words are in 01 / Client's message; every item below cites them.",
+      "Example: a bakery owner's WhatsApp message. Their exact words are in the client's message; every item below cites them.",
     );
     expect(html).toMatch(/<a [^>]*href="\/\?new"[^>]*>Try your own/);
     expect(html).toContain("Dismiss");
   });
 });
 
-describe('the heading is "01 / Client\'s message"', () => {
+describe('the heading is "Client\'s message"', () => {
   it('the tour\'s step on that panel uses the same name and never the old "Source" heading', () => {
     const steps = tourSteps({ isExample: true });
     expect(steps.find((s) => s.anchor === "source")?.title).toBe(

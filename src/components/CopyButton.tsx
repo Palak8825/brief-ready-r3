@@ -7,11 +7,14 @@ import { btnPrimary, btnSecondary } from "@/components/ui";
 export function CopyButton({
   label,
   getText,
+  ariaLabel,
   primary = false,
   onCopied,
   toast,
 }: {
   label: string;
+  /** The full name when the label is short ("Copy" → "Copy brief"). */
+  ariaLabel?: string;
   getText: () => string;
   primary?: boolean;
   /** Called once the text is copied, or shown for copying by hand. */
@@ -41,11 +44,11 @@ export function CopyButton({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={primary ? `${btnPrimary} min-h-[52px] grow` : btnSecondary} onClick={copy}>
+        <button type="button" aria-label={ariaLabel} className={primary ? `${btnPrimary} grow` : btnSecondary} onClick={copy}>
           {label}
         </button>
         {!toast && (
-          <span aria-live="polite" className="text-sm font-medium text-teal empty:hidden">
+          <span aria-live="polite" className="text-sm font-medium text-ink empty:hidden">
             {copied ? "Copied" : ""}
           </span>
         )}
@@ -55,7 +58,7 @@ export function CopyButton({
         <p
           aria-live="polite"
           data-toast
-          className="fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg bg-ink px-4 py-3 text-[15px] font-medium text-paper shadow-lg empty:hidden print:hidden"
+          className="fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-ink px-4 py-3 text-[15px] font-medium text-paper shadow-lg empty:hidden print:hidden"
         >
           {copied ? toast : ""}
         </p>
@@ -67,7 +70,7 @@ export function CopyButton({
           </p>
           <textarea
             readOnly
-            aria-label={`${label} text`}
+            aria-label={`${ariaLabel ?? label} text`}
             className="min-h-40 rounded-lg border border-line-strong bg-field p-3 font-mono text-sm"
             value={fallback}
             onFocus={(e) => e.currentTarget.select()}

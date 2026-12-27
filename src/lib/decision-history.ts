@@ -44,6 +44,8 @@ export interface HistoryGroup {
 export type HistoryEntry =
   | { kind: "analysed"; title: string; at: string }
   | { kind: "copied"; title: string; at: string }
+  /** The client's message said two things and you picked one; or you took a decision back. */
+  | { kind: "choice" | "undone"; title: string; at: string }
   /** `at`: only the last reply has a timestamp (lastReplyAt). */
   | { kind: "reply"; title: string; round: number; at?: string; groups: HistoryGroup[] };
 
@@ -116,7 +118,7 @@ function groupsOf(proposals: readonly Proposal[], sentences: ReplyState["sentenc
  * grouped by outcome. messageCopiedAt is the last copy: when it is later than
  * the last reply, it is listed after that reply; otherwise it follows the analysis.
  */
-export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState): DecisionHistory {
+export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, choices: readonly { title: string; at: string }[] = []): DecisionHistory {
   const rounds = replies.texts.length;
   const replyEntries: HistoryEntry[] = Array.from({ length: rounds }, (_, i) => {
     const round = i + 1;
@@ -136,5 +138,14 @@ export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState): 
   const copied: HistoryEntry[] = brief.messageCopiedAt ? [{ kind: "copied", title: "Questions copied for the client", at: brief.messageCopiedAt }] : [];
   const copiedAfterLastReply = Boolean(brief.messageCopiedAt && brief.lastReplyAt && rounds > 0 && brief.messageCopiedAt > brief.lastReplyAt);
   const entries = copiedAfterLastReply ? [analysed, ...replyEntries, ...copied] : [analysed, ...copied, ...replyEntries];
-  return { entries, decisions: replies.proposals.length, replies: rounds };
+  const mine: HistoryEntry[] = [
+    ...choices.map((c): HistoryEntry => ({ kind: "choice", ...c })),
+    ...(replies.undone ?? []).map((u): HistoryEntry => ({ kind: "undone", title: `Taken back · ${u.label}`, at: u.at })),
+  ];
+  // Each goes after the last thing known to have happened before it.
+  for (const m of mine.sort((a, b) => a.at!.localeCompare(b.at!))) {
+    const after = entries.findLastIndex((e) => e.at !== undefined && e.at <= m.at!);
+    entries.splice(after === -1 ? entries.length : after + 1, 0, m);
+  }
+  return { entries, decisions: replies.proposals.length + choices.length, replies: rounds };
 }

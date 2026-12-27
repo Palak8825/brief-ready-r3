@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { BriefScreen, type BriefScreenProps } from "@/components/BriefScreen";
 import { briefMarkdown } from "./brief-document";
 import { ReplyScreen } from "@/components/ReplyScreen";
-import { StepBar } from "@/components/StepBar";
 import { analyzeText, matchText } from "./api-client";
 import { buildBriefDoc, EMPTY_EDITS, type BriefDoc } from "./brief-doc";
 import { EXAMPLE_ID, EXAMPLE_TITLE, headerTitle } from "./briefs";
@@ -22,10 +21,9 @@ import {
   type Proposal,
   type ReplyState,
 } from "./reply";
-import { activeStep, stepDisplay } from "./steps";
 import type { AnalyzeResponse } from "./types";
 
-/** "Accept all clear (N)", the tour steps that wait on it and on the conflict, the step bar's step 3, the example's Brief heading. */
+/** "Accept all clear (N)", the tour steps that wait on it and on the conflict, the example's Brief heading. */
 
 const briefProps = (result: AnalyzeResponse, doc: BriefDoc, title: string, replies: ReplyState = EMPTY_REPLIES): BriefScreenProps => ({
   result,
@@ -281,14 +279,14 @@ describe("the example's Brief after the tour", () => {
     t.send({ type: "primary" }); // Next: the final brief →
     expect(t.anchor).toBe("brief-summary");
     expect(t.effects.at(-1)).toEqual({ type: "switchTab", to: "brief" });
-    t.send({ type: "primary" }); // Brief step 2: Key decisions
+    t.send({ type: "primary" }); // Brief step 2: Decisions
     expect(t.anchor).toBe("brief-decisions");
 
     const effective = withReplies(analysis, t.replies);
     const doc = buildBriefDoc(effective, EMPTY_EDITS);
     const heading = headerTitle(EXAMPLE_ID, EXAMPLE_TITLE, doc);
     const md = briefMarkdown(effective, doc, { title: heading, replies: t.replies });
-    const decisions = md.slice(md.indexOf("## Key decisions"), md.indexOf("## Deliverables"));
+    const decisions = md.slice(md.indexOf("## Decisions"), md.indexOf("## Deliverables"));
     expect(decisions).toContain("- Launch date: On or before 15 Jan 2027 — Settled · “live by 15 January” (R1; replaces S1)");
     expect(decisions).toContain("- Pages: home, menu, contact — Settled · “home, menu, contact” (R3)");
     expect(decisions).toContain("- Order handling: Orders can come on WhatsApp — Settled · “Orders can come on WhatsApp” (R2)");
@@ -302,7 +300,7 @@ describe("the example's Brief after the tour", () => {
     const html = renderToStaticMarkup(createElement(BriefScreen, briefProps(effective, doc, heading, t.replies)));
     // What step 2 highlights: launch date 15 Jan 2027, Settled, from R1.
     const step2 = html.slice(html.indexOf('data-tour="brief-decisions"'), html.indexOf('data-tour="brief-deliverables"'));
-    expect(textOf(step2)).toContain("Launch date On or before 15 Jan 2027 Edit Settled “live by 15 January” (R1; replaces S1)");
+    expect(textOf(step2)).toContain("Launch date On or before 15 Jan 2027 Edit “live by 15 January” R1; replaces S1 Settled");
     expect(html).toMatch(/<h1[^>]*>Example: Website for our bakery<\/h1>|Example: Website for our bakery<\/span>/);
     expect(textOf(html)).toMatch(/15 Jan(uary)? 2027/);
     expect(md.startsWith("# Example: Website for our bakery\n")).toBe(true);
@@ -320,27 +318,5 @@ describe("Brief heading on the example", () => {
     expect(h1(renderToStaticMarkup(createElement(BriefScreen, briefProps(analysis, doc, heading))))).toBe(heading);
     const renamed = headerTitle("b1", "Rosie’s Bakes", doc);
     expect(h1(renderToStaticMarkup(createElement(BriefScreen, briefProps(analysis, doc, renamed))))).toBe("Rosie’s Bakes");
-  });
-});
-
-describe("step bar: step 3", () => {
-  it.each<[string, Parameters<typeof activeStep>[0], string, string]>([
-    ["no reply yet, message copied", { edited: true, messageCopied: true, replies: 0, pending: 0, briefOpened: false }, "active", "Paste their reply"],
-    ["updates waiting", { edited: true, messageCopied: true, replies: 1, pending: 2, briefOpened: false }, "active", "Review their reply (2 waiting)"],
-    ["Brief opened while updates wait: no ✓", { edited: true, messageCopied: true, replies: 1, pending: 1, briefOpened: true }, "next", "Review their reply (1 waiting)"],
-    ["every update decided: ✓", { edited: true, messageCopied: true, replies: 1, pending: 0, briefOpened: false }, "done", "Paste their reply"],
-    ["every update decided, Brief opened: ✓", { edited: true, messageCopied: true, replies: 1, pending: 0, briefOpened: true }, "done", "Paste their reply"],
-  ])("%s", (_name, progress, state, label) => {
-    const active = activeStep(progress);
-    expect(stepDisplay(3, active, progress.pending)).toEqual({ state, label });
-    const html = renderToStaticMarkup(createElement(StepBar, { active, onStep: () => {}, pending: progress.pending }));
-    const button = html.match(/<button[^>]*data-step="3"[\s\S]*?<\/button>/)![0];
-    expect(button).toContain(`data-state="${state}"`);
-    expect(textOf(button)).toBe(state === "done" ? `✓ ${label}` : `3 ${label}`);
-    expect(button.includes(", done")).toBe(state === "done");
-  });
-
-  it("only step 3 waits: steps 1 and 2 stay ticked", () => {
-    expect([1, 2, 3].map((s) => stepDisplay(s as 1 | 2 | 3, 4, 3).state)).toEqual(["done", "done", "next"]);
   });
 });
