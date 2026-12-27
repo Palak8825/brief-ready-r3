@@ -10,9 +10,12 @@ import type { BriefItem } from "./status";
  * offsets only, as toneSpans; statuses and proposals are never changed here.
  */
 
-/** The earlier items a waiting proposal would replace: code-detected contradictions. */
+/** The earlier items a waiting proposal would replace: code-detected contradictions, or the item a confirmation-link change names. */
 export function changedItems(p: Proposal, items: readonly BriefItem[]): BriefItem[] {
-  return findContradictions(p, items);
+  const conflicts = findContradictions(p, items);
+  if (conflicts.length > 0) return conflicts;
+  if (p.confirmation?.action !== "change" || p.status !== "Clear" || p.kind) return [];
+  return p.confirmation.targets.map((id) => items.find((i) => i.id === id)).filter((i): i is BriefItem => !!i && i.status !== "Superseded");
 }
 
 /** Green: answers or confirms. Red: changes a decision. Amber: still vague. Null: you rejected it. */

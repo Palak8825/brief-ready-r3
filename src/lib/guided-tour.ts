@@ -177,8 +177,8 @@ function briefPart(): GuidedStep[] {
     },
     {
       anchor: "brief-send",
-      title: "Copy, PDF or .md",
-      description: "Copy or download the whole brief. Your additions stay marked as yours.",
+      title: "Share, Copy, PDF or .md",
+      description: "Send the client a link to confirm, or copy and download the whole brief. Your additions stay marked as yours.",
       floating: true,
       tab: "brief",
       action: { kind: "finish", label: FINISH_LABEL, href: FINISH_HREF, closeLabel: "Close" },

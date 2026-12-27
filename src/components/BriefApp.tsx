@@ -5,13 +5,13 @@ import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
 import { AskBrief } from "@/components/AskBrief";
-import { BriefScreen } from "@/components/BriefScreen";
+import { inputPart, TAB_PARTS } from "@/components/app-parts";
 import { ExampleBanner } from "@/components/ExampleBanner";
-import { InputScreen } from "@/components/InputScreen";
+import { whenIdle } from "@/components/later-part";
 import { QuickCheckNote } from "@/components/QuickCheckNote";
 import { hideTourStep, showHint, showTourStep } from "@/components/tour";
-import { ReplyScreen } from "@/components/ReplyScreen";
 import { ReviewScreen } from "@/components/ReviewScreen";
+import { TitleOffer } from "@/components/TitleOffer";
 import { showProposalCard } from "@/components/ClientMessage";
 import { PrecomputedNote } from "@/components/ui";
 import { UndoToast } from "@/components/UndoToast";
@@ -35,7 +35,10 @@ import {
   addMatchResult,
   applyReplyAction,
   EMPTY_REPLIES,
+  isRepeatedReply,
+  REPEATED_REPLY,
   tourConflictAction,
+  timed,
   matchContext,
   withReplies,
   type ReplyAction,
@@ -45,6 +48,11 @@ import type { AnalyzeResponse } from "@/lib/types";
 import { analyzeText, ApiError, matchText } from "@/lib/api-client";
 import { askBook } from "@/lib/ask";
 import { decisionRows } from "@/lib/brief-document";
+import { suggestTitle, UNTITLED } from "@/lib/brief-title";
+import { confirmationDemo, sampleLinkId } from "@/lib/confirm-demo";
+import { precomputedAnalysis } from "@/lib/example-precomputed";
+import { reminderFor } from "@/lib/reminder";
+import { labelReply, type ReplySource } from "@/lib/reply-media";
 import { plainError } from "@/lib/errors";
 import { QUICK_CHECK_AFTER_MS } from "@/lib/quick-notice";
 import { choicesMade, withChosen } from "@/lib/conflicts";
@@ -53,6 +61,31 @@ import { decisionName } from "@/lib/copy";
 import { useScreenTitle } from "@/lib/screen-title";
 import { takeBack, undoLabel, type UndoStep } from "@/lib/undo";
 import { buildDecisionHistory, type HistoryBrief } from "@/lib/decision-history";
+import {
+  agreementOf,
+  ALREADY_APPLIED,
+  buildLinkPayload,
+  confirmUrl,
+  currentSnapshot,
+  EMPTY_CONFIRMATION,
+  isAlreadyApplied,
+  linkExpiry,
+  linkIdOf,
+  newLinkKey,
+  parseConfirmationReply,
+  readConfirmationReply,
+  replaceEarlierReply,
+  replySummary,
+  type ConfirmShare,
+  type ConfirmationState,
+} from "@/lib/confirmation";
+import { agreementRecord, linkStatus, stampReply } from "@/lib/agreement";
+import { fetchLink, isNewReply, linksToCheck, POLL_MS, replyTextOf, stopSharing, type StopResult, type StoredReply } from "@/lib/confirm-reply";
+
+const InputScreen = inputPart.Part;
+const ReplyScreen = TAB_PARTS.reply.Part;
+const BriefScreen = TAB_PARTS.brief.Part;
+export const TAB_FAILED = "That tab couldn’t load. Check your connection and try again. Nothing in your brief is lost.";
 
 const later = (ms: number) => new Promise<"slow">((resolve) => setTimeout(() => resolve("slow"), ms));
 
@@ -83,6 +116,44 @@ const timesOf = (b: HistoryBrief): HistoryBrief => ({
   ...(b.lastReplyAt && { lastReplyAt: b.lastReplyAt }),
 });
 
+/** The freelancer's name on their links ("Palak · freelance designer"), remembered in this browser. */
+const NAME_KEY = "briefready:my-name";
+
+const ANALYZING_KEY = "briefready:analyzing";
+export const INTERRUPTED = "The analysis was interrupted before it finished. Your text is still here: press Analyze to run it again.";
+
+const TAB_KEY = "briefready:tab";
+const VIEWS: readonly View[] = ["review", "reply", "brief"];
+
+/** The tab this brief was last on, in this browser tab only. */
+function readTab(briefId: string): View {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(TAB_KEY) ?? "null") as { id?: string; view?: View } | null;
+    return (saved?.id === briefId && VIEWS.find((v) => v === saved.view)) || "review";
+  } catch {
+    return "review";
+  }
+}
+function saveTab(id: string, view: View) {
+  try {
+    window.sessionStorage.setItem(TAB_KEY, JSON.stringify({ id, view }));
+  } catch {
+    // Storage blocked: a refresh opens Review.
+  }
+}
+
+/** A yes/no for this tab only: read without `on`, set or cleared with it. */
+function sessionFlag(key: string, on?: boolean): boolean {
+  try {
+    if (on === undefined) return window.sessionStorage.getItem(key) !== null;
+    if (on) window.sessionStorage.setItem(key, "1");
+    else window.sessionStorage.removeItem(key);
+  } catch {
+    // Storage blocked: only the message is lost.
+  }
+  return false;
+}
+
 /** One per page load: with storage blocked, the guided tour still auto-starts at most once per load. */
 const autoTour = createAutoTourGate();
 
@@ -105,6 +176,10 @@ export default function BriefApp() {
   const [result, setResult] = useState<AnalyzeResponse | null>(initial?.analysis ?? null);
   const [edits, setEdits] = useState<BriefEdits>(initial?.edits ?? EMPTY_EDITS);
   const [replies, setReplies] = useState<ReplyState>(initial?.replies ?? EMPTY_REPLIES);
+  // Confirmation links made for this brief, and the replies read from them (saved with the brief).
+  const [confirmation, setConfirmation] = useState<ConfirmationState>(initial?.confirmation ?? EMPTY_CONFIRMATION);
+  // Null until asked, the first time a brief is shared; "" when skipped.
+  const [myName, setMyName] = useState(() => browserStorage()?.getItem(NAME_KEY) ?? null);
   const [restored, setRestored] = useState(opening.restored);
   const [briefCount, setBriefCount] = useState(store.briefs.length);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -128,9 +203,38 @@ export default function BriefApp() {
   const [openingExample, setOpeningExample] = useState(false);
   // Example brief only: the intro banner, until dismissed (remembered per brief).
   const [bannerDismissed, setBannerDismissed] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<View>("review");
+  // Refreshed while an analysis ran: say so, with the text still in the box.
+  const [error, setError] = useState<string | null>(() => (!initial && opening.text.trim() && sessionFlag(ANALYZING_KEY) ? INTERRUPTED : null));
+  useEffect(() => void sessionFlag(ANALYZING_KEY, false), []);
+  // The offer to name an untitled brief, after its first reply: "Not now" holds until the page is closed.
+  const [titleLater, setTitleLater] = useState<string | null>(null);
+  // /?demo=confirmation: the sample client's reply, behind "Try a sample reply".
+  const [replySample, setReplySample] = useState<string | null>(null);
+  // A refresh reopens the brief on the tab it was on; opening another brief starts on Review.
+  const [view, setShownView] = useState<View>(() => (initial && !fromLink ? readTab(initial.id) : "review"));
+  useEffect(() => {
+    if (currentId) saveTab(currentId, view);
+  }, [currentId, view]);
   const [replyOpen, setReplyOpen] = useState(false);
+  const [tabFailed, setTabFailed] = useState(false);
+  // The last tab asked for: one that arrives after you went elsewhere doesn't take over.
+  const wanted = useRef<View>(view);
+
+  /** Opens a tab: at once when its code is here (it nearly always is), otherwise as soon as it has arrived. */
+  function setView(next: View, then?: () => void) {
+    wanted.current = next;
+    const show = () => {
+      if (wanted.current !== next) return;
+      setTabFailed(false);
+      setShownView(next);
+      then?.();
+    };
+    const part = next === "review" ? null : TAB_PARTS[next];
+    if (!part || part.ready()) show();
+    else part.load().then(show, () => wanted.current === next && setTabFailed(true));
+  }
+  // The rest of the app, fetched quietly once this screen is up.
+  useEffect(() => whenIdle([TAB_PARTS.reply.load, TAB_PARTS.brief.load, inputPart.load]), []);
 
   // One guided tour across the tabs: Review → Client reply → Brief. It starts by itself once per browser,
   // the first time a brief's Review tab is on screen; "How it works" runs it again from the current tab.
@@ -225,7 +329,6 @@ export default function BriefApp() {
     const step = tour.steps[tour.index];
     if (step.tab !== view) {
       // The tour moved to another tab's steps (a step there was skipped): open that tab first.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setView(step.tab);
       return;
     }
@@ -280,9 +383,9 @@ export default function BriefApp() {
   // React bails out when the outcome is unchanged, so this does not cascade.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (currentId && result) persist((s) => ({ ...updateBrief(s, currentId, { request: text, analysis: result, edits, replies }), currentId }));
+    if (currentId && result) persist((s) => ({ ...updateBrief(s, currentId, { request: text, analysis: result, edits, replies, confirmation: confirmation === EMPTY_CONFIRMATION ? undefined : confirmation }), currentId }));
     else persist((s) => ({ ...s, currentId: null, pendingRequest: text }));
-  }, [currentId, text, result, edits, replies]);
+  }, [currentId, text, result, edits, replies, confirmation]);
 
   // The analysis plus accepted reply answers: what both screens and the brief show.
   // Your pick between two statements in the message comes first: replies are read against it.
@@ -306,6 +409,7 @@ export default function BriefApp() {
     intentHandled.current = true;
     window.history.replaceState(null, "", "/");
     if (intent.example) runExample();
+    else if (intent.confirmationDemo) runConfirmationDemo();
   });
 
   /** "Check the conversation": the checked list as one chat; each sentence keeps where it came from (V1, SS2·L3, T4). */
@@ -320,6 +424,7 @@ export default function BriefApp() {
     analyzing.current = true;
     setLoading(true);
     setError(null);
+    sessionFlag(ANALYZING_KEY, true);
     try {
       // The example never calls Gemini: its committed precomputed analysis is used (live call if stale).
       const raw = await analyzeOrQuick(input);
@@ -335,6 +440,8 @@ export default function BriefApp() {
       setResult(analysis);
       setEdits(EMPTY_EDITS);
       setReplies(EMPTY_REPLIES);
+      setConfirmation(EMPTY_CONFIRMATION);
+      setReplySample(null);
       setReplyOpen(false);
       setRestored(false);
       setView("review");
@@ -343,8 +450,29 @@ export default function BriefApp() {
       setError(plainError(e));
     } finally {
       analyzing.current = false;
+      sessionFlag(ANALYZING_KEY, false);
       setLoading(false);
     }
+  }
+
+  /** The bakery example with its confirmation link already shared, and the sample client's reply behind "Try a sample reply". No AI call. */
+  function runConfirmationDemo() {
+    const analysis = precomputedAnalysis(EXAMPLE_REQUEST);
+    if (!analysis) return runExample();
+    const demo = confirmationDemo(analysis);
+    const id = briefIdFor(EXAMPLE_REQUEST);
+    persist((s) => createBrief(s, { request: EXAMPLE_REQUEST, analysis }, new Date(), id).store);
+    setCurrentId(id);
+    setBriefTitle(defaultTitle(EXAMPLE_REQUEST, analysis));
+    setText(EXAMPLE_REQUEST);
+    setResult(analysis);
+    setEdits(EMPTY_EDITS);
+    setReplies(EMPTY_REPLIES);
+    setConfirmation({ ...EMPTY_CONFIRMATION, shares: [{ version: demo.version, sentAt: new Date().toISOString(), refs: demo.refs, linkId: sampleLinkId() }] });
+    setReplySample(demo.replyText);
+    setRestored(false);
+    setReplyOpen(true);
+    setView("reply");
   }
 
   // The quick check on screen: "Run the full analysis" replaces it in place.
@@ -362,6 +490,7 @@ export default function BriefApp() {
       setResult(analysis);
       setEdits(EMPTY_EDITS);
       setReplies(EMPTY_REPLIES);
+      setConfirmation(EMPTY_CONFIRMATION);
       setUndo(null);
     } catch (e) {
       setRetryError(plainError(e));
@@ -415,17 +544,157 @@ export default function BriefApp() {
     setResult(keepSources(await analyzeText(text, fetch, name)));
     setEdits(EMPTY_EDITS);
     setReplies(EMPTY_REPLIES);
+    setConfirmation(EMPTY_CONFIRMATION);
     setUndo(null);
   }
 
-  async function matchClientReply(reply: string) {
+  /** The brief as a confirmation link would carry it now: its version and item refs. */
+  function snapshotNow() {
+    if (!effective || !doc) return null;
+    return currentSnapshot({ title: headerTitle(currentId, briefTitle, doc), analysis: effective, doc, edits, replies });
+  }
+
+  /** Your name, on your links, the client's page and the PDF: kept in this browser for every brief. */
+  function saveName(name: string) {
+    if (name === myName) return;
+    setMyName(name);
+    try {
+      browserStorage()?.setItem(NAME_KEY, name);
+    } catch {
+      // Storage full or blocked: the name is only asked again next time.
+    }
+  }
+
+  /** Share for confirmation: a new link (the brief in its fragment), remembered with its item refs. */
+  async function shareForConfirmation(from: string): Promise<{ url: string; trimmed: boolean }> {
+    const now = snapshotNow();
+    if (!now || !doc) throw new Error("No brief to share");
+    saveName(from);
+    const { payload, fragment } = await buildLinkPayload(headerTitle(currentId, briefTitle, doc), now.items, from);
+    // The same brief keeps its link id, so a copy already sent still reaches you. A link you turned off stays off.
+    const same = confirmation.shares.find((s) => s.version === payload.h && !s.revokedAt);
+    const key = same?.linkId ? same.key : newLinkKey();
+    const linkId = same?.linkId ?? linkIdOf(key!);
+    setConfirmation((prev) => ({
+      ...prev,
+      shares: [...prev.shares.filter((s) => s.version !== payload.h), { ...same, version: payload.h, sentAt: new Date().toISOString(), refs: now.refs, linkId, fragment, ...(key && { key }) }],
+    }));
+    return { url: confirmUrl(window.location.origin, fragment, linkId), trimmed: !!payload.trimmed };
+  }
+
+  /** Stop sharing: every link of this brief still out is turned off. */
+  async function stopLinks(): Promise<StopResult> {
+    const out = confirmation.shares.filter((s) => s.key && !s.revokedAt && Date.now() < linkExpiry(s.sentAt));
+    const results = await Promise.all(out.map((s) => stopSharing(s.key!)));
+    const off = new Set(out.filter((_, i) => results[i] === "ok").map((s) => s.linkId));
+    const at = new Date().toISOString();
+    if (off.size) setConfirmation((prev) => ({ ...prev, shares: prev.shares.map((s) => (off.has(s.linkId) ? { ...s, revokedAt: at } : s)) }));
+    return results.find((r) => r !== "ok") ?? "ok";
+  }
+
+  // The agreement record: stamped with the brief's version once every update in the client's reply is decided.
+  const versionNow = useMemo(
+    () => (effective && doc ? currentSnapshot({ title: headerTitle(currentId, briefTitle, doc), analysis: effective, doc, edits, replies }).version : ""),
+    [effective, doc, currentId, briefTitle, edits, replies],
+  );
+  const stamped = versionNow ? stampReply(confirmation, replies, versionNow) : confirmation;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (stamped !== confirmation) setConfirmation(stamped);
+  }, [stamped, confirmation]);
+  const record = agreementRecord(stamped, replies, versionNow);
+
+  /** The client pressed Send: their answers, read exactly like the same reply pasted by hand. */
+  const receiveLinkReply = useEffectEvent((share: ConfirmShare, stored: StoredReply) => {
+    if (!confirmation.shares.some((s) => s.linkId === share.linkId && isNewReply(stored, s))) return;
+    readLinkReply(replyTextOf(stored, share), stored.at);
+    setConfirmation((prev) => ({ ...prev, shares: prev.shares.map((s) => (s.linkId === share.linkId ? { ...s, receivedAt: stored.at } : s)) }));
+  });
+
+  // A shared brief looks for its reply: when it opens, when its tab is shown again (a client can edit
+  // their reply), and every 20 s while the tab is visible until the reply is here.
+  const links = linksToCheck(confirmation.shares);
+  const linkKey = links.map((s) => s.linkId).join(" ");
+  const waitingForReply = links.some((s) => !s.receivedAt);
+  const currentLinks = useEffectEvent(() => linksToCheck(confirmation.shares));
+  useEffect(() => {
+    if (!currentId || !linkKey) return;
+    let cancelled = false;
+    let asking = false;
+    const check = async () => {
+      if (asking || document.visibilityState !== "visible") return;
+      asking = true;
+      for (const share of currentLinks()) {
+        const { reply: stored, seenAt } = await fetchLink(share.linkId!);
+        if (cancelled) return;
+        if (seenAt && share.seenAt !== seenAt) setConfirmation((prev) => ({ ...prev, shares: prev.shares.map((s) => (s.linkId === share.linkId ? { ...s, seenAt } : s)) }));
+        if (stored) receiveLinkReply(share, stored);
+      }
+      asking = false;
+    };
+    void check();
+    const timer = waitingForReply ? setInterval(() => void check(), POLL_MS) : null;
+    const onVisible = () => void check();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      if (timer) clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [currentId, linkKey, waitingForReply]);
+
+  // The Client reply tab is open: its new reply has been seen, and the "Client replied" chip goes.
+  const lastReply = confirmation.replies.at(-1);
+  const unseen = lastReply?.viaLink && !lastReply.seen ? lastReply : null;
+  useEffect(() => {
+    if (view !== "reply" || !unseen) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setConfirmation((prev) => ({ ...prev, replies: prev.replies.map((r) => (r.viaLink && !r.seen ? { ...r, seen: true } : r)) }));
+  }, [view, unseen]);
+
+  /**
+   * A confirmation-link reply ("BriefReady confirmation · v…"), received or
+   * pasted: read by code alone, no AI call. Null when the text isn't one.
+   */
+  function readLinkReply(reply: string, receivedAt?: string): "read" | "already" | null {
+    const parsed = parseConfirmationReply(reply);
+    const now = snapshotNow();
+    if (!parsed || !now || !effective || !doc) return null;
+    if (isAlreadyApplied(parsed, replies.texts)) return "already";
+    const shown = new Map(doc.questions.map((q) => [q.id, q.text]));
+    // Edited and sent again: it takes the place of what is still undecided from the earlier copy.
+    const { state, decided } = replaceEarlierReply(parsed, replies, confirmation.replies);
+    const read = readConfirmationReply(parsed, {
+      reply,
+      effective,
+      questions: matchContext(effective, (id) => shown.get(id)),
+      shares: confirmation.shares,
+      currentVersion: now.version,
+      currentRefs: now.refs,
+      firstSentence: replies.sentences.length + 1,
+      decided,
+    });
+    const round = replies.texts.length + 1;
+    const { version, mismatch, notMatched, unsure, skipped, already } = read;
+    setUndo(null);
+    setReplies(timed(state, addMatchResult(state, effective, reply, read.result, { version, mismatch, notMatched, other: parsed.other, unsure, skipped, already, ...(receivedAt && { receivedAt }) }), receivedAt ?? new Date().toISOString()));
+    setConfirmation((prev) => ({ ...prev, replies: [...prev.replies, { ...read.record, receivedAt: receivedAt ?? new Date().toISOString(), round, ...(receivedAt && { viaLink: true }) }] }));
+    return "read";
+  }
+
+  /** A pasted reply. Returns a line to show when there was nothing to add. */
+  async function matchClientReply(reply: string, sources: readonly ReplySource[] = []): Promise<string | void> {
     if (!result || !effective || !doc) return;
+    const link = readLinkReply(reply);
+    if (link) return link === "already" ? ALREADY_APPLIED : undefined;
+    // The same reply pasted again: matching it twice would only propose everything a second time.
+    if (isRepeatedReply(reply, replies.texts)) return REPEATED_REPLY;
     const shown = new Map(doc.questions.map((q) => [q.id, q.text]));
     const questions = matchContext(effective, (id) => shown.get(id));
     if (questions.length === 0) throw new Error("There are no open questions to match this reply against.");
     const matched = await matchText(reply, questions, replies.sentences.length + 1);
     setUndo(null);
-    setReplies((prev) => addMatchResult(prev, effective, reply, matched));
+    setReplies((prev) => timed(prev, addMatchResult(prev, effective, reply, { ...matched, sentences: labelReply(matched.sentences, sources) }), new Date().toISOString()));
   }
 
   function replyAction(action: ReplyAction) {
@@ -465,6 +734,7 @@ export default function BriefApp() {
     setResult(null);
     setEdits(EMPTY_EDITS);
     setReplies(EMPTY_REPLIES);
+    setConfirmation(EMPTY_CONFIRMATION);
     setReplyOpen(false);
     setError(null);
     setRestored(false);
@@ -523,11 +793,12 @@ export default function BriefApp() {
 
   // Reply words on the Review tab: open the Client reply tab at that proposal (unfolding "Reviewed" if it is there).
   const openProposal = (id: string) => {
-    setView("reply");
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        showProposalCard(id);
-      }),
+    setView("reply", () =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          showProposalCard(id);
+        }),
+      ),
     );
   };
 
@@ -549,6 +820,32 @@ export default function BriefApp() {
       <div className="mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-24 break-words print:p-0">
         {saveNotice}
         {restoredNotice}
+        {tabFailed && (
+          <p role="alert" data-tab-failed className="mt-6 self-start rounded-xl border border-out-line bg-out-card px-4 py-3 text-out-fg print:hidden">
+            {TAB_FAILED}
+          </p>
+        )}
+        {currentId && briefTitle === UNTITLED && replies.texts.length > 0 && titleLater !== currentId && (
+          <TitleOffer key={currentId} suggested={suggestTitle(effective, doc)} onSave={renameOpenBrief} onDismiss={() => setTitleLater(currentId)} />
+        )}
+        <div role="status" className="print:hidden">
+          {unseen && view !== "reply" && (
+            <button
+              type="button"
+              data-client-replied
+              className="mt-4 inline-flex min-h-11 items-center gap-x-2.5 rounded-[22px] border border-ok-dot/40 bg-ok-bg px-4 text-left text-[15px] font-medium text-ok-fg hover:border-ok-dot pointer-fine:min-h-9"
+              onClick={() => setView("reply")}
+            >
+              <span aria-hidden className="size-2 shrink-0 rounded-full bg-ok-dot" />
+              <span>
+                Client replied · {replySummary(unseen)}{" "}
+                <span className="ml-1 whitespace-nowrap underline underline-offset-4">
+                  See the reply <span aria-hidden>→</span>
+                </span>
+              </span>
+            </button>
+          )}
+        </div>
         <div className="flex flex-col gap-4 pt-3 print:gap-0 print:pt-0">
           {view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
             <ExampleBanner
@@ -587,12 +884,13 @@ export default function BriefApp() {
               result={effective}
               reply={{
                 replies,
+                waitingForReply,
                 replyOpen,
                 onReplyOpenChange: setReplyOpen,
                 onMatchReply: matchClientReply,
                 onReplyAction: replyAction,
                 onOpenBrief: () => setView("brief"),
-                sampleReply: isExampleRequest(text) ? SAMPLE_REPLY : undefined,
+                sampleReply: replySample ?? (isExampleRequest(text) ? SAMPLE_REPLY : undefined),
                 onSampleFilled: () => sendTourEvent({ type: "sampleFilled" }),
                 tourCommand: replyCommand,
               }}
@@ -615,7 +913,17 @@ export default function BriefApp() {
                 setReplyOpen(true);
               }}
               onMessageCopied={messageWasCopied}
-              history={times ? buildDecisionHistory(times, replies, choices) : undefined}
+              history={times ? buildDecisionHistory(times, replies, choices, stamped.replies) : undefined}
+              confirmation={{
+                agreement: agreementOf(confirmation, replies),
+                onShare: shareForConfirmation,
+                ...(myName !== null && { from: myName }),
+                onName: saveName,
+                link: linkStatus(confirmation.shares),
+                reminder: reminderFor(confirmation.shares),
+                onStop: stopLinks,
+                record,
+              }}
             />
           )}
         </div>

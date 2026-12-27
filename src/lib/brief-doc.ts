@@ -96,6 +96,9 @@ export const EMPTY_EDITS: BriefEdits = {
   nextId: 1,
 };
 
+/** The brief item a line stands for: "item:I2" → "I2". */
+export const lineItemId = (lineId: string): string => lineId.replace(/^item:/, "");
+
 export const DECISION_LABELS: Record<ChecklistDecision, string> = {
   online_ordering: "Online ordering",
   order_handling: "Order handling",

@@ -1,5 +1,6 @@
 import { buildChecklist, CHECKLIST_DECISIONS, type ChecklistDecision, type ChecklistRow } from "./checklist";
 import { asksYou, conditionAndFallback, hasCondition, isDelegatedReason, isFallbackClause, isUnknownReason, SETTLED_BY_YOU_REASON, type Span } from "./clause";
+import { normaliseMessage } from "./conversation";
 import { decisionName, featureTitle, formatIsoDate, isHumanLabel, reasonLabel } from "./copy";
 import { isFiller } from "./filler";
 import { styleChoice } from "./style";
@@ -113,6 +114,11 @@ export interface ProposalDraft {
    * in R2, "20 January" in R5): the freelancer must pick one before anything applies.
    */
   innerConflict?: number[];
+  /**
+   * Read by code from a confirmation-link reply (confirmation.ts), never by the model:
+   * the line ("C3"), what the client did, and for a change the brief items it replaces.
+   */
+  confirmation?: { line: string; action: "confirm" | "change" | "answer"; targets: string[] };
 }
 
 /** One clause of a reply answer, with its own wording checks. Offsets as on ProposalDraft. */
@@ -196,12 +202,40 @@ export interface ReplyState {
    * Results of the latest reply only. `unused`: its sentences no verified match quotes.
    * `askedYou`: "Share some sample designs": asked of you, nothing in the brief changes (absent in older saves).
    */
-  last: { round: number; unanswered: string[]; unverified: UnverifiedMatch[]; unused: string[]; askedYou?: string[] } | null;
-  /** Decisions taken back with "Undo", for the decision history (undo.ts). Absent until the first one. */
-  undone?: { label: string; at: string }[];
+  last: {
+    round: number;
+    unanswered: string[];
+    unverified: UnverifiedMatch[];
+    unused: string[];
+    askedYou?: string[];
+    /** A confirmation-link reply: its version, whether the brief changed since the link, and lines that matched nothing. */
+    confirmation?: {
+      version: string;
+      mismatch: boolean;
+      notMatched: { id: string; label: string; reason: string }[];
+      other: string[];
+      /** Marked "Not sure", left unmarked, or already decided in an earlier copy of the reply (absent in older saves). */
+      unsure?: { id: string; label: string; sentenceId: string; decision?: ChecklistDecision }[];
+      skipped?: string[];
+      already?: { id: string; label: string }[];
+      /** Received from the link by itself, and when (absent: pasted). */
+      receivedAt?: string;
+    };
+  } | null;
   /** Length of the reply log (replies joined by a blank line). */
   logLength: number;
   nextProposal: number;
+  /** When each reply was read (ISO), by round. "" for one saved before times were kept. */
+  times?: string[];
+  /** Decisions taken back with "Undo", for the decision history (undo.ts). Absent until the first one. */
+  undone?: { label: string; at: string }[];
+}
+
+/** addMatchResult's state with the time of its new reply. */
+export function timed(before: ReplyState, after: ReplyState, at: string): ReplyState {
+  const times = Array.from({ length: after.texts.length }, (_, i) => before.times?.[i] ?? "");
+  times[after.texts.length - 1] = at;
+  return { ...after, times };
 }
 
 export const EMPTY_REPLIES: ReplyState = { texts: [], sentences: [], proposals: [], last: null, logLength: 0, nextProposal: 1 };
@@ -227,6 +261,7 @@ export function addMatchResult(
   analysis: Pick<AnalyzeResponse, "sentences" | "items">,
   reply: string,
   result: Pick<MatchResult, "sentences" | "proposals" | "unverified" | "unanswered" | "none">,
+  confirmation?: NonNullable<ReplyState["last"]>["confirmation"],
 ): ReplyState {
   const gap = state.texts.length ? 2 : 0;
   const offset = replyBase(analysis) + state.logLength + gap;
@@ -254,6 +289,27 @@ export function addMatchResult(
       round,
       state: "pending",
     };
+    // A confirmation-link reply, read by code: "Client confirmed" is information only (the status is unchanged);
+    // a change replaces only the item the client marked, through accept / reject (or Use the reply on a conflict).
+    if (p.confirmation?.action === "confirm") {
+      const agreed = p.confirmation.targets.map((id) => analysis.items.find((i) => i.id === id)).filter((i) => i !== undefined);
+      proposal.state = "confirms";
+      proposal.kind = "confirms";
+      proposal.agreesWith = agreed.map((i) => ({ sentenceId: i.sentenceId, quote: i.quote }));
+      proposals.push(proposal);
+      continue;
+    }
+    if (p.confirmation?.action === "change") {
+      const conflicts = findContradictions(proposal, analysis.items);
+      delete proposal.kind;
+      if (conflicts.length) proposal.kind = "changes";
+      proposal.label = delegationLabel(p) ?? (p.label || replyLabel(p, analysis.items));
+      if (proposal.launch?.target && !conflicts.length) proposal.label = launchLabel(proposal.launch);
+      const style = styleTitle(proposal);
+      if (style) proposal.label = style;
+      proposals.push(proposal);
+      continue;
+    }
     // "Not in the first version; maybe later": a note for later, never a contradiction of the v1 decision.
     if (p.kind === "later") {
       proposal.label = laterLabel(p);
@@ -301,7 +357,7 @@ export function addMatchResult(
     } else if (p.settled && conflicts.length === 0 && agrees.length === 0 && passagesOf(p).some((x) => isAdditive(x.clause))) {
       // "Actually, delivery too" on a settled decision: an added option, shown for Accept.
       proposal.kind = "refines";
-    } else if (p.settled && conflicts.length === 0) {
+    } else if (p.settled && conflicts.length === 0 && !p.confirmation) {
       if (agrees.length === 0) continue;
       proposal.state = "confirms";
       proposal.kind = "confirms";
@@ -333,10 +389,11 @@ export function addMatchResult(
       unverified: result.unverified,
       // "Hi!" or "Thanks so much" is not an unmatched answer.
       unused: result.sentences
-        .filter((s) => !isFiller(s.text) && !result.none?.includes(s.id) && !askedYou.has(s.id))
+        .filter((s) => !isFiller(s.text) && !result.none?.includes(s.id) && !askedYou.has(s.id) && !confirmation?.unsure?.some((u) => u.sentenceId === s.id))
         .map((s) => s.id)
         .filter((id) => !proposals.some((p) => passagesOf(p).some((x) => x.sentenceId === id))),
       askedYou: [...askedYou].filter((id) => !proposals.some((p) => passagesOf(p).some((x) => x.sentenceId === id))),
+      ...(confirmation && { confirmation }),
     },
     logLength: state.logLength + gap + reply.length,
     nextProposal: state.nextProposal + proposals.length,
@@ -427,6 +484,13 @@ export function passagesOf(p: ProposalDraft): Passage[] {
   ];
 }
 
+
+/** A reply that says exactly what an earlier one said (capitals, spaces, punctuation and emoji aside): nothing new to match. */
+export const REPEATED_REPLY = "You already added this reply. Nothing was added twice.";
+export function isRepeatedReply(reply: string, texts: readonly string[]): boolean {
+  const plain = (t: string) => normaliseMessage(t) || t.trim();
+  return texts.some((t) => plain(t) === plain(reply));
+}
 
 const PART_WORDS: Record<DecisionPart, RegExp> = {
   domain: /\bdomains?\b|\b[a-z0-9-]+\.(?:com|in|co\.in|co\.uk|co|net|org|io|shop|store|biz|uk)\b|\burl\b|\bweb\s*address\b/i,
@@ -1163,6 +1227,8 @@ export function isClearToAccept(p: Proposal, items: readonly BriefItem[]): boole
     p.status === "Clear" &&
     !p.innerConflict?.length &&
     !p.aiContradiction &&
+    // A change the client asked for through the link is accepted one by one, never in bulk.
+    p.confirmation?.action !== "change" &&
     findContradictions(p, items).length === 0
   );
 }
@@ -1315,6 +1381,19 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
         earlier.supersededBy = item.id;
         earlier.correctionMarker = words(p.quote, 3);
         earlier.reasons.push(`clarified by the client in ${p.sentenceId}`);
+        item.supersedes = [...(item.supersedes ?? []), id];
+      }
+    }
+    // A change asked for through the confirmation link: it replaces exactly the item the client marked.
+    if (p.confirmation?.action === "change") {
+      for (const id of p.confirmation.targets) {
+        const earlier = byId.get(id);
+        if (!earlier || earlier.status === "Superseded" || earlier.status === "Rejected") continue;
+        if (earlier.status === "OutOfScope") item.intoScope = item.status !== "OutOfScope";
+        earlier.status = "Superseded";
+        earlier.supersededBy = item.id;
+        earlier.correctionMarker = words(p.quote, 3);
+        earlier.reasons.push(`changed by the client in ${p.sentenceId}`);
         item.supersedes = [...(item.supersedes ?? []), id];
       }
     }

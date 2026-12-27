@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";
-import { AddForm, btnMuted, btnQuiet, btnSecondary, EditableText, monoLabel, pageTitle, Pill, type Tone } from "@/components/ui";
-import { EmailLink } from "@/components/EmailLink";
+import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, monoLabel, pageTitle, Pill, type Tone } from "@/components/ui";
 import { clientMessage, type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
 import {
   buildBriefDocument,
@@ -14,6 +13,7 @@ import {
   NO_VALUE,
   noAdditions,
   questionTag,
+  preparedBy,
   SCOPE_PARTS,
   SECTION_TITLE,
   sourceText,
@@ -27,11 +27,17 @@ import {
 } from "@/lib/brief-document";
 import { formatDay } from "@/lib/briefs";
 import { readiness } from "@/lib/readiness";
+import { ReminderCard } from "@/components/ReminderCard";
+import type { Reminder } from "@/lib/reminder";
 import { formatIsoDate } from "@/lib/copy";
 import { BRIEF_COPIED_TOAST, BRIEF_COPY_HINT } from "@/lib/export";
 import type { DecisionHistory, HistoryEntry, HistoryOutcome } from "@/lib/decision-history";
 import type { Sentence } from "@/lib/sentences";
 import type { AnalyzeResponse } from "@/lib/types";
+import { EDITED_AFTER, type AgreementRecord, type LinkStatus } from "@/lib/agreement";
+import type { StopResult } from "@/lib/confirm-reply";
+import { EmailLink } from "@/components/EmailLink";
+import { emailSubject, LINK_PRIVACY, LINK_TRIMMED_NOTE, MAX_FROM, shareMessage, type Agreement, type AgreementStage } from "@/lib/confirmation";
 
 type Dispatch = (action: EditAction) => void;
 
@@ -70,28 +76,265 @@ export interface BriefScreenProps {
   onMessageCopied?: () => void;
   /** How the brief got here (decision-history.ts). Shown after the document; never in Copy, PDF or .md. */
   history?: DecisionHistory;
+  /** Share for confirmation: the agreement state and the link maker. Absent: no share panel. */
+  confirmation?: {
+    agreement: Agreement;
+    onShare: (from: string) => Promise<{ url: string; trimmed: boolean }>;
+    /** Your name, as last used; "" when you skipped it, absent when you were never asked. */
+    from?: string;
+    /** A new name typed on the Brief itself. */
+    onName?: (name: string) => void;
+    /** Where the latest link stands, and how to turn it off. */
+    link?: LinkStatus | null;
+    onStop?: () => Promise<StopResult>;
+    /** What the client confirmed, and when: shown here and at the foot of every export. */
+    record?: AgreementRecord | null;
+    /** Two days without an answer: a reminder to send yourself. */
+    reminder?: Reminder | null;
+  };
 }
 
-/** "Copy · PDF · .md": every way of getting the brief out, together (the Brief tour's last step). */
-function Toolbar({ markdown, title }: { markdown: () => string; title: string }) {
+const STAGE_TONE: Record<AgreementStage, Tone> = {
+  Draft: "missing",
+  "Sent to client": "unclear",
+  "Client replied": "unclear",
+  "Partially agreed": "unclear",
+  Agreed: "confirmed",
+};
+
+/** "Turn this link off?": said before it can't be undone. */
+export const STOP_CONFIRM = "Turn this link off? Your client won’t be able to open it, and a reply still waiting on our server is deleted. Replies already here stay.";
+const STOP_FAILED: Record<Exclude<StopResult, "ok">, string> = {
+  no_storage: "This link can’t be turned off from here, because this copy of BriefReady has no reply storage set up. It still stops working by itself on the date above.",
+  failed: "Couldn’t turn the link off. Check your connection and try again.",
+};
+
+/** Where the link stands, on every visit: live with "Stop sharing", turned off, or expired. */
+function LinkLine({ link, timesBelow, onStop, onStopped }: { link: LinkStatus; /** The agreement bar under it already says them. */ timesBelow: boolean; onStop?: () => Promise<StopResult>; onStopped: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  async function stop() {
+    if (!onStop || !window.confirm(STOP_CONFIRM)) return;
+    setBusy(true);
+    setFailed(null);
+    const result = await onStop();
+    setBusy(false);
+    if (result === "ok") onStopped();
+    else setFailed(STOP_FAILED[result]);
+  }
   return (
-    <div data-tour="brief-send" className="flex flex-wrap items-center gap-2 self-start sm:self-end print:hidden">
-      <span title={BRIEF_COPY_HINT}>
-        <CopyButton label="Copy" ariaLabel="Copy brief" getText={markdown} toast={BRIEF_COPIED_TOAST} />
+    <div data-link-status={link.state} className="flex flex-wrap items-center gap-x-2 text-sm text-muted sm:self-end">
+      {!timesBelow && (
+        <>
+          <span data-link-times className="font-medium text-body">
+            {link.times}
+          </span>
+          <span aria-hidden>·</span>
+        </>
+      )}
+      <span role="status">
+        {link.waiting && "Checking for their reply… · "}
+        {link.line}
       </span>
-      <button type="button" className={btnSecondary} aria-label="Download PDF" onClick={() => printBrief(title)}>
-        PDF
-      </button>
-      <button type="button" className={btnSecondary} aria-label="Download .md" onClick={() => downloadMarkdown(title, markdown())}>
-        .md
-      </button>
+      {link.canStop && onStop && (
+        <button type="button" data-stop-sharing className={btnQuiet} disabled={busy} onClick={() => void stop()}>
+          {busy ? "Turning it off…" : "Stop sharing"}
+        </button>
+      )}
+      {failed && (
+        <span role="alert" className="basis-full text-out-fg">
+          {failed}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Your name on the link: asked the first time, editable whenever a link is open. */
+function NameField({ value, hint, focus = false, onChange }: { value: string; hint: string; focus?: boolean; onChange: (value: string) => void }) {
+  return (
+    <label className="flex w-full max-w-md flex-1 basis-64 flex-col gap-1">
+      <span className="text-sm font-medium text-ink">
+        Your name <span className="font-normal text-muted">({hint})</span>
+      </span>
+      <input
+        id="confirm-from"
+        value={value}
+        maxLength={MAX_FROM}
+        autoComplete="name"
+        autoFocus={focus}
+        placeholder="e.g. Palak · freelance designer"
+        onChange={(e) => onChange(e.target.value)}
+        className="min-h-11 w-full rounded-[10px] border border-line-strong bg-white px-3 text-base text-ink pointer-fine:min-h-9 pointer-fine:text-[15px]"
+      />
+    </label>
+  );
+}
+
+/**
+ * "Share for confirmation · Copy · PDF · .md". Sharing makes a link the client
+ * opens without an account: the brief rides in the link's fragment (after #),
+ * so it never reaches our server. The first time, it asks for your name.
+ */
+function Toolbar({ confirmation, markdown, title, onMatchReply, shareButton }: { shareButton: RefObject<HTMLButtonElement | null>; confirmation: BriefScreenProps["confirmation"]; markdown: () => string; title: string; onMatchReply?: () => void }) {
+  const [link, setLink] = useState<{ url: string; trimmed: boolean } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [name, setName] = useState(confirmation?.from ?? "");
+  // The name is part of the link: while it is typed, only the latest link counts.
+  const latest = useRef(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function share(from: string = name) {
+    if (!confirmation) return;
+    const n = ++latest.current;
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await confirmation.onShare(from);
+      if (n === latest.current) {
+        setLink(made);
+        setAsking(false);
+      }
+    } catch {
+      setError("Couldn’t make the link in this browser. Try again.");
+    } finally {
+      if (n === latest.current) setBusy(false);
+    }
+  }
+  const status = confirmation?.link;
+  return (
+    <div className="flex flex-col gap-3 print:hidden">
+      {/* The Brief tour's last step: every way of getting it out, together. */}
+      <div data-tour="brief-send" className="flex flex-wrap items-center gap-2 self-start sm:self-end">
+        {confirmation && (
+          <button
+            ref={shareButton}
+            type="button"
+            className={btnPrimary}
+            title="Your client marks each item correct or to be changed. No account needed."
+            // Never shared from this browser before: ask for the name first.
+            onClick={() => (confirmation.from === undefined && !link ? setAsking(true) : void share())}
+            disabled={busy && !link}
+          >
+            {busy && !link ? "Making the link…" : link ? "Make a fresh link" : "Share for confirmation"}
+          </button>
+        )}
+        <span title={BRIEF_COPY_HINT}>
+          <CopyButton label="Copy" ariaLabel="Copy brief" getText={markdown} toast={BRIEF_COPIED_TOAST} />
+        </span>
+        <button type="button" className={btnSecondary} aria-label="Download PDF" onClick={() => printBrief(title)}>
+          PDF
+        </button>
+        <button type="button" className={btnSecondary} aria-label="Download .md" onClick={() => downloadMarkdown(title, markdown())}>
+          .md
+        </button>
+      </div>
+      {status && <LinkLine link={status} timesBelow={!!confirmation?.record} onStop={confirmation?.onStop} onStopped={() => setLink(null)} />}
+      {confirmation?.reminder && <ReminderCard reminder={confirmation.reminder} subject={emailSubject(title)} />}
+      {asking && !link && (
+        <form
+          data-ask-name
+          aria-label="Your name for your client"
+          className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white px-5 py-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void share();
+          }}
+        >
+          <NameField focus value={name} hint="your client sees it, and it goes on the PDF" onChange={setName} />
+          <button type="submit" className={btnPrimary} disabled={busy || !name.trim()}>
+            Make the link
+          </button>
+          <button type="button" className={btnQuiet} disabled={busy} onClick={() => void share("")}>
+            Skip
+          </button>
+          <p className="basis-full text-sm text-muted">Asked once and saved in this browser. You can change it any time.</p>
+        </form>
+      )}
+      {link && (
+        <section data-confirmation aria-label="Client confirmation" className="flex flex-col gap-3 rounded-xl border border-line bg-white px-5 py-4">
+          <div className="flex">
+            <NameField
+              value={name}
+              hint="on your client’s page and the PDF"
+              onChange={(value) => {
+                setName(value);
+                void share(value);
+              }}
+            />
+          </div>
+          <label htmlFor="confirm-link" className={`${monoLabel} text-muted`}>
+            Confirmation link
+          </label>
+          <input id="confirm-link" readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-[10px] border border-line-strong bg-field px-3 py-2 text-sm text-ink" />
+          <div className="flex flex-wrap items-center gap-3">
+            <CopyButton label="Copy link" getText={() => link.url} />
+            <a data-open-as-client className={btnSecondary} href={link.url.replace("/confirm#", "/confirm?preview#")} target="_blank" rel="noopener noreferrer" title="See the page your client gets. A reply sent there arrives in this tab.">
+              Open as client <span aria-hidden className="ml-1">↗</span>
+            </a>
+            <a className={btnQuiet} href={`https://wa.me/?text=${encodeURIComponent(shareMessage(link.url))}`} target="_blank" rel="noopener noreferrer">
+              Share on WhatsApp
+            </a>
+            <EmailLink subject={emailSubject(title)} body={shareMessage(link.url)} />
+          </div>
+          <p data-link-privacy className="text-sm font-medium text-ink">
+            {LINK_PRIVACY}
+          </p>
+          {link.trimmed && <p className="text-sm text-unclear-fg">{LINK_TRIMMED_NOTE}</p>}
+          <p className="text-sm text-muted">
+            Your client sees each item beside their own words, marks it correct or to be changed, and sends one reply back. No account needed. Their reply arrives here by itself, under Client reply
+            {onMatchReply && (
+              <>
+                {" "}
+                (
+                <button type="button" className="font-medium text-ink underline-offset-2 hover:underline" onClick={onMatchReply}>
+                  open it
+                </button>
+                )
+              </>
+            )}
+            ; you accept or reject each change. If it can’t be delivered, they send you the same reply as text to paste there.
+          </p>
+        </section>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-out-fg">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The agreement record, word for word as in Copy, .md and PDF: a bar over the document on screen, at the foot of the printed page. */
+function AgreementRecordLines({ lines, stage, times, onShare, foot = false }: { lines: readonly string[]; stage?: AgreementStage; times?: string; onShare?: () => void; foot?: boolean }) {
+  if (lines.length === 0) return null;
+  const edited = lines.includes(EDITED_AFTER);
+  return (
+    <div data-agreement-record={foot ? "print" : "screen"} className={foot ? "hidden border-t border-line pt-3 text-[13px] text-body print:block" : `flex flex-col gap-1.5 rounded-xl border border-l-4 border-line bg-white px-[18px] py-3 text-[15px] text-body print:hidden ${edited ? "border-l-unclear-dot" : "border-l-ok-dot"}`}>
+      {stage && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <Pill tone={edited ? "unclear" : stage === "Agreed" ? "confirmed" : STAGE_TONE[stage]}>{stage === "Agreed" ? "Agreed by client" : stage}</Pill>
+          {times && <span className="text-sm text-muted">{times}</span>}
+        </div>
+      )}
+      {lines.map((l) => (
+        <p key={l} className={l === EDITED_AFTER ? "font-medium text-unclear-fg" : undefined}>
+          {l}
+        </p>
+      ))}
+      {edited && onShare && (
+        <button type="button" className={`${btnQuiet} -ml-2 self-start`} onClick={onShare}>
+          Share the new version
+        </button>
+      )}
     </div>
   );
 }
 
 /** The document the screen shows, and every export: one builder. */
-export function briefDocumentOf(p: Pick<BriefScreenProps, "result" | "doc" | "edits" | "title" | "date" | "replies">): BriefDocument {
-  return buildBriefDocument({ title: p.title, date: p.date, analysis: p.result, doc: p.doc, edits: p.edits, replies: p.replies });
+export function briefDocumentOf(p: Pick<BriefScreenProps, "result" | "doc" | "edits" | "title" | "date" | "replies" | "confirmation">): BriefDocument {
+  return buildBriefDocument({ title: p.title, date: p.date, analysis: p.result, doc: p.doc, edits: p.edits, replies: p.replies, by: p.confirmation?.from, agreement: p.confirmation?.record });
 }
 
 const heading = "text-[17px] font-semibold text-ink";
@@ -485,14 +728,16 @@ function DecisionHistorySection({ history }: { history: DecisionHistory }) {
  * Your notes, Original request. Download PDF prints exactly this.
  */
 export function BriefScreen(props: BriefScreenProps) {
-  const { doc, dispatch, title, onRename, pendingReplies = 0, onMatchReply, onMessageCopied } = props;
+  const { doc, dispatch, title, onRename, pendingReplies = 0, onMatchReply, onMessageCopied, confirmation } = props;
   const d = briefDocumentOf(props);
   const markdown = () => documentToMarkdown(briefDocumentOf(props));
+  const agreement = confirmation?.agreement;
+  const shareButton = useRef<HTMLButtonElement | null>(null);
   const verdict = readiness(props.result, props.edits);
 
   return (
     <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
-      <Toolbar markdown={markdown} title={d.title} />
+      <Toolbar shareButton={shareButton} confirmation={confirmation} markdown={markdown} title={d.title} onMatchReply={onMatchReply} />
       {pendingReplies > 0 && onMatchReply && (
         <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-unclear-bg px-[18px] py-1.5 text-sm font-medium text-unclear-fg print:hidden">
           {pendingReplies === 1 ? "1 proposed update is" : `${pendingReplies} proposed updates are`} waiting.
@@ -501,6 +746,16 @@ export function BriefScreen(props: BriefScreenProps) {
           </button>
         </p>
       )}
+
+      <AgreementRecordLines
+        lines={d.agreement}
+        stage={agreement?.stage}
+        times={confirmation?.link?.times}
+        onShare={() => {
+          shareButton.current?.scrollIntoView({ block: "center" });
+          shareButton.current?.click();
+        }}
+      />
 
       <div className="rounded-xl border border-line bg-white px-5 py-7 sm:px-12 sm:py-10 print:border-0 print:p-0">
         {/* Printed alone (Download PDF): no buttons or inputs. */}
@@ -512,6 +767,11 @@ export function BriefScreen(props: BriefScreenProps) {
             ) : (
               <h1 className={`${pageTitle} text-[34px] leading-[1.1] sm:text-[42px]`}>{title}</h1>
             )}
+            {d.by && (
+              <p data-prepared-by className="text-[15px] text-muted">
+                {confirmation?.onName ? <EditableText value={preparedBy(d.by)} editValue={d.by} label="Your name" onSave={confirmation.onName} /> : preparedBy(d.by)}
+              </p>
+            )}
             <p className="flex flex-wrap gap-2">
               <Pill tone="confirmed">
                 {d.settled.num} of {d.settled.den} decisions settled
@@ -522,6 +782,14 @@ export function BriefScreen(props: BriefScreenProps) {
               <span data-readiness={verdict.ready ? "ready" : "blocked"} title={verdict.ready ? undefined : `Still open: ${verdict.blockers.map((b) => b.name).join(", ")}`}>
                 <Pill tone={verdict.ready ? "confirmed" : "unclear"}>{verdict.label}</Pill>
               </span>
+              {agreement && (
+                <span data-agreement className="print:hidden">
+                  <Pill wrap tone={STAGE_TONE[agreement.stage]}>
+                    {agreement.stage}
+                    {agreement.detail && <span data-agreement-detail>&nbsp;· {agreement.detail}</span>}
+                  </Pill>
+                </span>
+              )}
             </p>
           </header>
 
@@ -576,7 +844,7 @@ export function BriefScreen(props: BriefScreenProps) {
 
           <Section id="questions" tour="brief-questions">
             {d.questions.length === 0 ? (
-              <Empty>{d.openQuestions === 0 ? "No questions left." : "No questions are ticked. Tick some on the Review tab."}</Empty>
+              <Empty>{d.openQuestions === 0 ? "No questions left. Share the brief for confirmation next." : "No questions are ticked. Tick some on the Review tab."}</Empty>
             ) : (
               <ol className="flex flex-col">
                 {d.questions.map((q, i) => (
@@ -640,6 +908,7 @@ export function BriefScreen(props: BriefScreenProps) {
             </section>
           )}
 
+          <AgreementRecordLines lines={d.agreement} foot />
         </article>
 
         {/* In the same card, but outside what Download PDF prints; Copy and .md never include it. */}

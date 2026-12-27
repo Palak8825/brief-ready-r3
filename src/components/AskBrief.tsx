@@ -282,7 +282,7 @@ function Found({ found, actions }: { found: TopicResult; actions: Actions }) {
           {found.lines.map((l) => (
             <li key={l.id} className="border-l-2 border-line-strong pl-3 text-[15px] leading-relaxed">
               <span className={l.replaced ? "text-muted line-through" : "text-ink"}>“{l.text}”</span> <Chip line={l} onOpen={actions.openLine} />
-              <span className="block text-[13px] text-muted">{[l.date && `added ${l.date}`, found.notes[l.id]].filter(Boolean).join(" · ")}</span>
+              <span className="block text-[13px] text-muted">{[l.date && `added ${l.date}`, l.viaLink && "from the confirmation link", found.notes[l.id]].filter(Boolean).join(" · ")}</span>
             </li>
           ))}
         </ul>

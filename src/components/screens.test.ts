@@ -318,7 +318,7 @@ describe("guided tour", () => {
     // inputs go by CSS, and a tick box prints as ☐/☑.
     expect(html).toMatch(/print:border-0 print:p-0"><article data-print-brief="true" data-tour="brief"/);
     expect(html).not.toContain("<aside");
-    expect(html).toMatch(/<div data-tour="brief-send" class="[^"]*print:hidden/);
+    expect(html).toMatch(/<div class="[^"]*print:hidden[^"]*"><div data-tour="brief-send"/);
     expect(html).toContain('<span aria-hidden="true" class="hidden print:inline">☐</span>');
     const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", view: "brief", onView: () => {}, onNewRequest: () => {} })));
     expect(header).toContain("New request");
@@ -776,7 +776,7 @@ describe("client reply (2E)", () => {
 
   it("next-step states: an empty reply box invites the reply; once every update is handled, it points to the Brief tab", async () => {
     const empty = review(bakery(), EMPTY_REPLIES);
-    expect(empty).toContain("Sent your questions? When the client answers, paste the reply here. Nothing changes in the brief until you accept each one.");
+    expect(empty).toContain("Sent your questions? When the client answers, paste the reply here, or add their voice note or a screenshot. Nothing changes in the brief until you accept each one.");
     expect(empty).not.toContain("All updates reviewed.");
 
     const { a, state } = await matched("15 January works for us.", [{ questionId: "launch_date", sentenceId: "R1", quote: "15 January works for us" }]);
@@ -893,7 +893,7 @@ describe("My briefs dashboard", () => {
     expect(html).toMatch(/<a[^>]*href="\/\?new"[^>]*>Paste a client message<\/a>/);
     expect(html).toMatch(/<a[^>]*href="\/\?example"[^>]*>Try the example<\/a>/);
     expect(text).toContain(STORAGE_NOTE);
-    expect(STORAGE_NOTE).toBe("Saved only in this browser. Nothing is stored on a server.");
+    expect(STORAGE_NOTE).toBe("Your briefs are saved only in this browser. Our server keeps only a client’s reply to a confirmation link, or a note that you turned the link off, for up to 7 days.");
   });
 
   it("each card: title, created/updated, how many settled, the status chip, Open · Duplicate · Rename · Delete", () => {
