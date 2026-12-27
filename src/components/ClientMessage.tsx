@@ -3,7 +3,7 @@
 import { sourceLabel } from "@/lib/conversation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useOptionalHighlight } from "@/components/SourceHighlight";
-import { card, monoLabel } from "@/components/ui";
+import { card, InfoTip, monoLabel } from "@/components/ui";
 import { replyToneSpans, segmentToned, toneSpans, type MessageTone, type ToneSpan } from "@/lib/highlight";
 import type { Proposal } from "@/lib/reply";
 import { markedLines } from "@/lib/reply-lines";
@@ -79,7 +79,7 @@ export function ClientMessage({
   title?: string;
   /** At most 45vh with "Show full message": cut, never a scroll inside the page's scroll. */
   collapsible?: boolean;
-  /** One small line under the message. */
+  /** Behind the (i) beside the title. */
   hint?: ReactNode;
   /** The reply's proposals: pending or kept open (amber) and confirmations (green) are coloured in the reply. */
   proposals?: readonly Proposal[];
@@ -221,16 +221,23 @@ export function ClientMessage({
 
   return (
     <section data-source-panel data-tour={api ? "source" : undefined} aria-labelledby={api ? "source-heading" : undefined} className="min-w-0">
-      <div className={api ? `${card} overflow-hidden` : ""}>
+      <div className={api ? card : ""}>
         {api && (
-          <h2 id="source-heading" className={`${monoLabel} px-5 pt-4 text-muted`}>
-            {title}
-          </h2>
+          <div className="flex items-center gap-1 px-5 pt-3">
+            <h2 id="source-heading" className={`${monoLabel} text-muted`}>
+              {title}
+            </h2>
+            {hint && (
+              <InfoTip label="How to use this message" align="left">
+                {hint}
+              </InfoTip>
+            )}
+          </div>
         )}
         <div
           ref={box}
           data-message-box
-          className={`flex flex-col gap-2 ${api ? "px-5 pt-2 pb-3" : ""} text-[16px] leading-[1.85] break-words ${collapsible && !expanded ? "max-h-[45vh] overflow-y-hidden" : ""}`}
+          className={`flex flex-col gap-2 ${api ? "px-5 pt-1 pb-4" : ""} text-[16px] leading-[1.85] break-words ${collapsible && !expanded ? "max-h-[45vh] overflow-y-hidden" : ""}`}
         >
           {api && (
             <p aria-live="polite" className="text-sm text-muted empty:hidden">
@@ -249,13 +256,12 @@ export function ClientMessage({
           <button
             type="button"
             aria-expanded={expanded}
-            className="w-full border-t border-line-soft px-5 py-2 text-left text-sm font-medium text-ink hover:bg-field pointer-coarse:min-h-11"
+            className="w-full rounded-b-xl border-t border-line-soft px-5 py-2 text-left text-sm font-medium text-ink hover:bg-field pointer-coarse:min-h-11"
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? "Show less" : "Show full message"}
           </button>
         )}
-        {hint && <p className="px-5 pb-4 text-xs text-muted">{hint}</p>}
       </div>
     </section>
   );

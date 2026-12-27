@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 // prefetch={false} on every link here: a client on a phone shouldn't download the freelancer's app.
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
-import { btnPrimary, btnQuiet, btnSecondary, monoLabel, pageTitle, Pill, Wordmark, type Tone } from "@/components/ui";
+import { btnPrimary, btnQuiet, btnSecondary, InfoTip, monoLabel, pageTitle, Pill, Wordmark, type Tone } from "@/components/ui";
 import { answersFrom, isTurnedOff, MAX_ANSWER_CHARS, REPLY_TTL_DAYS, reportSeen, sendAnswers } from "@/lib/confirm-send";
 import {
   buildReplyText,
@@ -547,8 +547,13 @@ export default function ConfirmPage() {
               {error}
             </p>
           )}
-          <p className="px-1 text-sm leading-relaxed text-muted">
-            The summary is inside this link, not stored on our server. Only your name, your reply and the time you first opened this are kept, for up to {REPLY_TTL_DAYS} days, so {inSentence} can read them.{" "}
+          <div className="flex items-start gap-1 px-1 text-sm leading-relaxed text-muted">
+            <p>We keep your name and reply for up to {REPLY_TTL_DAYS} days.</p>
+            <InfoTip label="What is kept">
+              The summary is inside this link, not stored on our server. Only your name, your reply and the time you first opened this are kept, for up to {REPLY_TTL_DAYS} days, so {inSentence} can read them.
+            </InfoTip>
+          </div>
+          <p className="px-1 text-sm">
             <Link prefetch={false} href="/?new" className="text-ink underline underline-offset-2">
               What is BriefReady?
             </Link>

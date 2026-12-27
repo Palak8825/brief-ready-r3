@@ -58,9 +58,6 @@ export function LandingShell() {
         <LandingHeader />
         <div className="mx-auto flex w-full max-w-[1000px] flex-col items-center px-5 pt-10 text-center sm:pt-14">
           <LandingHeadline />
-          <p role="status" className="sr-only">
-            Loading…
-          </p>
           <div aria-hidden className="mt-8 min-h-[405px] sm:min-h-[290px] w-full max-w-[720px] rounded-[20px] border border-line bg-white" />
         </div>
       </div>

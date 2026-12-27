@@ -3,7 +3,7 @@
 import { Fragment, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";
-import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, monoLabel, pageTitle, Pill, type Tone } from "@/components/ui";
+import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, InfoTip, monoLabel, pageTitle, Pill, type Tone } from "@/components/ui";
 import { messageIn } from "@/lib/hinglish";
 import { type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
 import {
@@ -837,7 +837,7 @@ export function BriefScreen(props: BriefScreenProps) {
             id="summary"
             className="relative"
             tour="brief-summary"
-            aside={!d.summary.edited && <span className="text-[13px] text-muted print:hidden">Written by code from settled facts only; it updates as the brief does.</span>}
+            aside={!d.summary.edited && <span className="print:hidden"><InfoTip label="Who writes the summary" align="left">Written by code from settled facts only; it updates as the brief does.</InfoTip></span>}
           >
             <Summary d={d} dispatch={dispatch} />
           </Section>

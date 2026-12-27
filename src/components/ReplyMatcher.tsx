@@ -9,7 +9,7 @@ import { DecideForm } from "@/components/DecideForm";
 import { ReplyMedia, useReplyMedia } from "@/components/ReplyMedia";
 import { SourceButton } from "@/components/SourceHighlight";
 import { useRelabel, useSourceLabel } from "@/components/SourceLabels";
-import { btnMuted, btnPrimary, btnSecondary, card, monoLabel, Pill } from "@/components/ui";
+import { btnMuted, btnPrimary, btnSecondary, card, InfoTip, monoLabel, Pill } from "@/components/ui";
 import type { ReplySource } from "@/lib/reply-media";
 import { decisionName, formatIsoDate, primaryReason, reasonLabel, reasonLabels } from "@/lib/copy";
 import {
@@ -604,12 +604,12 @@ export function ReplyMatcher({
         <h2 id={last ? "paste-heading" : "reply-heading"} className={last ? `${monoLabel} text-muted` : "text-lg font-semibold text-ink"}>
           {last ? "Paste another reply" : "Client reply"}
         </h2>
-        <p className="text-sm leading-relaxed text-body">
-          {last
-            ? "Paste what the client wrote back, or add their voice note or a screenshot. BriefReady matches it against the open questions and proposes updates. "
-            : "Sent your questions? When the client answers, paste the reply here, or add their voice note or a screenshot. "}
-          Nothing changes in the brief until you accept each one.
-        </p>
+        <div className="flex items-start gap-1">
+          <p className="text-sm leading-relaxed text-body">
+            {last ? "Paste their reply, or add a voice note or a screenshot." : "Sent your questions? When the client answers, paste the reply here, or add their voice note or a screenshot."} Nothing changes in the brief until you accept each one.
+          </p>
+          <InfoTip label="What happens to the reply">BriefReady matches it against the open questions and proposes updates.</InfoTip>
+        </div>
         {last && (
           <p className="text-sm text-muted">
             {replies.texts.length === 1 ? "1 reply matched" : `${replies.texts.length} replies matched`}
@@ -684,9 +684,13 @@ export function ReplyMatcher({
             </button>
           </div>
         )}
-        <p className="text-sm text-muted">
-          The reply is sent to Google Gemini, like the original request; a voice note goes to Sarvam AI to be written out. Audio and images aren’t stored. Phone numbers and emails in the text are hidden first. Don’t paste confidential details. A reply from your sign-off link is read in this browser, with no AI call.
-        </p>
+        {/* Who gets the words stays in sight; the details are one tap away. */}
+        <div className="flex items-start gap-1 text-sm text-muted">
+          <p>Sent to Google Gemini; voice notes go to Sarvam AI. Don’t paste confidential details.</p>
+          <InfoTip label="Privacy of the reply">
+            Audio and images aren’t stored. Phone numbers and emails in the text are hidden first. A reply from your sign-off link is read in this browser, with no AI call.
+          </InfoTip>
+        </div>
       </div>
     </section>
   );
