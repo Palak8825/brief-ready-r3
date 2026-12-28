@@ -87,7 +87,7 @@ describe("the evidence check says what happened to the item, and never more", ()
   it("Confirmed, hedged, ruled out, and a quote that isn't there", () => {
     expect(line("Pages", a)).toBe("Exact words found ✓ · no hedging · AI review: kept");
     expect(line("Blog", a)).toMatch(/^Exact words found ✓ · deferred by client/);
-    expect(line("No online payments", a)).toBe("Exact words found ✓ · clear “no” in the wording");
+    expect(line("Online payments", a)).toBe("Exact words found ✓ · clear “no” in the wording");
     expect(line("Invented", a)).toBe("words not found in the message");
   });
 

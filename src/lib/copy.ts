@@ -62,6 +62,20 @@ export function titleFor(decision: Decision, label: string | null | undefined): 
   return isHumanLabel(label) ? label.trim().replace(/(fulfil)l(ment)/gi, "$1$2") : decision === "other" ? "Something else" : DECISION_NAMES[decision];
 }
 
+/** "Not now", "Not only X", "No more than 5 pages": the "no" belongs to the words after it. */
+const NOT_A_REFUSAL = /^(?:no|not)\s+(?:now|yet|sure|only|just|more|less|longer|later|one|idea|thanks|needed|required|wanted|included|applicable)\b/i;
+/**
+ * The name of something the client ruled out, without the refusal: every
+ * screen already says "Not included", and "Not included: No online payments"
+ * would say the opposite. The client's quote keeps their "no".
+ */
+export function ruledOutLabel(label: string): string {
+  if (NOT_A_REFUSAL.test(label)) return label;
+  const rest = label.replace(/^(?:no|not|without|(?:(?:we|i)\s+)?(?:do\s+not|don['’]t|does\s+not|doesn['’]t)\s+(?:want|need))\s+(?:(?:any|an?|the)\s+)?/i, "");
+  const name = rest === label ? label : rest.replace(/\s+(?:needed|required|wanted|please)[.!]?$/i, "").trim();
+  return name.length > 1 && name !== label ? name[0].toUpperCase() + name.slice(1) : label;
+}
+
 /** Words that open a request rather than name the thing ("it would be nice if they could …"). */
 const LEAD_WORDS = new Set(
   ("a an the it its this that these those we we'd we'll i i'd i'm you they them our their your customers people users students clients " +
