@@ -210,7 +210,7 @@ export function createBrief(
 }
 
 /** The judges' demos other than the bakery: one saved brief each, however often they are opened. */
-export const DEMO_IDS = { cafe: "example-cafe-logo", mixed: "example-mixed" } as const;
+export const DEMO_IDS = { cafe: "example-cafe-logo", mixed: "example-mixed", app: "example-gym-app", logo: "example-chai-tapri-logo" } as const;
 const FIXED_IDS: ReadonlySet<string> = new Set([EXAMPLE_ID, ...Object.values(DEMO_IDS)]);
 
 /** The id a new brief from this request gets: the example, and a demo opened on its saved result, always have the same one. */
@@ -419,7 +419,7 @@ export function startNewRequest(store: BriefStore): BriefStore {
  * The one-click demos: /?demo=<id> opens the app and runs one. The judges' story is Meera's brief three times:
  * "mixed" (her conversation), "meera" (her brief on Review) and "signoff" (it is shared, on Client reply).
  */
-export const JUDGE_DEMOS = ["mixed", "meera", "signoff", "bakery", "cafe", "confirmation"] as const;
+export const JUDGE_DEMOS = ["mixed", "meera", "signoff", "bakery", "cafe", "app", "logo", "confirmation"] as const;
 export type JudgeDemo = (typeof JUDGE_DEMOS)[number];
 export const isJudgeDemo = (v: string | null): v is JudgeDemo => !!v && (JUDGE_DEMOS as readonly string[]).includes(v);
 

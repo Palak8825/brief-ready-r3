@@ -2,7 +2,7 @@
 
 The 48 messages of the trust run and their expected answers were drafted by Claude Code. Palak Agarwal reviewed every one on 27 December 2026 and changed 13. The labels are in [data/eval/cases.json](../../data/eval/cases.json).
 
-The run published for 27 December was scored before this review, and is not rescored. Its labels are kept beside it in [results-labels.json](results-labels.json). The next full run uses the reviewed ones.
+The 27 December runs were scored before this review, and are not rescored. The runs of 28 December use the reviewed answers. The labels a published run was scored with are kept beside it in [results-labels.json](results-labels.json).
 
 | # | Message | Change | Why |
 |---|---|---|---|
@@ -20,4 +20,4 @@ The run published for 27 December was scored before this review, and is not resc
 | 37 | `da-august` | The launch date must be before 15 August 2027, not on it | "se pehle" means before |
 | 40 | `da-christmas` | The launch date must be before 25 December 2027, not on it | "before Christmas" |
 
-`in-hinglish` (48) keeps its label. The last run stopped before it, so it must be in the next one: "5 lakh" must never become a settled budget.
+`in-hinglish` (48) keeps its label. "5 lakh" must never become a settled budget. The first run of 28 December failed it; the second, after a fix, passed.

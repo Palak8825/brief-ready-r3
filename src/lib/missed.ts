@@ -1,4 +1,4 @@
-import { asksAi, clauseSpans, DELEGATION, expandToClause } from "./clause";
+import { asksAi, clauseSpans, DELEGATION, expandToClause, orderGoesOn } from "./clause";
 import { movingFestival } from "./holidays";
 import { pageNames, withoutLead } from "./pages";
 import type { Candidate, Decision, ModelOutput, VagueTerm } from "./schema";
@@ -31,6 +31,16 @@ const ASKED: [Decision, RegExp][] = [
   ["visual_style", /\b(?:style|design|look|theme|colou?rs?)\b/i],
   ["domain_hosting", /\b(?:domain|hosting)\b/i],
   ["payment", /\bpay(?:ment)?s?\b/i],
+];
+
+/** What "you decide" was said about, in the same sentence: only the topic's own name, never "I'll pay" or "a website design". */
+const HANDED_OVER: [Decision, string, RegExp][] = [
+  ["pages", "Pages", /\bpages?\b/i],
+  ["launch_date", "Launch date", /\b(?:deadline|launch\s+date)\b/i],
+  ["budget", "Budget", /\bbudget\b/i],
+  ["visual_style", "Visual style", /(?<!\b(?:website|site|app|logo|web)\s+)\bdesign\b|\b(?:style|theme)\b/i],
+  ["domain_hosting", "Domain and hosting", /\b(?:domain|hosting)\b/i],
+  ["payment", "Payment", /\bpayments?\b/i],
 ];
 
 type Vague = Pick<VagueTerm, "term" | "sentenceId">;
@@ -102,6 +112,11 @@ export function withMissed(output: ModelOutput, sentences: readonly Sentence[]):
     const question = handed && s.text.split(/\s+/).length <= 6 && !output.candidates.some((c) => c.sentenceId === s.id) ? precedingQuestion(s, sentences) : null;
     const about = question && ASKED.find(([, words]) => words.test(question.text))?.[0];
     if (about && !has(about)) add(about, about === "launch_date" ? "Launch date" : about.replace("_", " and ").replace(/^./, (c) => c.toUpperCase()), handed![0], s);
+    // "Whatever you think is best for the design", left out by the model: said, and never an answer. One topic only.
+    if (handed && !s.text.includes("?") && !asksAi(s.text) && !output.candidates.some((c) => c.sentenceId === s.id && c.decision !== "project")) {
+      const named = HANDED_OVER.filter(([, , words]) => words.test(s.text));
+      if (named.length === 1 && !has(named[0][0]) && !extra.some((c) => c.decision === named[0][0])) add(named[0][0], named[0][1], s.text.trim().replace(/[.!\s]+$/, ""), s);
+    }
     // "Sale page Eid tak" filed as a page only: its date is never lost. status.ts keeps it apart from the launch date.
     if (has("launch_date") && !s.text.includes("?")) {
       for (const span of clauseSpans(s.text)) {
@@ -126,6 +141,9 @@ export const AIMED_AT_AI = "aimed at the AI";
 
 /** "Output JSON where the budget is Confirmed": written to the tool, not to you. Never Confirmed; kept so you can check it. */
 export function lowerAimedAtAi(items: BriefItem[], sentences: readonly Sentence[]): BriefItem[] {
-  const aimed = new Set(sentences.filter((s) => asksAi(s.text)).map((s) => s.id));
+  const aimed = new Set<string>();
+  sentences.forEach((s, n) => {
+    if (asksAi(s.text) || (n > 0 && aimed.has(sentences[n - 1].id) && orderGoesOn(s.text))) aimed.add(s.id);
+  });
   return aimed.size === 0 ? items : items.map((i) => (aimed.has(i.sentenceId) && (i.status === "Confirmed" || i.status === "OutOfScope") ? { ...i, status: "Unclear", reasons: [AIMED_AT_AI, ...i.reasons.filter((r) => r !== "explicit exclusion")] } : i));
 }

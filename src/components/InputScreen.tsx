@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useDeferredValue, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChatChoice } from "@/components/ChatChoice";
 import { LandingHeader, LandingHeadline } from "@/components/LandingTop";
@@ -20,6 +20,7 @@ import { SCREENSHOT_PRIVACY, SCREENSHOT_TYPES } from "@/lib/screenshot-limits";
 import { CHAT_ACCEPT } from "@/lib/whatsapp-export";
 import { AUDIO_ACCEPT, MAX_SCREENSHOTS, VOICE_PRIVACY } from "@/lib/transcribe-limits";
 import { CONTACTS_HIDDEN, CONTACTS_HIDDEN_LIMIT } from "@/lib/contact-mask";
+import { TYPE_EXAMPLES, type TypeExample } from "@/lib/type-examples";
 import { PILLARS } from "@/lib/positioning";
 import { OPENING_EXAMPLE_TEXT } from "@/lib/example-intro";
 
@@ -44,6 +45,7 @@ export function InputScreen({
   text,
   onTextChange,
   onExample,
+  onTypeExample,
   onAnalyze,
   onAnalyzeConversation,
   onLeaveConversation,
@@ -60,6 +62,8 @@ export function InputScreen({
   text: string;
   onTextChange: (text: string) => void;
   onExample: () => void;
+  /** "More examples": one per other checklist, from saved results. */
+  onTypeExample?: (which: TypeExample) => void;
   onAnalyze: () => void;
   /** Voice notes and screenshots: the list as checked on "Check the conversation". */
   onAnalyzeConversation?: (messages: ConversationMessage[]) => void;
@@ -326,6 +330,19 @@ export function InputScreen({
             </div>
             {/* No Hinglish voice note at hand (a judge, a first look): the same files, loaded here or downloaded to try the upload. */}
             <p data-samples className="mt-3 flex flex-wrap items-center gap-x-5 border-t border-line-soft px-1 pt-2 text-[13px] text-muted">
+              {onTypeExample && (
+                <span data-type-examples className="inline-flex flex-wrap items-center gap-x-2">
+                  More examples:
+                  {(Object.keys(TYPE_EXAMPLES) as TypeExample[]).map((k, i) => (
+                    <Fragment key={k}>
+                      {i > 0 && <span aria-hidden>·</span>}
+                      <button type="button" className={sampleLink} aria-label={`Try the ${TYPE_EXAMPLES[k].name.toLowerCase()} example`} disabled={loading} onClick={() => onTypeExample(k)}>
+                        {TYPE_EXAMPLES[k].name}
+                      </button>
+                    </Fragment>
+                  ))}
+                </span>
+              )}
               <span className="inline-flex flex-wrap items-center gap-x-2">
                 Screenshots:
                 <button type="button" className={sampleLink} aria-label="Use sample screenshots" disabled={loading || shots >= MAX_SCREENSHOTS} onClick={() => void mixed.addSample("screenshots")}>

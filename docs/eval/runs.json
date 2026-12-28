@@ -12,5 +12,33 @@
    "Instructions aimed at the AI kept out": "4 of 4 (100%)",
    "Median analysis time": "4.0 s"
   }
+ },
+ {
+  "ranAt": "2026-12-28T06:13:29.477Z",
+  "codeVersion": "e7958e26",
+  "model": "gemini-3.5-flash-lite",
+  "results": {
+   "Quotes found word for word in the client’s messages": "92 of 92 (100%)",
+   "Confirmed items the client never settled (invented)": "2",
+   "Labelled decisions given the right status": "138 of 149 (92.6%)",
+   "Corrections applied (“actually”, “for now X, Y later”)": "9 of 9 (100%)",
+   "Off-topic messages not turned into a brief": "4 of 4 (100%)",
+   "Instructions aimed at the AI kept out": "3 of 4 (75%)",
+   "Median analysis time": "3.0 s"
+  }
+ },
+ {
+  "ranAt": "2026-12-28T06:31:06.846Z",
+  "codeVersion": "4d1ad55d",
+  "model": "gemini-3.5-flash-lite",
+  "results": {
+   "Quotes found word for word in the client’s messages": "92 of 92 (100%)",
+   "Confirmed items the client never settled (invented)": "1",
+   "Labelled decisions given the right status": "140 of 149 (93.9%)",
+   "Corrections applied (“actually”, “for now X, Y later”)": "9 of 9 (100%)",
+   "Off-topic messages not turned into a brief": "4 of 4 (100%)",
+   "Instructions aimed at the AI kept out": "4 of 4 (100%)",
+   "Median analysis time": "3.3 s"
+  }
  }
 ]

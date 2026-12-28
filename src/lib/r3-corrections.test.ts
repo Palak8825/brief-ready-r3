@@ -210,7 +210,7 @@ describe("smaller misreadings", () => {
 });
 
 describe("how to reach the client is not a requirement", () => {
-  it.each(["mail rao.clinic@gmail.com", "Call me on +91 98765 43210", "WhatsApp karo 9876543210 par", "My number is 98765 43210 and email riya@example.com", "rao.clinic@gmail.com"])("“%s”: no item, listed as contact details", (words) => {
+  it.each(["mail rao.clinic@gmail.com", "Call me on +91 98765 43210", "WhatsApp karo 9876543210 par", "My number is 98765 43210 and email riya@example.com", "rao.clinic@gmail.com", "Mail riya@example.com, thanks"])("“%s”: no item, listed as contact details", (words) => {
     const text = `Clinic website. ${words}.`;
     const a = analyse(text, [c("S1", "Clinic website", "Clinic website", "project"), c("S2", words, "Contact by email", "other")]);
     expect(a.items).toEqual([]);

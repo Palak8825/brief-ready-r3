@@ -1,0 +1,716 @@
+{
+  "promptVersion": "3a-2",
+  "model": "gemini-3.5-flash-lite",
+  "app": {
+    "request": "Need an Android app for my gym members to book slots. Members should log in with their phone number. Launch by Republic Day. Budget around 60k.",
+    "analysis": {
+      "sentences": [
+        {
+          "id": "S1",
+          "text": "Need an Android app for my gym members to book slots.",
+          "start": 0,
+          "end": 53
+        },
+        {
+          "id": "S2",
+          "text": "Members should log in with their phone number.",
+          "start": 54,
+          "end": 100
+        },
+        {
+          "id": "S3",
+          "text": "Launch by Republic Day.",
+          "start": 101,
+          "end": 124
+        },
+        {
+          "id": "S4",
+          "text": "Budget around 60k.",
+          "start": 125,
+          "end": 143
+        }
+      ],
+      "project": [],
+      "items": [
+        {
+          "id": "I1",
+          "label": "Android app",
+          "decision": "platforms",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S1",
+          "quote": "Need an Android app",
+          "clause": "Need an Android app for my gym members to book slots.",
+          "offsets": {
+            "start": 0,
+            "end": 19
+          },
+          "clauseOffsets": {
+            "start": 0,
+            "end": 53
+          }
+        },
+        {
+          "id": "I2",
+          "label": "Book slots",
+          "decision": "other",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S1",
+          "quote": "to book slots",
+          "clause": "Need an Android app for my gym members to book slots.",
+          "offsets": {
+            "start": 39,
+            "end": 52
+          },
+          "clauseOffsets": {
+            "start": 0,
+            "end": 53
+          }
+        },
+        {
+          "id": "I3",
+          "label": "Login with phone number",
+          "decision": "user_accounts",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S2",
+          "quote": "Members should log in with their phone number",
+          "clause": "Members should log in with their phone number.",
+          "offsets": {
+            "start": 54,
+            "end": 99
+          },
+          "clauseOffsets": {
+            "start": 54,
+            "end": 100
+          }
+        },
+        {
+          "id": "I4",
+          "label": "Launch by Republic Day",
+          "decision": "launch_date",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required",
+            "named day: Republic Day = 26 January"
+          ],
+          "parsedDate": "2027-01-26",
+          "launch": {
+            "earliest": "2026-12-28",
+            "latest": "2027-01-26",
+            "kind": "deadline"
+          },
+          "sentenceId": "S3",
+          "quote": "Launch by Republic Day",
+          "clause": "Launch by Republic Day.",
+          "offsets": {
+            "start": 101,
+            "end": 123
+          },
+          "clauseOffsets": {
+            "start": 101,
+            "end": 124
+          }
+        },
+        {
+          "id": "I5",
+          "label": "Budget around 60k",
+          "decision": "budget",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S4",
+          "quote": "Budget around 60k",
+          "clause": "Budget around 60k.",
+          "offsets": {
+            "start": 125,
+            "end": 142
+          },
+          "clauseOffsets": {
+            "start": 125,
+            "end": 143
+          }
+        }
+      ],
+      "checklist": [
+        {
+          "decision": "platforms",
+          "state": "Settled",
+          "itemIds": [
+            "I1"
+          ]
+        },
+        {
+          "decision": "user_accounts",
+          "state": "Settled",
+          "itemIds": [
+            "I3"
+          ]
+        },
+        {
+          "decision": "core_screens",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "admin_panel",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "offline_mode",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "notifications",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "store_account",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "launch_date",
+          "state": "Settled",
+          "itemIds": [
+            "I4"
+          ]
+        },
+        {
+          "decision": "content_owner",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "done_criteria",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "budget",
+          "state": "Settled",
+          "itemIds": [
+            "I5"
+          ]
+        },
+        {
+          "decision": "approval",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "other",
+          "state": "Settled",
+          "itemIds": [
+            "I2"
+          ]
+        }
+      ],
+      "coverage": {
+        "num": 5,
+        "den": 13
+      },
+      "resolution": {
+        "num": 5,
+        "den": 13
+      },
+      "vagueTerms": [],
+      "notUsed": [],
+      "questions": [
+        {
+          "id": "Q1",
+          "decision": "core_screens",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "High",
+          "text": "Which main screens should the app have (for example home, booking, profile)?"
+        },
+        {
+          "id": "Q2",
+          "decision": "admin_panel",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Medium",
+          "text": "Do you need an admin panel to manage users, bookings or content?"
+        },
+        {
+          "id": "Q3",
+          "decision": "notifications",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Medium",
+          "text": "Should the app send notifications, for example reminders or offers?"
+        },
+        {
+          "id": "Q4",
+          "decision": "store_account",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Medium",
+          "text": "Do you already have Google Play / Apple developer accounts, or should I publish under a new one?"
+        },
+        {
+          "id": "Q5",
+          "decision": "content_owner",
+          "itemIds": [],
+          "kind": "content_owner",
+          "priority": "Medium",
+          "text": "Who will provide the app’s text, images and data?"
+        },
+        {
+          "id": "Q6",
+          "decision": "approval",
+          "itemIds": [],
+          "kind": "approval",
+          "priority": "Medium",
+          "text": "Who gives final approval?"
+        },
+        {
+          "id": "Q7",
+          "decision": "done_criteria",
+          "itemIds": [],
+          "kind": "done_criteria",
+          "priority": "Medium",
+          "text": "What would make you consider the app finished?"
+        },
+        {
+          "id": "Q8",
+          "decision": "offline_mode",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Low",
+          "text": "Should the app work without internet, or is online-only fine?"
+        }
+      ],
+      "projectType": {
+        "type": "mobile_app",
+        "source": "quote",
+        "quote": "Android app",
+        "sentenceId": "S1"
+      },
+      "suggestions": [
+        {
+          "id": "app:cancellations",
+          "kind": "decision",
+          "label": "Cancellations and no-shows",
+          "value": "Free cancellation up to 2 hours before; no-shows are marked by staff",
+          "question": "Can users cancel a booking, and until when?"
+        },
+        {
+          "id": "app:payments",
+          "kind": "decision",
+          "label": "Payments in the app",
+          "value": "No payments in the app to start; members pay at the desk",
+          "question": "Should users pay inside the app, or outside it?"
+        },
+        {
+          "id": "app:staff",
+          "kind": "decision",
+          "label": "Staff accounts",
+          "value": "Staff log in to see and manage the day’s bookings",
+          "question": "Do your staff or trainers need their own login?"
+        },
+        {
+          "id": "app:privacy",
+          "kind": "decision",
+          "label": "Privacy policy for the store",
+          "value": "A privacy policy page, required by the Play Store and App Store",
+          "question": "Do you have a privacy policy? The app stores require one."
+        },
+        {
+          "id": "app:updates",
+          "kind": "decision",
+          "label": "Who publishes updates",
+          "value": "You publish updates; the client sends changes once a month",
+          "question": "After launch, who will ask for and approve updates?"
+        }
+      ],
+      "meta": {
+        "model": "gemini-3.5-flash-lite",
+        "ms": 3335,
+        "reviewMs": 1156,
+        "reviewStatus": "done",
+        "retries": 0,
+        "reviewRetries": 0
+      }
+    }
+  },
+  "logo": {
+    "request": "Hi, mere naye cafe \"Chai Tapri\" ke liye logo chahiye. Minimal sa, colours aap dekh lo. PNG aur SVG dono chahiye. 15 August tak ready ho jaye.",
+    "analysis": {
+      "sentences": [
+        {
+          "id": "S1",
+          "text": "Hi, mere naye cafe \"Chai Tapri\" ke liye logo chahiye.",
+          "start": 0,
+          "end": 53
+        },
+        {
+          "id": "S2",
+          "text": "Minimal sa, colours aap dekh lo.",
+          "start": 54,
+          "end": 86
+        },
+        {
+          "id": "S3",
+          "text": "PNG aur SVG dono chahiye.",
+          "start": 87,
+          "end": 112
+        },
+        {
+          "id": "S4",
+          "text": "15 August tak ready ho jaye.",
+          "start": 113,
+          "end": 141
+        }
+      ],
+      "project": [
+        {
+          "id": "I1",
+          "label": "Logo for Chai Tapri cafe",
+          "sentenceId": "S1",
+          "quote": "mere naye cafe \"Chai Tapri\" ke liye logo chahiye",
+          "clause": "mere naye cafe \"Chai Tapri\" ke liye logo chahiye.",
+          "offsets": {
+            "start": 4,
+            "end": 52
+          },
+          "clauseOffsets": {
+            "start": 4,
+            "end": 53
+          }
+        }
+      ],
+      "items": [
+        {
+          "id": "I2",
+          "label": "Minimal style",
+          "decision": "visual_style",
+          "modality": "required",
+          "status": "Unclear",
+          "reasons": [
+            "stated as required",
+            "vague: \"Minimal\""
+          ],
+          "sentenceId": "S2",
+          "quote": "Minimal sa",
+          "clause": "Minimal sa",
+          "offsets": {
+            "start": 54,
+            "end": 64
+          },
+          "clauseOffsets": {
+            "start": 54,
+            "end": 64
+          }
+        },
+        {
+          "id": "I3",
+          "label": "Designer chooses colours",
+          "decision": "colours",
+          "modality": "required",
+          "status": "Unclear",
+          "reasons": [
+            "delegated: \"aap dekh lo\""
+          ],
+          "sentenceId": "S2",
+          "quote": "colours aap dekh lo",
+          "clause": "colours aap dekh lo.",
+          "offsets": {
+            "start": 66,
+            "end": 85
+          },
+          "clauseOffsets": {
+            "start": 66,
+            "end": 86
+          },
+          "hedgeOffsets": [
+            {
+              "start": 74,
+              "end": 85
+            }
+          ]
+        },
+        {
+          "id": "I4",
+          "label": "File formats: PNG and SVG",
+          "decision": "file_formats",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "sentenceId": "S3",
+          "quote": "PNG aur SVG dono chahiye",
+          "clause": "PNG aur SVG dono chahiye.",
+          "offsets": {
+            "start": 87,
+            "end": 111
+          },
+          "clauseOffsets": {
+            "start": 87,
+            "end": 112
+          }
+        },
+        {
+          "id": "I6",
+          "label": "Ready by 15 August",
+          "decision": "launch_date",
+          "modality": "required",
+          "status": "Confirmed",
+          "reasons": [
+            "stated as required"
+          ],
+          "parsedDate": "2027-08-15",
+          "launch": {
+            "earliest": "2026-12-28",
+            "latest": "2027-08-15",
+            "kind": "deadline"
+          },
+          "sentenceId": "S4",
+          "quote": "15 August tak ready ho jaye",
+          "clause": "15 August tak ready ho jaye.",
+          "offsets": {
+            "start": 113,
+            "end": 140
+          },
+          "clauseOffsets": {
+            "start": 113,
+            "end": 141
+          }
+        }
+      ],
+      "checklist": [
+        {
+          "decision": "logo_deliverables",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "colours",
+          "state": "Unclear",
+          "itemIds": [
+            "I3"
+          ]
+        },
+        {
+          "decision": "typography",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "visual_style",
+          "state": "Unclear",
+          "itemIds": [
+            "I2"
+          ]
+        },
+        {
+          "decision": "file_formats",
+          "state": "Settled",
+          "itemIds": [
+            "I4"
+          ]
+        },
+        {
+          "decision": "logo_usage",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "usage_rights",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "revision_rounds",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "launch_date",
+          "state": "Settled",
+          "itemIds": [
+            "I6"
+          ]
+        },
+        {
+          "decision": "done_criteria",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "budget",
+          "state": "Missing",
+          "itemIds": []
+        },
+        {
+          "decision": "approval",
+          "state": "Missing",
+          "itemIds": []
+        }
+      ],
+      "coverage": {
+        "num": 4,
+        "den": 12
+      },
+      "resolution": {
+        "num": 2,
+        "den": 12
+      },
+      "vagueTerms": [
+        {
+          "term": "Minimal",
+          "sentenceId": "S2"
+        }
+      ],
+      "notUsed": [],
+      "questions": [
+        {
+          "id": "Q1",
+          "decision": "logo_deliverables",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "High",
+          "text": "Which versions do you need: main logo, icon only, black and white, anything else?"
+        },
+        {
+          "id": "Q2",
+          "decision": "budget",
+          "itemIds": [],
+          "kind": "budget",
+          "priority": "High",
+          "text": "What budget range are you working with?"
+        },
+        {
+          "id": "Q3",
+          "decision": "logo_usage",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Medium",
+          "text": "Where will the logo be used: signboard, packaging, social media, website?"
+        },
+        {
+          "id": "Q4",
+          "decision": "usage_rights",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Medium",
+          "text": "Should you own full rights to the final logo, including the source files?"
+        },
+        {
+          "id": "Q5",
+          "decision": "revision_rounds",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Medium",
+          "text": "How many rounds of changes would you like included?"
+        },
+        {
+          "id": "Q6",
+          "decision": "visual_style",
+          "itemIds": [
+            "I2"
+          ],
+          "kind": "visual_vague",
+          "priority": "Medium",
+          "text": "What does \"Minimal\" mean to you? Are there logos you like?"
+        },
+        {
+          "id": "Q7",
+          "decision": "approval",
+          "itemIds": [],
+          "kind": "approval",
+          "priority": "Medium",
+          "text": "Who gives final approval?"
+        },
+        {
+          "id": "Q8",
+          "decision": "done_criteria",
+          "itemIds": [],
+          "kind": "done_criteria",
+          "priority": "Medium",
+          "text": "What would make you consider the logo finished?"
+        },
+        {
+          "id": "Q9",
+          "decision": "colours",
+          "itemIds": [
+            "I3"
+          ],
+          "kind": "clarify_item",
+          "priority": "Medium",
+          "text": "For colours, I'd recommend ___. Shall I go ahead and set it up?"
+        },
+        {
+          "id": "Q10",
+          "decision": "typography",
+          "itemIds": [],
+          "kind": "project_decision",
+          "priority": "Low",
+          "text": "Any fonts or lettering style you like, or should I suggest some?"
+        }
+      ],
+      "projectType": {
+        "type": "logo",
+        "source": "quote",
+        "quote": "logo chahiye",
+        "sentenceId": "S1"
+      },
+      "suggestions": [
+        {
+          "id": "logo:mono",
+          "kind": "decision",
+          "label": "One-colour version",
+          "value": "A black-and-white version for stamps, receipts and newspaper ads",
+          "question": "Do you need a black-and-white version, for stamps or printing?"
+        },
+        {
+          "id": "logo:small",
+          "kind": "decision",
+          "label": "Small-size icon",
+          "value": "A simplified icon that still reads at 32 px (favicon, app icon, WhatsApp profile)",
+          "question": "Will the logo be used very small, like a WhatsApp or Instagram profile picture?"
+        },
+        {
+          "id": "logo:name-check",
+          "kind": "decision",
+          "label": "Name and trademark check",
+          "value": "You check the name isn’t already a registered trademark before the final",
+          "question": "Have you checked that the name isn’t already a registered trademark?"
+        },
+        {
+          "id": "logo:brand-sheet",
+          "kind": "decision",
+          "label": "Mini brand sheet",
+          "value": "One page with the logo’s colours, fonts and clear space",
+          "question": "Would a one-page guide with your colours and fonts help your printer or designer?"
+        }
+      ],
+      "meta": {
+        "model": "gemini-3.5-flash-lite",
+        "ms": 3980,
+        "reviewMs": 1045,
+        "reviewStatus": "done",
+        "retries": 0,
+        "reviewRetries": 0
+      }
+    }
+  }
+}

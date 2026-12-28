@@ -39,7 +39,10 @@
 - Sign-off demo opened on Review and the tour pulled it back; now opens on Client reply. The tour is offered there in a link.
 - The docs said "Both" after "Cash or UPI?" stays Unclear. It gives "Cash and UPI", and they now say so.
 
-**Not done yet:** a repeat of the full trust run, a real phone on the deployed site, a chat exported from a real phone. See `docs/r3-testing.md`.
+- The full trust run was repeated on 28 December, all 48 messages. It found that an order to the AI in Hinglish became a Confirmed budget: our own rule for missed budgets had added it. Fixed, and the whole run made again: 140 of 149 right, 1 invented.
+- One saved example per checklist: a mobile app and a logo, beside the website.
+
+**Not done yet:** a real phone on the deployed site, a chat exported from a real phone. See `docs/r3-testing.md`.
 
 ## 2026-12-22: Fallback model for the transient retry
 
