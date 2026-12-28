@@ -71,10 +71,18 @@ export interface LinkAgreement {
   at: string;
 }
 
+/** "Online payments", in the client's words. */
+export interface LaterLine {
+  label: string;
+  quote?: string;
+}
+
 export interface ConfirmPayload {
   /** Changes to approve since the agreement. Absent: an ordinary sign-off link. */
   changes?: LinkChange[];
   agreed?: LinkAgreement;
+  /** What the client put off, shown beside what is not included. Not part of the hash: it is nothing to agree to yet. */
+  later?: LaterLine[];
   v: number;
   title: string;
   items: ConfirmItem[];
@@ -248,10 +256,10 @@ export const linkExpiry = (madeAt: string | number) => (typeof madeAt === "numbe
 /** Links made before links expired carry no time and keep opening. */
 export const isExpired = (p: Pick<ConfirmPayload, "t">, now: number = Date.now()) => p.t !== undefined && now >= linkExpiry(p.t * 1000);
 
-export function makePayload(title: string, items: ConfirmItem[], trimmed = false, from?: string, madeAt?: number, extra?: Pick<ConfirmPayload, "changes" | "agreed">): ConfirmPayload {
+export function makePayload(title: string, items: ConfirmItem[], trimmed = false, from?: string, madeAt?: number, { later, ...extra }: Pick<ConfirmPayload, "changes" | "agreed" | "later"> = {}): ConfirmPayload {
   const base = { v: PAYLOAD_VERSION, title, items, ...extra };
   const name = cleanFrom(from);
-  return { ...base, h: payloadHash(base), ...(trimmed && { trimmed: true }), ...(name && { from: name }), ...(madeAt !== undefined && { t: Math.floor(madeAt / 1000) }) };
+  return { ...base, h: payloadHash(base), ...(trimmed && { trimmed: true }), ...(name && { from: name }), ...(madeAt !== undefined && { t: Math.floor(madeAt / 1000) }), ...(later?.length && { later }) };
 }
 
 /** How the client's page names the freelancer: "Palak · freelance designer" at the top, "Palak" in a sentence. */
@@ -262,7 +270,7 @@ export function senderNames(from: string | undefined): { full: string; inSentenc
 }
 
 /** Long quotes cut to LONG_QUOTE characters and "…": still the client's words, visibly shortened. */
-export function trimQuotes(items: readonly ConfirmItem[]): ConfirmItem[] {
+export function trimQuotes<T extends { quote?: string }>(items: readonly T[]): T[] {
   return items.map((i) => (i.quote && i.quote.length > LONG_QUOTE ? { ...i, quote: `${i.quote.slice(0, LONG_QUOTE).trimEnd()}…` } : i));
 }
 
@@ -330,6 +338,7 @@ export async function decodePayload(fragment: string): Promise<ConfirmPayload | 
     if (p.changes !== undefined && (!Array.isArray(p.changes) || p.changes.length === 0 || !p.agreed)) return null;
     if (payloadHash(p) !== p.h) return null;
     if (p.from !== undefined && typeof p.from !== "string") return null;
+    if (p.later !== undefined && !(Array.isArray(p.later) && p.later.every((l) => typeof l?.label === "string" && (l.quote === undefined || typeof l.quote === "string")))) return null;
     if (p.t !== undefined && typeof p.t !== "number") return null;
     return p;
   } catch {
@@ -341,11 +350,11 @@ export async function decodePayload(fragment: string): Promise<ConfirmPayload | 
  * The link's payload: shortened quotes only when the full one is longer than
  * MAX_LINK_PAYLOAD. Returns the fragment, the payload and whether it was trimmed.
  */
-export async function buildLinkPayload(title: string, items: ConfirmItem[], from?: string, madeAt: number = Date.now(), extra?: Pick<ConfirmPayload, "changes" | "agreed">): Promise<{ payload: ConfirmPayload; fragment: string }> {
+export async function buildLinkPayload(title: string, items: ConfirmItem[], from?: string, madeAt: number = Date.now(), extra?: Pick<ConfirmPayload, "changes" | "agreed" | "later">): Promise<{ payload: ConfirmPayload; fragment: string }> {
   let payload = makePayload(title, items, false, from, madeAt, extra);
   let fragment = await encodePayload(payload);
-  if (fragment.length > MAX_LINK_PAYLOAD && items.some((i) => (i.quote?.length ?? 0) > LONG_QUOTE)) {
-    payload = makePayload(title, trimQuotes(items), true, from, madeAt, extra);
+  if (fragment.length > MAX_LINK_PAYLOAD && [...items, ...(extra?.later ?? [])].some((i) => (i.quote?.length ?? 0) > LONG_QUOTE)) {
+    payload = makePayload(title, trimQuotes(items), true, from, madeAt, { ...extra, ...(extra?.later && { later: trimQuotes(extra.later) }) });
     fragment = await encodePayload(payload);
   }
   return { payload, fragment };

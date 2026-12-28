@@ -27,6 +27,7 @@ import {
   splitFragment,
   STATUS_ORDER,
   type ConfirmItem,
+  type LaterLine,
   type ConfirmPayload,
   type ConfirmStatus,
   type Mark,
@@ -211,6 +212,41 @@ function AnswerOptions({ item, chosen, without, onPick }: { item: ConfirmItem; c
 }
 
 const answerBox = "w-full rounded-[10px] border border-line-strong bg-white px-3 py-2.5 text-base text-ink placeholder:text-missing";
+
+/** What this agreement leaves out: ruled out, to mark like any other point, and put off for later, to read. */
+export function NotIncluded({ out, later, marks, sender, onMark }: { out: readonly ConfirmItem[]; later: readonly LaterLine[]; marks: Marks; sender: string; onMark: (id: string, m: Mark | undefined) => void }) {
+  if (out.length + later.length === 0) return null;
+  return (
+    <section data-not-included aria-labelledby="not-included-heading" className="flex flex-col gap-3 border-dashed border-line-strong max-[519px]:border-t max-[519px]:pt-4 min-[520px]:rounded-xl min-[520px]:border min-[520px]:p-4">
+      <div className="flex flex-col gap-0.5 min-[520px]:px-1">
+        <h2 id="not-included-heading" className="text-[17px] font-semibold text-ink">
+          Not included in this agreement
+        </h2>
+        <p className="text-[15px] text-muted">If you need any of this now, tell {sender} before you agree.</p>
+      </div>
+      {out.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {out.map((item) => (
+            <ItemCard key={item.id} item={item} mark={marks[item.id]} sender={sender} onMark={(m) => onMark(item.id, m)} />
+          ))}
+        </ul>
+      )}
+      {later.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-line bg-white px-[18px]">
+          {later.map((l, i) => (
+            <li key={i} data-later className="flex flex-col gap-1.5 py-3">
+              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <Pill tone="later">For later</Pill>
+                <span className="min-w-0 text-[17px] font-semibold text-ink">{l.label}</span>
+              </span>
+              {l.quote && <blockquote className="border-l-[3px] border-line-strong pl-3 text-[15px] text-muted">You said: “{l.quote}”</blockquote>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 /** What was never mentioned: each open question with a box for the answer. */
 export function QuestionsCard({ items, marks, sender, onMark }: { items: readonly ConfirmItem[]; marks: Marks; sender: string; onMark: (id: string, m: Mark | undefined) => void }) {
@@ -582,10 +618,13 @@ export default function ConfirmPage() {
           <fieldset disabled={sending !== "no"} className="flex min-w-0 flex-col gap-4">
             <legend className="sr-only">Your answers</legend>
             <ul className="flex flex-col gap-4">
-              {points.map((item) => (
-                <ItemCard key={item.id} item={item} mark={marks[item.id]} sender={inSentence} onMark={(m) => setMark(item.id, m)} />
-              ))}
+              {points
+                .filter((i) => i.status !== "OutOfScope")
+                .map((item) => (
+                  <ItemCard key={item.id} item={item} mark={marks[item.id]} sender={inSentence} onMark={(m) => setMark(item.id, m)} />
+                ))}
             </ul>
+            <NotIncluded out={points.filter((i) => i.status === "OutOfScope")} later={payload.later ?? []} marks={marks} sender={inSentence} onMark={setMark} />
             {questions.length > 0 && <QuestionsCard items={questions} marks={marks} sender={inSentence} onMark={setMark} />}
           </fieldset>
           )}

@@ -45,8 +45,8 @@ export type DocumentSection = (typeof DOCUMENT_SECTIONS)[number][0];
 export const SECTION_TITLE = Object.fromEntries(DOCUMENT_SECTIONS) as Record<DocumentSection, string>;
 
 /** The scope section's parts, in order. */
-export const NOT_INCLUDED = "Not included";
-export const NOT_INCLUDED_AGREED = "Not included (agreed by client)";
+export const NOT_INCLUDED = "Not included in this agreement";
+export const NOT_INCLUDED_AGREED = "Not included in this agreement (agreed by client)";
 /** The first one's heading is `scope.notIncluded`: it says when the client agreed to it. */
 export const SCOPE_PARTS = [NOT_INCLUDED, "Later / future phase", "Waiting on the client"] as const;
 
@@ -111,7 +111,7 @@ export interface BriefDocument {
   /** Every decision once, with your values in place (the confirmation link's rows). */
   allDecisions: DecisionRow[];
   scope: {
-    /** The heading over `outOfScope`: "Not included", or "Not included (agreed by client)". */
+    /** The heading over `outOfScope`: NOT_INCLUDED, or NOT_INCLUDED_AGREED. */
     notIncluded: string;
     outOfScope: DocumentLine[];
     later: DocumentLine[];

@@ -145,7 +145,7 @@ describe("copy", () => {
     expect(md).toMatch(/^# Website for bakery\n\n\d+ \w+ \d{4} · 2 of 12 decisions settled · 9 questions open\n\n## Summary\n/);
     expect(md).toContain('- [x] Online cake orders — client said: “Customers should be able to order cakes online for pickup” (S2) [Set by you]');
     expect(md).toContain("- Visual style: modern — Unclear · Vague: “modern” (S1)");
-    expect(md).toContain("### Not included\n- None");
+    expect(md).toContain("### Not included in this agreement\n- None");
     expect(md).toContain("- [ ] Instagram feed [Added by you]");
     expect(md).toContain('## Open questions\n1. What date does "ASAP" mean for you?');
   });

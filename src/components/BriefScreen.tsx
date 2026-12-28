@@ -46,6 +46,7 @@ import { BRIEF_COPIED_TOAST, BRIEF_COPY_HINT } from "@/lib/export";
 import type { DecisionHistory, HistoryEntry, HistoryOutcome } from "@/lib/decision-history";
 import type { Sentence } from "@/lib/sentences";
 import type { AnalyzeResponse } from "@/lib/types";
+import { DecisionIcon } from "@/components/DecisionIcon";
 import { AgreedStamp } from "@/components/AgreedStamp";
 import { agreedParts, EDITED_AFTER, type AgreementRecord, type LinkStatus } from "@/lib/agreement";
 import type { StopResult } from "@/lib/confirm-reply";
@@ -560,6 +561,7 @@ function DecisionTable({ rows, timelines, dispatch }: { rows: DecisionRow[]; tim
               className="group/row max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:border-b max-sm:border-line-soft max-sm:py-3 max-sm:last:border-b-0"
             >
               <th role="rowheader" scope="row" className={`${td} text-left font-medium text-body max-sm:flex-1`}>
+                <DecisionIcon decision={r.key} className="mr-2 -mt-0.5 inline size-4" />
                 {r.name}
                 {timeline && (
                   <button

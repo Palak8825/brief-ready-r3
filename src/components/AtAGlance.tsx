@@ -1,7 +1,7 @@
-import { AlignLeft, CalendarDays, CreditCard, FileText, Image, IndianRupee, LayoutGrid, MessageCircle, Mic, ShieldCheck, type Icon } from "@/components/icons";
+import { DecisionIcon } from "@/components/DecisionIcon";
+import { AlignLeft, Image, MessageCircle, Mic, ShieldCheck, type Icon } from "@/components/icons";
 import { InfoTip } from "@/components/ui";
 import type { FactTile, Glance, SourceChip, TileState } from "@/lib/at-a-glance";
-import type { DecisionKey } from "@/lib/brief-document";
 import { CONTACTS_NOT_IN_MEDIA } from "@/lib/contact-mask";
 
 const SOURCE: Record<SourceChip["kind"], { icon: Icon; name: string }> = {
@@ -11,7 +11,6 @@ const SOURCE: Record<SourceChip["kind"], { icon: Icon; name: string }> = {
   text: { icon: AlignLeft, name: "Typed or pasted text" },
 };
 
-const TILE_ICON: Partial<Record<DecisionKey, Icon>> = { launch_date: CalendarDays, budget: IndianRupee, payment: CreditCard, pages: LayoutGrid, core_screens: LayoutGrid };
 const TILE: Record<TileState, { box: string; dot: string; name: string }> = {
   settled: { box: "border-line bg-white", dot: "bg-ok-dot", name: "Settled" },
   unclear: { box: "border-line bg-white", dot: "bg-unclear-dot", name: "Unclear" },
@@ -21,12 +20,11 @@ const TILE: Record<TileState, { box: string; dot: string; name: string }> = {
 const chip = "inline-flex min-h-6 items-center gap-1 rounded-full border border-line bg-white px-2 text-[13px] font-medium text-body";
 
 function Tile({ tile }: { tile: FactTile }) {
-  const Glyph = TILE_ICON[tile.key] ?? FileText;
   const { box, dot, name } = TILE[tile.state];
   return (
     <li data-tile={tile.key} data-tile-state={tile.state} className={`flex min-w-0 flex-col rounded-[10px] border px-2.5 py-0.5 sm:py-1 ${box}`}>
       <span className="flex items-center gap-1.5 text-xs leading-4 text-muted">
-        <Glyph aria-hidden className="size-3.5 shrink-0" />
+        <DecisionIcon decision={tile.key} className="size-3.5" />
         <span className="truncate">{tile.name}</span>
         {dot && <span aria-hidden className={`ml-auto size-2 shrink-0 rounded-full ${dot}`} />}
         <span className="sr-only">{name}</span>

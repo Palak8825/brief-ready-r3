@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,472 tests pass** (82 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,482 tests pass** (83 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -14,6 +14,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Change requests after the agreement | `src/lib/changes.test.ts` | 20 |
 | Amounts and dates never missed after the agreement | `src/lib/stated-terms.test.ts` | 19 |
 | At a glance on Review, and the Agreed stamp | `src/lib/at-a-glance.test.ts` | 8 |
+| Chat bubbles, icons, what is not included, the phone frame | `src/components/chat-visuals.test.ts` | 10 |
 | Ask your brief | `src/lib/r3-ask-chat.test.ts` | 35 |
 | Decision Timeline, easier questions, Hinglish | `src/lib/r3-follow-ups.test.ts` | 10 |
 | Dates, budgets, repeats, off-topic, backup | `src/lib/r3-reliability.test.ts` | 39 |
@@ -30,7 +31,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | The brief in the address, and "Continue" | `src/lib/brief-address.test.ts` | 3 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **51 of 51 pass**. 24 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **55 of 55 pass**. 26 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
@@ -294,6 +295,14 @@ The landing and demo phone scores are from after a speed fix: less code to downl
 | Blocking time | 404 → 372 ms | 352 → 315 ms |
 
 Most of the demo's gain is one change: it now opens straight on Client reply, with no extra redraw and no tour starting by itself. The polish alone had raised its blocking time (404 → 511 ms).
+
+**On 28 December**, Lighthouse from this computer, busy, phone, middle of three runs. The live site before the chat bubbles: landing **92** (91 to 94), sign-off demo **76** (72 to 83). To see what the day's features cost, the version PageSpeed had scored on 27 December was run in turn with the new one, both local:
+
+| | Landing, 27 Dec → 28 Dec | Sign-off demo, 27 Dec → 28 Dec |
+|---|---|---|
+| Score | 87 → 84 | 71 → 71 |
+
+The landing page downloads about 28 KB more code than it did. PageSpeed Insights itself could not be repeated: that day it failed for every site we tried.
 
 ## Not tested yet
 
