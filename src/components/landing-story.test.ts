@@ -3,11 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { REPLY_TTL_DAYS } from "@/lib/confirm-send";
 import { InputScreen } from "@/components/InputScreen";
+import { unclearCount } from "@/components/ReviewScreen";
 import { FAQ, GEMINI_TERMS, PRIVACY, bakeryStory } from "@/components/LandingStory";
 import { buildBriefDoc, EMPTY_EDITS } from "@/lib/brief-doc";
 import { EXAMPLE_REQUEST } from "@/lib/example";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
-import { countsOf } from "@/lib/example-story";
+import { countsOf, SAMPLE_SIGNER } from "@/lib/example-story";
 import { toneSpans } from "@/lib/highlight";
 import { DEMO_CHANGE } from "@/lib/judge-demo";
 import { PILLARS, POSITIONING } from "@/lib/positioning";
@@ -63,7 +64,8 @@ describe("How it works: the example's real numbers", () => {
     expect(s.counts).toEqual(countsOf(analysis));
     expect(s.counts).toEqual({
       confirmed: analysis.items.filter((i) => i.status === "Confirmed").length,
-      unclear: analysis.items.filter((i) => i.status === "Unclear").length,
+      unclear: unclearCount(analysis),
+      later: analysis.items.filter((i) => i.status === "Unclear").length - unclearCount(analysis),
       missing: analysis.checklist.filter((r) => r.state === "Missing").length,
       out: analysis.items.filter((i) => i.status === "OutOfScope").length,
     });
@@ -75,8 +77,9 @@ describe("How it works: the example's real numbers", () => {
 
     // And the page shows exactly those numbers.
     const t = textOf(html());
-    const story = t.slice(t.indexOf("From chat to agreement."), t.indexOf("Your client’s words stay yours"));
-    expect(story).toContain(`${s.counts.confirmed} Confirmed ${s.counts.unclear} Unclear ${s.counts.missing} Missing ${s.counts.out} Out of scope`);
+    expect(t).toContain(`Agreed by ${SAMPLE_SIGNER}`);
+    const story = t.replace(SAMPLE_SIGNER, "").slice(t.indexOf("From chat to agreement."), t.indexOf("Your client’s words stay yours"));
+    expect(story).toContain(`${s.counts.confirmed} Confirmed ${s.counts.unclear} Unclear ${s.counts.later} Later ${s.counts.missing} Missing ${s.counts.out} Out of scope`);
     expect(story).toContain(`${s.questions.ticked} questions, one message · ${s.questions.drafted} drafted, you pick`);
     // No other number sneaks in.
     const allowed = new Set([...Object.values(s.counts), s.questions.ticked, s.questions.drafted].map(String));

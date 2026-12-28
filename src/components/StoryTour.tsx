@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bakeryStory } from "@/components/LandingStory";
+import { Clock } from "@/components/icons";
 import { btnPrimary, btnSecondary, monoLabel, pageTitle, Pill } from "@/components/ui";
 import type { ExampleStory } from "@/lib/example-story";
 import { DEMO_CHANGE } from "@/lib/judge-demo";
@@ -32,6 +33,7 @@ export function storySteps(story: ExampleStory): { title: string; body: string; 
           <div className="flex flex-wrap gap-2">
             <Pill tone="confirmed">{counts.confirmed} Confirmed</Pill>
             <Pill tone="unclear">{counts.unclear} Unclear</Pill>
+            {counts.later > 0 && <Pill tone="unclear" icon={Clock}>{counts.later} Later</Pill>}
             <Pill tone="missing">{counts.missing} Missing</Pill>
             <Pill tone="out">{counts.out} Out of scope</Pill>
           </div>

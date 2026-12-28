@@ -10,11 +10,14 @@ import { decisionName } from "./copy";
 import { EXAMPLE_REQUEST } from "./example";
 import { precomputedAnalysis } from "./example-precomputed";
 import { confirmationDemo } from "./judge-demo";
+import { parkedKind } from "./status";
 import type { AnalyzeResponse } from "./types";
 
 export interface ExampleCounts {
   confirmed: number;
   unclear: number;
+  /** Agreed for a later phase: counted apart from Unclear, as on Review. */
+  later: number;
   missing: number;
   out: number;
 }
@@ -30,10 +33,14 @@ export interface ExampleStory {
   confirmation: { label: string; out: boolean; note: string | null }[];
 }
 
+/** Who signs in the last frame: made up, like the bakery. */
+export const SAMPLE_SIGNER = "Meera · 28 Dec";
+
 /** The counts the Review tab shows for an analysis. */
 export function countsOf(a: AnalyzeResponse): ExampleCounts {
   const n = (status: string) => a.items.filter((i) => i.status === status).length;
-  return { confirmed: n("Confirmed"), unclear: n("Unclear"), missing: a.checklist.filter((r) => r.state === "Missing").length, out: n("OutOfScope") };
+  const later = a.items.filter((i) => parkedKind(i) === "deferred").length;
+  return { confirmed: n("Confirmed"), unclear: n("Unclear") - later, later, missing: a.checklist.filter((r) => r.state === "Missing").length, out: n("OutOfScope") };
 }
 
 /** The example run, or null when the committed fixture is stale (then the section isn't shown). */
