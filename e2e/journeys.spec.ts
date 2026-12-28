@@ -637,6 +637,12 @@ test("after the agreement: without charge, not doing it, new terms, and a line t
   await page.locator("[data-unplaced]").getByRole("button", { name: /Make it a change request/ }).click();
   await expect(card(3)).toContainText("Change 3 · “Hindi version bhi chahiye”");
   await expect(card(3)).toContainText("New, not in the agreement");
+  // An amount is never skipped: the same silent AI, and the budget is a request by itself.
+  await page.locator("#reply").fill("My budget is only 20k now");
+  await page.getByRole("button", { name: /^Match/ }).click();
+  await expect(card(4)).toContainText("Change 4 · “My budget is only 20k now”");
+  await expect(card(4)).toContainText("Around 30k");
+  await expect(card(4).locator("[data-by-code]")).toBeVisible();
   expect(await fits(page)).toBe(true);
   await tab(page, /^Brief/).click();
   await expect(page.locator("[data-change-tally]")).toHaveText("Since agreement: 1 change · 0 approved · 1 without charge");

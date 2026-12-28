@@ -1,3 +1,4 @@
+import { amountRange, sameAmount } from "./budget-range";
 import { buildChecklist, CHECKLIST_DECISIONS, type ChecklistDecision, type ChecklistRow } from "./checklist";
 import { asksYou, conditionAndFallback, hasCondition, isDelegatedReason, isFallbackClause, isLeftToYouReason, isUnknownReason, SETTLED_BY_YOU_REASON, type Span } from "./clause";
 import { decisionName, featureTitle, formatIsoDate, isHumanLabel, reasonLabel } from "./copy";
@@ -105,6 +106,8 @@ export interface ProposalDraft {
   fulfilment?: FulfilmentMode[];
   /** The model thinks this disagrees with an earlier statement (a hint; code decides). */
   aiContradiction: boolean;
+  /** An amount or a date the AI left out, found by the rule in stated-terms.ts. */
+  byCode?: boolean;
   /** Matched to a settled decision rather than an open question. */
   settled?: boolean;
   /** Unset: answers (or, once added, what code decided: changes / confirms). */
@@ -264,6 +267,13 @@ export function replyBase(analysis: Pick<AnalyzeResponse, "sentences">): number 
   return (analysis.sentences.at(-1)?.end ?? 0) + 2;
 }
 
+/** Names another day, or another amount, than every item it otherwise fits. */
+function movesTerm(p: Proposal, agreeing: readonly BriefItem[]): boolean {
+  if (p.decision === "launch_date") return !!p.parsedDate && agreeing.every((i) => i.parsedDate !== p.parsedDate);
+  if (p.decision !== "budget") return false;
+  return amountRange(p.quote) !== null && agreeing.every((i) => !sameAmount(p.quote, i.quote));
+}
+
 /**
  * Adds one matched reply: its sentences, its proposals and its unanswered list.
  * `analysis` is the effective analysis (accepted answers included).
@@ -289,7 +299,7 @@ export function addMatchResult(
   // "Share some sample designs": a request to you. Listed for you, never a change to the brief.
   const askedYou = new Set(result.sentences.filter((s) => asksYou(s.text)).map((s) => s.id));
   for (const p of result.proposals) {
-    if (passagesOf(p).every((x) => askedYou.has(x.sentenceId) && asksYou(x.clause))) continue;
+    if (!(keepAll && p.byCode) && passagesOf(p).every((x) => askedYou.has(x.sentenceId) && asksYou(x.clause))) continue;
     const proposal: Proposal = {
       ...p,
       offsets: shift(p.offsets),
@@ -369,7 +379,9 @@ export function addMatchResult(
     const yours = !leftToYou(proposal) && analysis.items.some((i) => inRow(i, p.decision) && i.status === "Confirmed" && !!i.decidedValue);
     const settled = p.settled && !yours;
     if (yours) delete proposal.settled;
-    const agrees = conflicts.length ? [] : findAgreements(proposal, analysis.items);
+    const agreeing = conflicts.length ? [] : findAgreements(proposal, analysis.items);
+    // After the agreement "by 5 February" is not "15 January" again, though 15 January is before it: it asks for a change.
+    const agrees = keepAll && movesTerm(proposal, agreeing) ? [] : agreeing;
     // Repeats an earlier answer and adds to it: an update for Accept, never "Confirms" (which would drop the addition).
     const extended = extendedItems(proposal, agrees);
     if (conflicts.length) proposal.kind = "changes";
@@ -386,7 +398,7 @@ export function addMatchResult(
         proposal.kind = "confirms";
         proposal.agreesWith = allQuotes(agrees);
       }
-    } else if (conflicts.length === 0 && restatesOnly(proposal, analysis.items)) {
+    } else if (conflicts.length === 0 && agrees.length === agreeing.length && restatesOnly(proposal, analysis.items)) {
       // "We still don't want online ordering": the brief already says this. Never a second item.
       proposal.state = "confirms";
       proposal.kind = "confirms";

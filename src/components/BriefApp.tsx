@@ -96,7 +96,8 @@ import {
   type ConfirmShare,
   type ConfirmationState,
 } from "@/lib/confirmation";
-import { asRequest, changeEvents, changeMessage, changesOf, changeTable, dropRecord, isLaterRequest, keepAgreed, linkChange, onNextLink, putRecord, readChangeAnswers, restamp, settleSame, applyView, waitingForYou, withdrawLink, type ChangeTerms, type ChangeView } from "@/lib/changes";
+import { withStatedTerms } from "@/lib/stated-terms";
+import { asRequest, placeTerms, changeEvents, changeMessage, changesOf, changeTable, dropRecord, isLaterRequest, keepAgreed, linkChange, onNextLink, putRecord, readChangeAnswers, restamp, settleSame, applyView, waitingForYou, withdrawLink, type ChangeTerms, type ChangeView } from "@/lib/changes";
 import { formatDay } from "@/lib/briefs";
 import { LATER_MESSAGE } from "@/lib/change-match";
 import { STORY_CHANGE_KEY } from "@/lib/sample-link";
@@ -1015,11 +1016,14 @@ export default function BriefApp() {
     const shown = new Map(doc.questions.map((q) => [q.id, q.text]));
     const questions = matchContext(effective, (id) => shown.get(id));
     if (questions.length === 0) throw new Error("There are no open questions to match this reply against.");
-    const matched = await matchText(reply, questions, replies.sentences.length + 1);
+    const read = await matchText(reply, questions, replies.sentences.length + 1);
+    // After the agreement, code makes sure no amount or date is missed.
+    const matched = stamped.agreed ? withStatedTerms(reply, read, questions) : read;
     setUndo(null);
     setChangeNews(null);
     setReplies((prev) => {
-      const next = timed(prev, addMatchResult(prev, effective, reply, { ...matched, sentences: labelReply(matched.sentences, sources) }, undefined, !!stamped.agreed), new Date().toISOString());
+      const added = addMatchResult(prev, effective, reply, { ...matched, sentences: labelReply(matched.sentences, sources) }, undefined, !!stamped.agreed);
+      const next = timed(prev, stamped.agreed ? placeTerms(added) : added, new Date().toISOString());
       // "15 January, right?" after the agreement says nothing new: nothing waits for you.
       return base ? settleSame(next, changesOf(stamped, next, effective)) : next;
     });

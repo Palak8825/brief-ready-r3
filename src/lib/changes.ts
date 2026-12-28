@@ -1,11 +1,13 @@
 import { decisionName, formatIsoDate } from "./copy";
 import { dayOf, extraDays, MAX_CHANGE_NOTE, rupees, termsLine, type AgreedVersion, type ChangeKind, type ChangeLink, type ChangeRecord, type ConfirmationState, type ConfirmItem, type ConfirmRef, type LinkChange, type SignedLine } from "./confirm-link";
 import { sourceLabel } from "./conversation";
+import { sameAmount } from "./budget-range";
 import type { Answer } from "./confirm-reply";
 import { agreementOf } from "./confirmation";
 import { applyChange, asksOut, findContradictions, leftToYou, NEW_TARGET, passagesOf, type Proposal, type ReplyState } from "./reply";
 import { STATED_BUDGET } from "./missed";
-import type { Sentence } from "./sentences";
+import { isFreelancerLine, type Sentence } from "./sentences";
+import { statesAmount, statesDate, statesTerm } from "./stated-terms";
 import { parkedKind, type BriefItem } from "./status";
 import { sameTopic } from "./topics";
 import type { AnalyzeResponse } from "./types";
@@ -61,9 +63,9 @@ export function keepAgreed(state: ConfirmationState, replies: ReplyState, versio
 /**
  * The updates that came after the agreement and ask for something. A reply from
  * a sign-off link, "you decide", "no idea" and "maybe later" ask for nothing to
- * be approved: they stay ordinary updates.
+ * be approved: they stay ordinary updates. An amount or a date always asks.
  */
-export const isLaterRequest = (p: Proposal, agreed: AgreedVersion | undefined) => !!agreed && p.round > agreed.round && !p.confirmation && p.kind !== "later" && p.status !== "Ambiguous" && !leftToYou(p);
+export const isLaterRequest = (p: Proposal, agreed: AgreedVersion | undefined) => !!agreed && p.round > agreed.round && !p.confirmation && (passagesOf(p).some((x) => statesTerm(x.quote)) || (p.kind !== "later" && p.status !== "Ambiguous" && !leftToYou(p)));
 
 const words = (p: Proposal) => {
   // Two dates in one message: the last one is the request.
@@ -84,9 +86,14 @@ export function classify(p: Proposal, agreed: AgreedVersion, items: readonly Bri
   const left = agreed.lines.find((l) => (l.state === "out" || l.state === "later") && (inRow(l, p.decision) || p.decision === "other" || l.decision === "other") && about(l));
   if (p.state === "confirms" || (dropped && left)) return { kind: "same", ...((left ?? signed) && { signed: left ?? signed }) };
   if (left && !dropped) return { kind: left.state === "out" ? "out" : "later", signed: left };
-  if (!signed) return { kind: "new" };
+  if (!signed) {
+    // "₹500 extra for delivery": beside the agreed budget, for you to compare.
+    const beside = p.decision === "other" && agreed.lines.find((l) => l.state === "in" && l.decision === (statesAmount(asked.quote) ? "budget" : statesDate(asked.quote) ? "launch_date" : null));
+    return { kind: "new", ...(beside && { signed: beside }) };
+  }
   const same = !dropped && p.decision === "launch_date" && !!p.parsedDate && signed.itemIds.some((id) => items.find((i) => i.id === id)?.parsedDate === p.parsedDate);
-  if (same) return { kind: "same", signed };
+  const samePrice = !dropped && p.decision === "budget" && sameAmount(asked.quote, signed.quote ?? signed.value ?? "");
+  if (same || samePrice) return { kind: "same", signed };
   const replaces = findContradictions({ ...p, status: "Clear" }, items).length > 0;
   if (dropped || replaces || ONE_VALUE.has(p.decision) || p.kind === "changes" || p.kind === "reopens") return { kind: "change", signed };
   // "Add a gallery page too": beside what was agreed, not instead of it.
@@ -107,6 +114,18 @@ export interface ChangeView {
 }
 
 const isName = (label: string, decision: Proposal["decision"]) => label.trim().toLowerCase() === decisionName(decision).toLowerCase();
+
+/**
+ * The last safety net for amounts and dates: a line with one that still ended
+ * up under "not placed" becomes a request in the client's own words.
+ */
+export function placeTerms(replies: ReplyState): ReplyState {
+  const round = replies.last?.round;
+  return (replies.last?.unused ?? []).reduce((r, id) => {
+    const s = r.sentences.find((x) => x.id === id);
+    return round && s && !isFreelancerLine(s) && statesTerm(s.text) ? asRequest(r, id) : r;
+  }, replies);
+}
 
 /** Every request since the agreement, in the order it was made. Code only. */
 export function changesOf(state: ConfirmationState, replies: ReplyState, analysis: Pick<AnalyzeResponse, "items" | "sentences">): ChangeView[] {

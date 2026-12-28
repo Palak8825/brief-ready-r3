@@ -51,6 +51,9 @@ export interface NamedDay {
 }
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Any holiday or festival by name, whether or not it has a fixed date. For new RegExp. */
+export const DAY_NAMES = [...FIXED_DAYS.map((d) => d.words), MOVING].join("|");
+
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
 /** "in Q1", "by Q2 2027", "the first quarter": the last day of that quarter (Q1 is January to March), the next one that hasn't ended. */

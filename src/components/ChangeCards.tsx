@@ -108,6 +108,11 @@ function OpenCard({ v, agreed, onSend, onDraft, onFree, onDecline }: { v: Change
         Change {v.n} · “{v.words}” <span className="text-xs font-normal text-muted">({v.source})</span>
       </h3>
       <Signed v={v} agreed={agreed} />
+      {v.proposal.byCode && (
+        <p data-by-code className="text-sm text-muted">
+          Caught by a rule: after the agreement, no amount or date is skipped, even when the AI doesn’t place it.
+        </p>
+      )}
       <div className="grid gap-2.5 grid-cols-2 sm:grid-cols-[8rem_7rem_minmax(0,1fr)]" onBlur={keep}>
         <label className="flex flex-col gap-1">
           <span className="text-sm text-muted">Fee, ₹ (optional)</span>
