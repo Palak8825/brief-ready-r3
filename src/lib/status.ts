@@ -720,6 +720,11 @@ function guardShortAnswers(items: BriefItem[], sentences: readonly Sentence[]): 
     }
     const options = isBothAnswer(sentence.text) ? questionOptions(question.text) : null;
     if (options) {
+      // One "Both", filed once per option by the model: one item takes them all.
+      if (items.findIndex((i) => i.status !== "Rejected" && i.sentenceId === item.sentenceId && i.decision === item.decision && isBareAnswer(i.quote)) < k) {
+        items.splice(k, 1);
+        continue;
+      }
       item.status = "Confirmed";
       item.label = upperFirst(listOptions(options));
       item.reasons = [bothAnswerReason(question.id, options)];

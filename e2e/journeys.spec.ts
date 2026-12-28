@@ -77,6 +77,20 @@ test("Conversation Builder: the mixed example, and the later message wins", asyn
   expect(calls).toEqual([]);
 });
 
+test("Check the conversation: with no line from the client, Analyze says why it waits", async ({ page }) => {
+  await page.goto("/?demo=mixed&notour");
+  const analyze = page.locator("[data-analyze-conversation]");
+  await expect(analyze).toBeEnabled();
+  const theirs = page.getByRole("button", { name: "Speaker: Client. Switch" });
+  for (let left = await theirs.count(); left > 0; left--) await theirs.first().click();
+  await expect(analyze).toBeDisabled();
+  await expect(analyze).toHaveAccessibleDescription("Mark at least one line as Client to analyze it.");
+  expect(await fits(page)).toBe(true);
+  await page.getByRole("button", { name: "Speaker: You. Switch" }).first().click();
+  await expect(analyze).toBeEnabled();
+  await expect(page.locator("#needs-client")).toHaveCount(0);
+});
+
 test("Project Checklists: a café logo, then another checklist without a new AI call", async ({ page, calls }) => {
   await page.goto("/?demo=cafe&notour");
   await expect(page.getByText("Checklist: Logo")).toBeVisible();

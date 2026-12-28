@@ -463,9 +463,21 @@ function questionFor(
         text: `You said ${quotedList(vague)}. What date do these mean for you?`,
       };
     }
+    // "Launch before Christmas", not double-checked (the AI is down): the day it names, with its year, not "When?" again.
+    const named = own.filter((i) => i.status === "Unclear" && i.parsedDate && i.reasons.includes("not reviewed"));
+    if (named.length === 1) {
+      const { quote, parsedDate } = named[0];
+      return { ...base, kind: "launch_vague", priority: "High", text: `You said “${quote}”. Should we plan for ${dayMonth(parsedDate!)} ${parsedDate!.slice(0, 4)}?` };
+    }
     return { ...base, kind: "launch_missing", priority: "High", text: missingTemplate("launch_date", projectType)![2] };
   }
-  if (decision === "payment") return { ...base, kind: "payment", priority: "High", text: "How should customers pay?" };
+  if (decision === "payment") {
+    // The same for how to pay: what they said is checked, never asked for as if they hadn't.
+    const open = own.filter((i) => i.status === "Unclear");
+    const said = open.length === 1 && open[0].reasons.includes("not reviewed") ? open[0] : undefined;
+    if (said?.answers) return { ...base, kind: "payment", priority: "High", text: `Just to confirm: both options for payment, ${inSentence(said.label)}?` };
+    return { ...base, kind: "payment", priority: "High", text: said ? `You said “${said.quote}”. Is that how customers should pay?` : "How should customers pay?" };
+  }
   if (decision === "visual_style" && vague.length > 0) {
     return {
       ...base,

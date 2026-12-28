@@ -578,7 +578,12 @@ export function CheckConversation({
                   </label>
                 )}
                 <p className="order-last basis-full text-[13px] text-muted">{CONTACTS_HIDDEN} in this text.</p>
-                <button type="button" data-analyze-conversation className={btnPrimary} disabled={off || clientLines === 0} onClick={onAnalyze}>
+                {clientLines === 0 && !busy && (
+                  <p id="needs-client" role="status" className="w-full text-sm font-medium text-unclear-fg">
+                    Mark at least one line as Client to analyze it.
+                  </p>
+                )}
+                <button type="button" data-analyze-conversation className={btnPrimary} disabled={off || clientLines === 0} aria-describedby={clientLines === 0 ? "needs-client" : undefined} onClick={onAnalyze}>
                   Looks right · Analyze <span aria-hidden>→</span>
                 </button>
               </div>
