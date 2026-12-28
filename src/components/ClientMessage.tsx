@@ -3,6 +3,8 @@
 import { sourceLabel } from "@/lib/conversation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useOptionalHighlight } from "@/components/SourceHighlight";
+import { bubble, ChatViewToggle, useChatView, Waveform } from "@/components/ChatView";
+import { Mic } from "@/components/icons";
 import { card, InfoTip, monoLabel } from "@/components/ui";
 import { replyToneSpans, segmentToned, toneSpans, type MessageTone, type ToneSpan } from "@/lib/highlight";
 import type { Proposal } from "@/lib/reply";
@@ -98,6 +100,9 @@ export function ClientMessage({
   const spans = [...toneSpans(all, items), ...replyToneSpans(all, proposals, items)];
   const lit = active?.spans ?? [];
   const marks = markedLines(proposals, items);
+  const [view, setView] = useChatView();
+  // The landing page's own walkthrough keeps its lines as they are.
+  const chat = !!api && view === "chat";
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
@@ -210,7 +215,51 @@ export function ClientMessage({
     );
   };
 
+  /** "replaces V1": what a line corrected, beside the words that did it. */
+  const replacedBy = (b: readonly Sentence[]) => [
+    ...new Set(
+      items.flatMap((i) => {
+        const later = i.status === "Superseded" ? items.find((x) => x.id === i.supersededBy) : undefined;
+        return later && b.some((s) => s.id === later.sentenceId) && !b.some((s) => s.id === i.sentenceId) ? [sourceLabel(all, i.sentenceId)] : [];
+      }),
+    ),
+  ];
+
+  const chatList = (group: readonly Sentence[]) =>
+    blocks(group).map((b) => {
+      const own = isFreelancerLine(b[0]);
+      const source = b[0].source;
+      const replaces = own ? [] : replacedBy(b);
+      return (
+        <div key={b[0].id} data-bubble={own ? "you" : "client"} data-own={own || undefined} className={`flex max-w-none! flex-col ${own ? "items-end" : "items-start"}`}>
+          <div className={`max-w-[88%] sm:max-w-[72%] ${bubble(own)}`}>
+            {source && /^V\d+$/.test(source) && (
+              <span className="mb-0.5 flex items-center gap-2">
+                <Mic aria-hidden className="size-4 shrink-0 text-muted" />
+                <Waveform />
+                <span className="sr-only">Voice note</span>
+              </span>
+            )}
+            <p className="text-[15px] leading-[1.7]">
+              {own && <span className="sr-only">You: </span>}
+              {/* S1, S2: the items below name them. A chat line has one source for the whole bubble. */}
+              {b.map((s) => sentence(s, !s.source))}
+            </p>
+          </div>
+          <span className="flex flex-wrap items-center gap-1.5 px-1 pt-0.5 text-[11px] leading-4 text-muted">
+            {own ? "You" : "Client"}{source && ` · ${source}`}
+            {replaces.length > 0 && (
+              <span data-replaces className="rounded bg-missing-bg px-1.5 font-medium text-missing-fg">
+                replaces {replaces.join(", ")}
+              </span>
+            )}
+          </span>
+        </div>
+      );
+    });
+
   const list = (group: readonly Sentence[]) =>
+    chat ? chatList(group) :
     blocks(group).map((b) => {
       const own = isFreelancerLine(b[0]);
       return (
@@ -238,6 +287,9 @@ export function ClientMessage({
                 {hint}
               </InfoTip>
             )}
+            <span className="ml-auto">
+              <ChatViewToggle view={view} onChange={setView} />
+            </span>
           </div>
         )}
         <div

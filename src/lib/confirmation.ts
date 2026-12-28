@@ -10,7 +10,7 @@ import { easierOf } from "./easier";
 import { wordsOf } from "./one-item";
 import type { BriefItem } from "./status";
 import type { AnalyzeResponse } from "./types";
-import { type ConfirmStatus, STATUS_PREFIX, STATUS_ORDER, type ConfirmItem, type ConfirmRef, type ConfirmShare, type ConfirmReplyRecord, type ConfirmationState, cleanName, makePayload, type MarkKind, BY_LINE, oneLine, pick } from "./confirm-link";
+import { type ConfirmStatus, STATUS_PREFIX, STATUS_ORDER, type ConfirmItem, type ConfirmRef, type LaterLine, type ConfirmShare, type ConfirmReplyRecord, type ConfirmationState, cleanName, makePayload, type MarkKind, BY_LINE, oneLine, pick } from "./confirm-link";
 
 export * from "./confirm-link";
 
@@ -100,7 +100,7 @@ function rowDraft(r: DecisionRow, analysis: AnalyzeResponse, document: BriefDocu
  * shows: settled deliverables and decisions (C), unclear (U), missing (M),
  * out of scope (X) and lines you added (A). Ids are numbered per group.
  */
-export function buildSnapshot(input: SnapshotInput): { items: ConfirmItem[]; refs: ConfirmRef[] } {
+export function buildSnapshot(input: SnapshotInput): { items: ConfirmItem[]; refs: ConfirmRef[]; later: LaterLine[] } {
   const { analysis } = input;
   const document = buildBriefDocument({ title: input.title, date: new Date(0), analysis, doc: input.doc, edits: input.edits, replies: input.replies ?? { texts: [], sentences: [] } });
   const byId = new Map(analysis.items.map((i) => [i.id, i]));
@@ -136,7 +136,9 @@ export function buildSnapshot(input: SnapshotInput): { items: ConfirmItem[]; ref
         refs.push({ id, label: d.item.label, status, ...d.ref, kind: d.kind });
       });
   }
-  return { items, refs };
+  // Put off by the client: shown on their page, and nothing to agree to yet.
+  const later = document.scope.later.map((l): LaterLine => ({ label: l.line.text, ...(l.quote && { quote: l.quote }) }));
+  return { items, refs, later };
 }
 
 export interface ParsedLine {
@@ -499,9 +501,9 @@ export function agreementOf(state: ConfirmationState | undefined, replies: Pick<
 }
 
 /** The brief's version now: what a link made now would carry. */
-export function currentSnapshot(input: SnapshotInput): { version: string; items: ConfirmItem[]; refs: ConfirmRef[] } {
-  const { items, refs } = buildSnapshot(input);
-  return { version: makePayload(input.title, items).h, items, refs };
+export function currentSnapshot(input: SnapshotInput): { version: string; items: ConfirmItem[]; refs: ConfirmRef[]; later: LaterLine[] } {
+  const { items, refs, later } = buildSnapshot(input);
+  return { version: makePayload(input.title, items).h, items, refs, later };
 }
 
 /** "Client replied · 1 change", "… · all correct", "… · 2 answers". */

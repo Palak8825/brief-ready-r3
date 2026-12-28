@@ -18,6 +18,7 @@ import {
 import { OFFLINE } from "@/lib/api-client";
 import { CHAT_ACCEPT, EXPORT_ERRORS, exportedMessages, MAX_EXPORT_BYTES, parseWhatsAppExport, sentAt, type WhatsAppExport } from "@/lib/whatsapp-export";
 import { audioSeconds, readScreenshotBubbles, transcribeVoiceNote } from "@/lib/conversation-client";
+import { bubble, ChatViewToggle, useChatView, Waveform } from "@/components/ChatView";
 import { HiddenContacts } from "@/components/HiddenContacts";
 import { CONTACTS_HIDDEN, hiddenContacts } from "@/lib/contact-mask";
 import { demoConversation } from "@/lib/demo-precomputed";
@@ -412,6 +413,8 @@ export function CheckConversation({
   onClose?: () => void;
 }) {
   const [showRepeated, setShowRepeated] = useState(false);
+  const [view, setView] = useChatView();
+  const chatting = view === "chat";
   useScreenTitle("Check the conversation");
   const words = messages.map((m) => m.text).join("\n");
   // Not on the saved example: nothing of it is sent.
@@ -508,7 +511,10 @@ export function CheckConversation({
               </p>
             )}
             <div className={`${card} overflow-hidden`}>
-              <ol className="divide-y divide-line-soft">
+              <div className="flex items-center justify-end border-b border-line-soft px-2">
+                <ChatViewToggle view={view} onChange={setView} />
+              </div>
+              <ol className={chatting ? "flex flex-col gap-3 px-3 py-4 sm:px-4" : "divide-y divide-line-soft"}>
                 {messages.map((m, i) => {
                   const you = m.speaker === "you";
                   const audio = m.kind === "voice" ? voices[Number(m.source.slice(1)) - 1]?.audio : undefined;
@@ -517,9 +523,15 @@ export function CheckConversation({
                     <li
                       key={m.id}
                       data-message={m.source}
-                      className={`grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-4 py-3 ${m.kind === "voice" ? "bg-[#fffaf0]" : ""}`}
+                      data-bubble={chatting ? (you ? "you" : "client") : undefined}
+                      className={
+                        chatting
+                          ? // The same controls in both views, in the same order for the keyboard: above the bubble here, beside the line there.
+                            `grid w-[93%] max-w-[42rem] sm:w-full grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 ${you ? "self-end" : "self-start"}`
+                          : `grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-4 py-3 ${m.kind === "voice" ? "bg-[#fffaf0]" : ""}`
+                      }
                     >
-                      <span className="flex gap-0.5 sm:row-span-2 pointer-fine:flex-col">
+                      <span className={`flex gap-0.5 ${chatting ? "" : "sm:row-span-2 pointer-fine:flex-col"}`}>
                         <button type="button" className={moveButton} disabled={off || i === 0} aria-label={`Move ${m.source} up`} onClick={() => onEdit({ type: "move", id: m.id, by: -1 })}>
                           ▲
                         </button>
@@ -550,7 +562,13 @@ export function CheckConversation({
                           <span aria-hidden>×</span>
                         </button>
                       </span>
-                      <div className="col-span-4 row-start-2 min-w-0 sm:col-span-1 sm:col-start-3 sm:row-start-1">
+                      <div className={`col-span-4 row-start-2 min-w-0 ${chatting ? bubble(you) : "sm:col-span-1 sm:col-start-3 sm:row-start-1"}`}>
+                        {chatting && m.kind === "voice" && (
+                          <span className="mb-1 flex items-center gap-2">
+                            <Mic aria-hidden className="size-4 shrink-0 text-muted" />
+                            <Waveform />
+                          </span>
+                        )}
                         <textarea
                           id={field}
                           aria-label={`Text of ${m.source}`}

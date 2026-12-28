@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { PhoneFrame } from "@/components/PhoneFrame";
 import { btnSecondary, monoLabel } from "@/components/ui";
 import { newLinkId } from "@/lib/confirmation";
 import { meeraBrief } from "@/lib/demo-precomputed";
@@ -60,8 +61,8 @@ export function ChangeSides() {
   }, [round]);
   return (
     <SidesLayout steps={CHANGE_STEPS} ready onAgain={() => (setUrl(null), setRound((n) => n + 1))}>
-      <Side label="Your screen" title="The freelancer’s brief" src={`${demoHref("changes")}&notour`} frame={`brief-${round}`} className="rounded-xl border border-line-strong shadow-lg" />
-      <Side label="Meera’s phone" title="The client’s page" src={url ?? undefined} frame={url ?? "waiting"} waiting="Nothing to approve yet. Her page opens here when you send her a change." className="rounded-[34px] border-[9px] border-ink shadow-lg" />
+      <Side label="Your screen" title="The freelancer’s brief" src={`${demoHref("changes")}&notour`} frame={`brief-${round}`} />
+      <Side label="Meera’s phone" title="The client’s page" src={url ?? undefined} frame={url ?? "waiting"} waiting="Nothing to approve yet. Her page opens here when you send her a change." phone />
     </SidesLayout>
   );
 }
@@ -104,19 +105,18 @@ export function BothSides() {
 
   return (
     <SidesLayout steps={STEPS} ready={!!shown} onAgain={() => (setShown(null), renew())}>
-        <Side label="Your screen" title="The freelancer’s brief" src={shown ? `${demoHref("signoff")}&notour` : undefined} frame={shown?.id} className="rounded-xl border border-line-strong shadow-lg" />
-        <Side label="Meera’s phone" title="The client’s page" src={shown?.url} frame={shown?.id} className="rounded-[34px] border-[9px] border-ink shadow-lg" />
+        <Side label="Your screen" title="The freelancer’s brief" src={shown ? `${demoHref("signoff")}&notour` : undefined} frame={shown?.id} />
+        <Side label="Meera’s phone" title="The client’s page" src={shown?.url} frame={shown?.id} phone />
     </SidesLayout>
   );
 }
 
-function Side({ label, title, src, frame, waiting = "Making the link…", className }: { waiting?: string; label: string; title: string; src?: string; /** Another link: the frame starts over. */ frame?: string; className: string }) {
+function Side({ label, title, src, frame, waiting = "Making the link…", phone = false }: { /** The client's side: their page, on a phone. */ phone?: boolean; waiting?: string; label: string; title: string; src?: string; /** Another link: the frame starts over. */ frame?: string }) {
+  const page = src ? <iframe key={frame} title={title} src={src} className="block h-full w-full" /> : <p className="p-5 text-sm text-muted">{waiting}</p>;
   return (
     <section aria-label={title} className="flex min-h-0 min-w-0 flex-col gap-1.5">
       <p className={`${monoLabel} text-muted`}>{label}</p>
-      <div className={`min-h-0 flex-1 overflow-hidden bg-white ${className}`}>
-        {src ? <iframe key={frame} title={title} src={src} className="block h-full w-full" /> : <p className="p-5 text-sm text-muted">{waiting}</p>}
-      </div>
+      <div className="min-h-0 flex-1">{phone ? <PhoneFrame>{page}</PhoneFrame> : <div className="h-full overflow-hidden rounded-xl border border-line-strong bg-white shadow-lg">{page}</div>}</div>
     </section>
   );
 }

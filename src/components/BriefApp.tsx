@@ -743,7 +743,7 @@ export default function BriefApp() {
     const now = snapshotNow();
     if (!now || !doc) throw new Error("No brief to share");
     saveName(from);
-    const { payload, fragment } = await buildLinkPayload(headerTitle(currentId, briefTitle, doc), now.items, from);
+    const { payload, fragment } = await buildLinkPayload(headerTitle(currentId, briefTitle, doc), now.items, from, undefined, { later: now.later });
     // The same brief keeps its link id, so a copy already sent still reaches you. A link you turned off stays off.
     const same = confirmation.shares.find((s) => s.version === payload.h && !s.revokedAt);
     const key = same?.linkId ? same.key : newLinkKey();

@@ -661,6 +661,36 @@ test("after the agreement: without charge, not doing it, new terms, and a line t
   await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · Meera · /);
 });
 
+test("chat bubbles, or the list: the same words and highlights, and the choice is kept", async ({ page }) => {
+  await page.goto("/?demo=mixed&notour");
+  await expect(page.locator('[data-check-conversation] [data-bubble="client"]').first()).toBeVisible();
+  // Editing works in a bubble as it does in the list.
+  await expect(page.locator('[data-message="V1"] textarea')).toBeEditable();
+  expect(await fits(page)).toBe(true);
+  await page.getByRole("button", { name: /Looks right/ }).click();
+  const box = page.locator("[data-message-box]");
+  await expect(box.locator("[data-replaces]").first()).toHaveText("replaces V1");
+  const marked = await box.locator("[data-span-item]").count();
+  const [client, you] = [box.locator('[data-bubble="client"] > div').first(), box.locator('[data-bubble="you"] > div').first()];
+  expect((await you.boundingBox())!.x).toBeGreaterThan((await client.boundingBox())!.x);
+  expect(await fits(page)).toBe(true);
+  await page.getByRole("button", { name: "List view" }).click();
+  await expect(box.locator("[data-bubble]")).toHaveCount(0);
+  await expect(box.locator("[data-span-item]")).toHaveCount(marked);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Chat view" })).toBeVisible();
+});
+
+test("the client's page says what is not included, and what is for later", async ({ page }) => {
+  await page.goto("/confirm#sample");
+  const block = page.locator("[data-not-included]");
+  await expect(block.getByRole("heading", { name: "Not included in this agreement" })).toBeVisible();
+  await expect(block.locator("[data-later]")).toContainText("“Maybe a blog”");
+  await block.getByRole("button", { name: "Correct" }).first().click();
+  await expect(block.getByRole("button", { name: "Correct" }).first()).toHaveAttribute("aria-pressed", "true");
+  expect(await fits(page)).toBe(true);
+});
+
 test("at a glance on Review, and the Agreed stamp lands once", async ({ page }) => {
   await page.goto("/?demo=changes&notour");
   await tab(page, /^Review/).click();

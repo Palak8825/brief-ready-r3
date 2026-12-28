@@ -70,7 +70,8 @@ export function confirmationDemo(analysis: AnalyzeResponse, title: string = EXAM
 
 /** An example's confirmation link. The bakery example, unless another is named. */
 export async function confirmationDemoLink(analysis: AnalyzeResponse, origin: string, id: string = sampleLinkId(), title: string = EXAMPLE_TITLE): Promise<string> {
-  const { fragment } = await buildLinkPayload(title, untouched(title, analysis).items, DEMO_FROM);
+  const { items, later } = untouched(title, analysis);
+  const { fragment } = await buildLinkPayload(title, items, DEMO_FROM, undefined, { later });
   return confirmUrl(origin, fragment, id);
 }
 
