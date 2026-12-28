@@ -845,7 +845,7 @@ export default function BriefApp() {
   function changeProjectType(type: ProjectType) {
     if (!result) return;
     const hasWork = JSON.stringify(edits) !== JSON.stringify(EMPTY_EDITS) || replies.texts.length > 0;
-    if (hasWork && !window.confirm("Changing the checklist resets your edits and matched replies on this brief. Continue?")) return;
+    if (hasWork && !window.confirm(`Changing the checklist clears your work on this brief: your edits, the suggestions you used${replies.texts.length > 0 ? " and the matched replies" : ""}. The client’s words stay. Continue?`)) return;
     setResult(withProjectType(result, type));
     setEdits(EMPTY_EDITS);
     setReplies(EMPTY_REPLIES);

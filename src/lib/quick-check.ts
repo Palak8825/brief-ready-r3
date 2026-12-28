@@ -4,7 +4,7 @@ import { decisionName } from "./copy";
 import { detectProjectType, namesProject, type ProjectType } from "./project-type";
 import type { Decision, Modality, ModelOutput } from "./schema";
 import { isFreelancerLine } from "./sentences";
-import { splitRequest } from "./speakers";
+import { isBareAnswer, precedingQuestion, splitRequest } from "./speakers";
 import type { AnalyzeResponse } from "./types";
 
 /**
@@ -23,7 +23,7 @@ const COMMON: Rule[] = [
   ["approval", /\bfinal\s+(?:approval|say|call|decision)\b|\bapprove\s+kar/i],
 ];
 const WEBSITE: Rule[] = [
-  ["online_ordering", /\b(?:order(?:s|ing)?\s+online|online\s+(?:order|store|shop|booking)\w*|buy\s+online|e-?commerce)\b/i],
+  ["online_ordering", /\b(?:order(?:s|ing)?\s+online|online\s+(?:order|store|shop)\w*|buy\s+online|e-?commerce)\b/i],
   ["payment", /\b(?:pay|payments?|upi|cod|cash|razorpay|cashfree|paytm|cards?\s+payment|net\s*banking)\b/i],
   ["pages", /\bpages?\b|\b(?:home|about(?:\s+us)?|menu|gallery|contact|services)\s*,\s*\w+/i],
   ["domain_hosting", /\b(?:domain|hosting)\b/i],
@@ -50,6 +50,17 @@ const LOGO: Rule[] = [
 ];
 const RULES: Record<ProjectType, Rule[]> = { website: [...WEBSITE, ...COMMON], mobile_app: [...MOBILE_APP, ...COMMON], logo: [...LOGO, ...COMMON] };
 
+/**
+ * "Customers should book appointments online", "with appointment booking", "patients appointment book kar sakein":
+ * a feature of its own, never online ordering (the same filing as the full analysis). A noun or "book" alone isn't enough.
+ */
+const SLOT = String.raw`(?:appointments?|slots?|tables?|class(?:es)?|sessions?|consultations?|visits?|rooms?|seats?|stylists?|doctors?)`;
+const BOOKING = new RegExp(
+  String.raw`\b(?:online\s+(?:appointments?|bookings?|reservations?)|bookings?\s+(?:systems?|features?|options?|forms?|pages?)|book(?:ing)?\s+(?:(?:an?|the|their|my|your|our)\s+)?${SLOT}|${SLOT}\s+(?:book(?:ings?)?|reservations?)|book\s+(?:online|kar\w*)|reserve\s+(?:an?\s+)?${SLOT})\b`,
+  "i",
+);
+const bookingLabel = (words: string) => (/\bappointments?\b/i.test(words) ? "Appointment booking" : /\btables?\b/i.test(words) ? "Table booking" : "Online booking");
+
 /** Words that say little on their own, wherever they are: they can only lower a status. */
 const VAGUE = /\b(?:asap|soon|jaldi|urgent|modern|nice|good|simple|clean|premium|professional|elegant|classy|unique|calm|attractive)\b/gi;
 
@@ -74,6 +85,15 @@ export function quickCheck(text: string, now: Date = new Date(), you: string | n
   let project = false;
   for (const s of sentences) {
     if (isFreelancerLine(s)) continue;
+    // "Both" after "pay online or at the clinic?": about what the question asked. The usual code reads the options out of it.
+    const asked = isBareAnswer(s.text) ? precedingQuestion(s, sentences) : null;
+    if (asked) {
+      const quote = s.text.trim().replace(/[.!?]+$/, "");
+      const about = RULES[type].filter(([, words]) => words.test(asked.text)).map(([decision]) => ({ decision, label: decisionName(decision) }));
+      if (about.length === 0 && BOOKING.test(asked.text)) about.push({ decision: "other", label: bookingLabel(asked.text) });
+      for (const { decision, label } of about) output.candidates.push({ label, decision, modality: "required", quote, sentenceId: s.id });
+      continue;
+    }
     const spans = clauseSpans(s.text).map((c) => ({ ...c, found: RULES[type].filter(([, words]) => words.test(s.text.slice(c.start, c.end))).map(([d]) => d) }));
     for (const [n, { start, end: clauseEnd, found }] of spans.entries()) {
       // "Pages: home, services, gallery": the list runs on until something else is said.
@@ -85,6 +105,18 @@ export function quickCheck(text: string, now: Date = new Date(), you: string | n
       if (!project && found.length === 0 && namesProject(quote)) {
         project = true;
         output.candidates.push({ label: quote, decision: "project", modality: "required", quote, sentenceId: s.id });
+      }
+      const booking = BOOKING.exec(quote);
+      if (booking) {
+        // "A website for my clinic with appointment booking": the project, and the booking in it.
+        const names = namesProject(quote);
+        if (names && !project) {
+          project = true;
+          output.candidates.push({ label: quote, decision: "project", modality: "required", quote, sentenceId: s.id });
+        }
+        const words = names ? booking[0] : quote;
+        const from = names ? at + booking.index : at;
+        output.candidates.push({ label: bookingLabel(quote), decision: "other", modality: modalityOf(s.text, from, from + words.length), quote: words, sentenceId: s.id });
       }
       for (const decision of found) output.candidates.push({ label: decisionName(decision), decision, modality: modalityOf(s.text, at, at + quote.length), quote, sentenceId: s.id });
     }

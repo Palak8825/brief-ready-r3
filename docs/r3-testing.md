@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,291 tests pass** (73 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,307 tests pass** (74 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -22,12 +22,13 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | The brief in the address, and "Continue" | `src/lib/brief-address.test.ts` | 3 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **37 of 37 pass**. 17 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **39 of 39 pass**. 18 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
 | Paste → review → questions → link → client replies → accept → export | The client answers in a separate browser. The reply arrives by itself, changes nothing until accepted, and the client's name is in the record |
 | Conversation Builder | The mixed example opens with no AI call, and the later message wins |
+| Check the conversation | With no line marked as the client's, Analyze is off and says why |
 | Project Checklists | Changing the checklist changes the questions, not the client's words, with no new AI call |
 | A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)". The filters on My briefs show the right ones |
 | The rail (wide screen) | Every item opens what it names. The name is kept, and a deleted brief comes back from the backup |

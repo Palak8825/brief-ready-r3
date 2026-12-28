@@ -163,9 +163,9 @@ export function isBothAnswer(text: string): boolean {
   return BOTH.test(plainWords(text));
 }
 
-/** Words before the options: "Do you want", "Should customers pay by", "Aapko … chahiye". */
+/** Words before the options: "Do you want", "Should customers pay by", "Should patients pay" (online or at the clinic), "Aapko … chahiye". */
 const LEAD_IN =
-  /^(?:.*\b(?:want|like|prefer|offer|take|accept|have|be|use|need|choose|pick|go\s+with|pay\s+(?:by|with|via|through)|by|with|via|through|for)\s+)/i;
+  /^(?:.*\b(?:want|like|prefer|offer|take|accept|have|be|use|need|choose|pick|go\s+with|pay(?:\s+(?:by|with|via|through)|(?=\s+(?:online|at|in|on)\b))|by|with|via|through|for)\s+)/i;
 const OPTION_WORDS = /^[\p{L}\p{N}][\p{L}\p{N}&+'’-]*(?:\s[\p{L}\p{N}&+'’-]+){0,2}$/u;
 
 /**
