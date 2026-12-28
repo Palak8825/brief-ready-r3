@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,289 tests pass** (73 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,291 tests pass** (73 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|

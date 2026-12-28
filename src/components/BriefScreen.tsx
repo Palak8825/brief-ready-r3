@@ -102,6 +102,8 @@ export interface BriefScreenProps {
     from?: string;
     /** A new name typed on the Brief itself. */
     onName?: (name: string) => void;
+    /** An example shared in someone else's name: "Prepared by" says theirs. */
+    by?: string;
     /** Where the latest link stands, and how to turn it off. */
     link?: LinkStatus | null;
     onStop?: () => Promise<StopResult>;
@@ -394,7 +396,7 @@ function AgreementRecordLines({ lines, stage, detail, times, onShare, foot = fal
 export function briefDocumentOf(p: Pick<BriefScreenProps, "result" | "doc" | "edits" | "title" | "date" | "replies" | "confirmation" | "replyState" | "saved">): BriefDocument {
   return buildBriefDocument({
     history: { replies: p.replyState ?? { proposals: [] }, ...(p.confirmation?.state && { confirmation: p.confirmation.state }), ...p.saved },
-     title: p.title, date: p.date, analysis: p.result, doc: p.doc, edits: p.edits, replies: p.replies, by: p.confirmation?.from, agreement: p.confirmation?.record });
+     title: p.title, date: p.date, analysis: p.result, doc: p.doc, edits: p.edits, replies: p.replies, by: p.confirmation?.by ?? p.confirmation?.from, agreement: p.confirmation?.record });
 }
 
 const heading = "text-[17px] font-semibold text-ink";

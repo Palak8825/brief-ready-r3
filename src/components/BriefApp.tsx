@@ -44,7 +44,7 @@ import { briefIdFor, capVictim, createBrief, defaultTitle, DEMO_IDS, headerTitle
 import { EXAMPLE_REQUEST, isExampleRequest, SAMPLE_REPLY } from "@/lib/example";
 import { conversationText, labelSentences, type ConversationMessage } from "@/lib/conversation";
 import { useScreenTitle } from "@/lib/screen-title";
-import { CAFE_LOGO_REQUEST, confirmationDemo, MEERA, sampleClientReply, sampleLink, type JudgeDemo } from "@/lib/judge-demo";
+import { CAFE_LOGO_REQUEST, confirmationDemo, DEMO_FROM, MEERA, sampleClientReply, sampleLink, type JudgeDemo } from "@/lib/judge-demo";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
 import { briefNoteDismissed, dismissExampleBanner, showExampleBanner, startExample } from "@/lib/example-intro";
 import {
@@ -992,6 +992,8 @@ export default function BriefApp() {
   // Meera's brief, once it is shared: her reply to that link.
   const shared = currentId === DEMO_IDS.mixed ? confirmation.shares.at(-1) : undefined;
   const meeraReply = shared && sampleClientReply({ h: shared.version, items: shared.refs }, MEERA);
+  // A shared example went out in the invented freelancer's name, as the client's page says. Your own link: your own name.
+  const sampleBy = result.meta.precomputed && confirmation.shares.length > 0 && !confirmation.shares.at(-1)!.key ? DEMO_FROM : undefined;
   // Opened from the judges' page: the way back to the chapter.
   const chapter = result.meta.precomputed && !beside() ? keptChapter() : null;
 
@@ -1086,7 +1088,7 @@ export default function BriefApp() {
   return (
     // --bar: how much of the screen's bottom the main action and Ask your brief take, for the toasts above them.
     // data-docked: Ask your brief is open at the right (AskPanel, 380 px wide); from 1280 px the page makes room for it.
-    <div data-docked={docked || undefined} className={`flex flex-1 flex-col [--bar:7rem] lg:[--bar:0rem] ${docked ? "[--dock:380px]" : ""}`}>
+    <div data-docked={docked || undefined} className={`flex flex-1 flex-col ${beside() ? "[--bar:4rem]" : "[--bar:7rem]"} lg:[--bar:0rem] ${docked ? "[--dock:380px]" : ""}`}>
       <AppHeader
         project={headerTitle(currentId, briefTitle, doc)}
         onRename={renameOpenBrief}
@@ -1255,7 +1257,7 @@ export default function BriefApp() {
                 agreement,
                 onShare: shareForConfirmation,
                 ...(myName !== null && { from: myName }),
-                onName: saveName,
+                ...(sampleBy ? { by: sampleBy } : { onName: saveName }),
                 link: linkStatus(confirmation.shares),
                 reminder: reminderFor(confirmation.shares),
                 state: stamped,
@@ -1271,14 +1273,15 @@ export default function BriefApp() {
         key={`ask-${currentId}`}
         state={askState}
         onState={setAskState}
-        floating={!wide}
+        // Beside the client's page the frame is small: the brief has the room, and no button lies over it.
+        floating={!wide && !beside()}
         book={readBook}
         onOpenLine={openLine}
         onOpenReview={() => setView("review")}
         onAddQuestion={(question) => dispatch({ type: "addQuestion", text: question })}
         raised={undo !== null}
       />
-      {undo && <UndoToast key={undo.n} label={undo.label} onUndo={undoLast} onDone={() => setUndo(null)} />}
+      {undo && <UndoToast key={undo.n} strip={beside()} label={undo.label} onUndo={undoLast} onDone={() => setUndo(null)} />}
     </div>
   );
 }
