@@ -33,6 +33,7 @@ import { titleFor } from "./copy";
 import type { Decision, Modality, VagueTerm } from "./schema";
 import type { Sentence } from "./sentences";
 import { isBareAnswer, isBothAnswer, nextInMessage, precedingQuestion, questionOptions } from "./speakers";
+import { pageCount, pageNames } from "./pages";
 import { datedPart, oneIsLanguage, partDateReason, sameTopic } from "./topics";
 import type { RejectedCandidate, VerifiedCandidate } from "./verifyQuote";
 import { TYPE_PROJECT_VAGUE, type ProjectType } from "./project-type";
@@ -591,6 +592,8 @@ function applyCorrections(items: BriefItem[], sentences: readonly Sentence[]): v
       if (!live(earlier) || earlier.decision !== later.decision) continue;
       if ((position.get(earlier.sentenceId) ?? 0) >= (position.get(later.sentenceId) ?? 0)) continue;
       if (!disagree(earlier, later, marker)) continue;
+      // "4 pages", then "Let's start with Home and Shop": a count and the first names in it, both true.
+      if (countAndNames(earlier, later) || countAndNames(later, earlier)) continue;
       if (later.decision === "other" && !sameTopic(earlier, later) && !replacesLastLine(earlier, later, marker)) continue;
       // "Gallery instead of Services": only Services goes, never a whole list of pages that holds it.
       if (SWAPPABLE.has(later.decision) && INSTEAD_OF.test(sentence!.text) && !(asksForSameThing(earlier, later) && asksForSameThing(later, earlier))) continue;
@@ -601,6 +604,24 @@ function applyCorrections(items: BriefItem[], sentences: readonly Sentence[]): v
       later.supersedes = [...(later.supersedes ?? []), earlier.id];
     }
   }
+}
+
+const pageNamesOf = (i: BriefItem) => (pageNames(i.quote).length > 0 ? pageNames(i.quote) : pageNames(i.label.replace(/^pages?\s*:\s*/i, "")));
+/** One line says how many pages, the other names some. */
+const countAndNames = (count: BriefItem, names: BriefItem) =>
+  count.decision === "pages" && names.decision === "pages" && names.status !== "OutOfScope" && pageCount(count.quote) !== null && pageNamesOf(names).length > 0;
+
+/** "4 pages asked for, 2 named so far: Home and Shop": the count stays, and the difference is said. */
+function notePageCount(items: readonly BriefItem[], notes: BriefNote[]): void {
+  const live = items.filter((i) => i.decision === "pages" && i.offsets && (i.status === "Confirmed" || i.status === "Unclear") && !isParked(i));
+  const counts = live.filter((i) => pageCount(i.quote) !== null);
+  const names = [...new Set(live.filter((i) => !counts.includes(i)).flatMap(pageNamesOf))];
+  if (counts.length !== 1 || names.length === 0) return;
+  const [item] = counts;
+  const asked = pageCount(item.quote)!;
+  if (asked === names.length) return;
+  const text = `${asked} page${asked === 1 ? "" : "s"} asked for, ${names.length} named${names.length < asked ? " so far" : ""}: ${listOptions(names)}`;
+  notes.push({ id: `N${notes.length + 1}`, text, decision: "pages", sentenceId: item.sentenceId, quote: item.quote, offsets: item.offsets! });
 }
 
 /** "Gallery page Eid tak" beside "Go live by Gandhi Jayanti": the date of one part, kept apart from the launch date. */
@@ -891,6 +912,7 @@ export function assignStatuses(input: StatusInput): StatusResult {
   applyCorrections(items, sentences);
   dropRestatedExclusions(items);
   markConflicts(items);
+  notePageCount(items, notes);
   return { project, items, notes };
 }
 

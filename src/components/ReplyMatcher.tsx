@@ -21,6 +21,7 @@ import {
   isClearToAccept,
   leftToYou,
   MAX_REPLY_CHARS,
+  openStateBefore,
   MIN_REPLY_CHARS,
   PART_NAMES,
   passagesOf,
@@ -59,6 +60,7 @@ function beforeText(effective: AnalyzeResponse, p: Proposal): string {
   const row = effective.checklist.find((r) => r.decision === p.decision);
   if (!row || row.state === "Missing") return "Missing · never mentioned";
   if (row.state === "Settled") return row.note ? `Settled · ${reasonLabel(row.note)}` : "Settled";
+  if (openStateBefore(p, effective.items) === "Later") return "Later";
   const codes = row.itemIds.flatMap((id) => effective.items.find((i) => i.id === id)?.reasons ?? []);
   const reason = primaryReason([...codes.filter((c) => !c.startsWith("stated as ")), ...(row.note ? [row.note] : [])]);
   return reason ? `To be confirmed · ${reason}` : "To be confirmed";
@@ -383,7 +385,7 @@ function ProposalCard({
                 evidence.map((e) => <Evidence key={e.id} item={e} />)
               ) : (
                 <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px]">
-                  <span className="text-muted">{p.settled || p.kind || p.narrows?.length || p.extends?.length ? "In the brief now" : "To be confirmed"}</span>
+                  <span className="text-muted">{p.settled || p.kind || p.narrows?.length || p.extends?.length ? "In the brief now" : openStateBefore(p, effective.items)}</span>
                   <span aria-hidden>→</span>
                   <span className="min-w-0 font-medium text-ink">{plain ? answerValue(p) : relabel(after.headline)}</span>
                   <Source item={replyEvidence} />
@@ -658,13 +660,12 @@ export function ReplyMatcher({
           rows={media.added.length ? 7 : 3}
           className="w-full resize-y rounded-[10px] border border-line-strong bg-field p-3 text-[16px] leading-relaxed text-ink lg:text-[15px] placeholder:text-missing disabled:opacity-60"
           value={text}
-          maxLength={MAX_REPLY_CHARS}
           disabled={loading}
           aria-describedby="reply-count"
           placeholder="Paste the client’s reply here…"
           onPaste={paste.onPaste}
           onChange={(e) => {
-            setText(e.target.value);
+            paste.onChange(e.target.value);
             // Emptied: the same screenshot can be added again.
             if (!e.target.value.trim()) media.reset();
           }}

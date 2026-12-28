@@ -3,10 +3,12 @@ import { analyzeRequest } from "./analyze";
 import { buildBrief } from "./brief";
 import { reasonLabels } from "./copy";
 import { editConversation, type ConversationMessage } from "./conversation";
+import { contactMask, onlyContactDetails } from "./contact-mask";
 import { cutPaste } from "./cut-paste";
 import { hinglishQuestion } from "./hinglish";
+import { pageCount } from "./pages";
 import { quickCheck } from "./quick-check";
-import { addMatchResult, applyReplyAction, EMPTY_REPLIES, matchContext, withReplies } from "./reply";
+import { addMatchResult, applyReplyAction, EMPTY_REPLIES, matchContext, openStateBefore, withReplies } from "./reply";
 import { matchReply } from "./reply-match";
 import type { MatchOutput } from "./reply-match";
 import type { Candidate } from "./schema";
@@ -205,6 +207,49 @@ describe("smaller misreadings", () => {
     const a = analyse("Shop website with 6 pages. Actually, maybe 4 pages.", [c("S1", "6 pages", "6 pages", "pages"), c("S2", "maybe 4 pages", "4 pages", "pages", "tentative")]);
     expect(asks(a).filter((t) => /just to confirm/i.test(t))).toEqual([]);
   });
+});
+
+describe("how to reach the client is not a requirement", () => {
+  it.each(["mail rao.clinic@gmail.com", "Call me on +91 98765 43210", "WhatsApp karo 9876543210 par", "My number is 98765 43210 and email riya@example.com", "rao.clinic@gmail.com"])("“%s”: no item, listed as contact details", (words) => {
+    const text = `Clinic website. ${words}.`;
+    const a = analyse(text, [c("S1", "Clinic website", "Clinic website", "project"), c("S2", words, "Contact by email", "other")]);
+    expect(a.items).toEqual([]);
+    expect(a.notUsed.map((n) => n.note)).toEqual(["How to reach the client; it is not a requirement for the site"]);
+    // As the server sees it, with the contact already hidden.
+    expect(onlyContactDetails(contactMask(words).hide(words))).toBe(true);
+  });
+
+  it("asking for something with a number in it still counts", () => {
+    for (const words of ["Show our number 98765 43210 on every page", "Orders on WhatsApp 98765 43210", "a contact form that mails riya@example.com", "Email newsletter signup", "Phone orders only"]) expect(onlyContactDetails(words)).toBe(false);
+  });
+
+  it("nor in a reply", async () => {
+    const a = analyse("Clinic website.", []);
+    const reply = "Mail rao.clinic@gmail.com";
+    const questions = matchContext(a, () => undefined);
+    const match: MatchOutput["matches"][number] = { questionId: questions.find((q) => q.isNew)!.id, sentenceId: "R1", quote: reply, answer: reply, label: "Contact by email", modality: "required", status: "clear", contradicts: false, vagueTerms: [] };
+    expect((await matchReply(reply, questions, async () => JSON.stringify({ matches: [match] }), "m", 1, NOW)).proposals).toEqual([]);
+  });
+});
+
+describe("a number of pages, and the first pages named", () => {
+  it("“4 pages” stays when “Let's start with Home and Shop” names two of them", () => {
+    const a = analyse("Boutique website with 4 pages. Let's start with Home and Shop.", [c("S1", "4 pages", "4 pages", "pages"), c("S2", "Home and Shop", "Home and Shop", "pages")]);
+    expect(lines(a)).toEqual([["pages", "Confirmed", "4 pages", "4 pages"], ["pages", "Confirmed", "Home and Shop", "Home and Shop"]]);
+    expect(a.notes!.map((n) => n.text)).toEqual(["4 pages asked for, 2 named so far: Home and Shop"]);
+  });
+
+  it("no note when they agree; a new count still replaces the old one", () => {
+    expect(analyse("2 pages. Home and Shop.", [c("S1", "2 pages", "2 pages", "pages"), c("S2", "Home and Shop", "Home and Shop", "pages")]).notes ?? []).toEqual([]);
+    expect(analyse("Site with 6 pages. For now 4 pages.", [c("S1", "6 pages", "6 pages", "pages"), c("S2", "For now 4 pages", "4 pages", "pages")]).items[0].status).toBe("Superseded");
+    expect(["4 pages", "a four page site", "paanch pages", "4-5 pages", "4 pages: Home, Shop"].map(pageCount)).toEqual([4, 4, 5, null, null]);
+  });
+});
+
+it("a reply about something put off starts from “Later”", () => {
+  const a = analyse("Clinic website. English only for now, Hindi later. Maybe a chat widget.", [c("S2", "English only", "English", "other"), c("S2", "Hindi later", "Hindi", "other", "tentative"), c("S3", "Maybe a chat widget", "Chat widget", "other", "tentative")]);
+  const from = (label: string, quote: string) => openStateBefore({ decision: "other", label, quote }, a.items);
+  expect([from("Hindi", "Hindi nahi chahiye"), from("Chat widget", "No chat widget"), from("Newsletter", "A newsletter")]).toEqual(["Later", "To be confirmed", "To be confirmed"]);
 });
 
 describe("nothing disappears without a word", () => {

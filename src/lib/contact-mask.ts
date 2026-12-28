@@ -103,3 +103,17 @@ export function hiddenContacts(text: string): string {
   ].filter(Boolean);
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] || "");
 }
+
+/** A stand-in as it arrives at the server: "PhoneAxxxxxxxx", "MailAxxxx". */
+const STAND_IN = /\b(?:Phone|Mail)[A-W]+x*\b/g;
+/** Words that only say how to reach someone. "Orders on", "show", "add" are not among them: those ask for something. */
+const REACH_WORDS =
+  /\b(?:mail|e-?mails?|gmail|call|phone|ph|mob(?:ile)?|contact|reach|text|message|msg|ping|whats\s?app|wa|number|no|id|address|upi|details?|send|share|write|reply|me|us|my|mine|our|i|we|is|are|am|at|on|to|via|by|or|and|the|this|it|in|here|for|please|pls|you|can|will|if|any|questions?|doubts?|queries|anytime|directly|back|sir|ji|mera|meri|mere|hamara|humara|ka|ki|ke|ko|se|par|pe|hai|hain|aur|ya|karo|kar|karna|kijiye|dijiye|do|bhejo|bhej|dena|yeh|ye|yahan)\b/gi;
+
+/** "Mail rao.clinic@gmail.com", "call me on 98765 43210": how to reach the client, never something they want built. */
+export function onlyContactDetails(text: string): boolean {
+  const mask = contactMask(text);
+  const hidden = mask.hide(text);
+  if (hidden.search(STAND_IN) === -1) return false;
+  return !/[\p{L}\p{N}]/u.test(hidden.replace(STAND_IN, " ").replace(REACH_WORDS, " "));
+}
