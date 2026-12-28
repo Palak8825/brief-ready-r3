@@ -34,6 +34,7 @@ import {
   type ReplyKind,
   type UnverifiedMatch,
 } from "./reply";
+import { ruledOutLabel } from "./copy";
 import type { Decision, Modality } from "./schema";
 import type { Sentence } from "./sentences";
 import {
@@ -397,7 +398,7 @@ export function verifyMatches(
       question: question.text,
       // Never the question: an empty label is filled in by addMatchResult from the brief.
       // "2" alone names the option it stands for.
-      label: dated ? `${dated} date` : style?.kind === "option" && style.byNumber ? style.option : m.label.trim(),
+      label: dated ? `${dated} date` : style?.kind === "option" && style.byNumber ? style.option : whole.itemStatus === "OutOfScope" ? ruledOutLabel(m.label.trim()) : m.label.trim(),
       answer: style?.kind === "option" && style.byNumber ? style.option : m.answer.trim(),
       // "We can't do 25 January, make it 1 February" asks for a date: the "can't" isn't about it.
       modality: wholeNotes && whole.itemStatus === "Confirmed" ? "required" : m.modality,

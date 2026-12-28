@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,513 tests pass** (86 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,526 tests pass** (87 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -17,6 +17,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Chat bubbles, icons, what is not included, the phone frame | `src/components/chat-visuals.test.ts` | 10 |
 | How a value reads: "WhatsApp for every order", "Pickup", "Budget: 25k" | `src/lib/shown-value.test.ts` | 4 |
 | Paying in person is a payment method | `src/lib/pay-in-person.test.ts` | 21 |
+| "Not included: online payments", never "no online payments" | `src/lib/ruled-out-label.test.ts` | 12 |
 | Fixes from a tour of the whole site | `src/lib/tour-fixes.test.ts` | 4 |
 | Ask your brief | `src/lib/r3-ask-chat.test.ts` | 35 |
 | Decision Timeline, easier questions, Hinglish | `src/lib/r3-follow-ups.test.ts` | 10 |

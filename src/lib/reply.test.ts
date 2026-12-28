@@ -807,6 +807,11 @@ describe("live-test fixes: one proposal per question", () => {
   });
 });
 
+it("“No blog” ruled out in a reply is filed as “Blog”, with the client's own words as the quote", async () => {
+  const { state } = await run(BAKERY, "No blog please.", [m(NEW_TARGET, "R1", "No blog please", { label: "No blog", modality: "excluded" })]);
+  expect(state.proposals.map((p) => [p.label, p.quote])).toEqual([["Blog", "No blog please"]]);
+});
+
 describe("live-test fixes: timing is not a condition", () => {
   // An open payment question: online ordering, nothing about payment yet.
   const SHOP = analysisOf("We need a cake shop website. Customers should be able to order cakes online.", [
