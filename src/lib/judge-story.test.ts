@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { agreedLabel } from "./agreement";
+import { agreedParts } from "./agreement";
 import { EMPTY_CONFIRMATION, LINK_ID, linkFragment, parseConfirmationReply, splitFragment, decodePayload } from "./confirmation";
 import { conversationText, buildConversation } from "./conversation";
 import fixtures from "./demo-fixtures.json";
@@ -101,11 +101,11 @@ describe("the place in the story", () => {
   });
 });
 
-describe("“Agreed · name · date”", () => {
+describe("“Agreed · name · date · n of n confirmed”", () => {
   const reply = { round: 1, version: "abc", receivedAt: "2027-01-02T06:00:00.000Z", confirmed: ["C1"], changes: [], total: 1, mismatch: false };
-  it("names who agreed; without a name it stays “Client agreed”", () => {
-    const state = (name?: string) => ({ ...EMPTY_CONFIRMATION, replies: [{ ...reply, ...(name && { name }) }] }) as unknown as Parameters<typeof agreedLabel>[0];
-    expect(agreedLabel(state("Meera"))).toBe("Agreed · Meera · 2 Jan 2027");
-    expect([agreedLabel(state()), agreedLabel(undefined)]).toEqual(["Client agreed", "Client agreed"]);
+  it("names who agreed, when, and how much; without a name it says only what is known", () => {
+    const state = (name?: string) => ({ ...EMPTY_CONFIRMATION, replies: [{ ...reply, ...(name && { name }) }] }) as unknown as Parameters<typeof agreedParts>[0];
+    expect(agreedParts(state("Meera"))).toEqual(["Meera", "2 Jan 2027", "1 of 1 confirmed"]);
+    expect([agreedParts(state()), agreedParts(undefined)]).toEqual([["2 Jan 2027", "1 of 1 confirmed"], ["by the client"]]);
   });
 });

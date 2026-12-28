@@ -131,8 +131,8 @@ describe("Meera's later message", () => {
   it("the message is a fixed sentence with only what was typed", async () => {
     const { confirmation, replies } = await asked();
     const [pay, date] = views(confirmation, replies);
-    expect(changeMessage([{ view: pay, terms: { fee: 4000, days: 5 } }], { at: AT }, "LINK")).toBe(`Happy to add ${pay.label[0].toLowerCase()}${pay.label.slice(1)}. It’s outside the brief we agreed on 28 Dec 2026, so here’s a small change: ₹4,000 · 5 days extra. Please approve here: LINK`);
-    expect(changeMessage([{ view: date, terms: {} }], { at: AT }, "LINK")).toBe("Happy to change the launch date to 10 Jan 2027. It’s outside the brief we agreed on 28 Dec 2026, so here’s a small change. Please approve here: LINK");
+    expect(changeMessage([{ view: pay, terms: { fee: 4000, days: 5 } }], { at: AT }, "LINK")).toBe(`Happy to add ${pay.label[0].toLowerCase()}${pay.label.slice(1)}. It’s outside the brief we agreed on 28 Dec 2026, so here’s a small change: ₹4,000 · 5 days extra. Please approve here:\nLINK`);
+    expect(changeMessage([{ view: date, terms: {} }], { at: AT }, "LINK")).toBe("Happy to change the launch date to 10 Jan 2027. It’s outside the brief we agreed on 28 Dec 2026, so here’s a small change. Please approve here:\nLINK");
     expect(changeMessage([{ view: pay, terms: {} }, { view: date, terms: { fee: 5000 } }], { at: AT }, "LINK")).toMatch(/2\. Change the launch date to 10 Jan 2027: ₹5,000\./);
   });
 

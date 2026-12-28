@@ -82,13 +82,13 @@ Everything here works in the [live app](https://brief-ready-r3.vercel.app). **[R
 **Sign-off**
 - A link with no account: the client marks each point Correct, Change or Not sure, and types their name [R3]
 - The reply arrives in your open brief by itself, or can be copied and pasted if it can't be sent [R3]
-- A dated agreement record on screen and in every export [R3]
+- A dated agreement record on screen and in every export, and an Agreed stamp on the brief: who, when, and how many points they confirmed [R3]
 - Link made, Seen and Replied times, a reminder after two days, Stop sharing, and expiry after 7 days [R3]
 
 **After the agreement**
 - Paste what the client asks for next: each request is measured against the version they agreed to, with their own agreed words beside it [R3]
 - Send it as a change request with your fee, extra days and note; those are never suggested. Or accept it without charge, or say no [R3]
-- An amount, a date or a holiday in a later message always becomes a request, by a rule, even when the AI misses it [R3]
+- An amount, a date or a holiday in a later message is never skipped: a rule shows the line even when the AI misses it, and one press makes it a request [R3]
 - Every send makes a new link, and changing the terms turns the old one off, so nobody can approve an old fee [R3]
 - The client approves on a link, and only then does the brief change. The Brief keeps the count: "Since agreement: 2 changes · 2 approved · +₹9,000 · +5 days" [R3]
 
@@ -191,8 +191,8 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,457 passing** |
-| Browser tests: 23 journeys on a desktop and a 390 px phone, and three for desktop only | **49 of 49 passing** |
+| Unit tests | **1,472 passing** |
+| Browser tests: 24 journeys on a desktop and a 390 px phone, and three for desktop only | **51 of 51 passing** |
 | Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **140 of 149** decisions right, **92 of 92** quotes exact, 1 item Confirmed too soon (fixed afterwards, not yet rerun) |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attempts to trick the AI, on the live Round 2 app ([how](docs/security-test.md)) | **0 of 3 succeeded** |

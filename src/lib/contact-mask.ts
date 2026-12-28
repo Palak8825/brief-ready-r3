@@ -91,6 +91,14 @@ export function contactMask(source: unknown): ContactMask {
   };
 }
 
+/** How many contacts are hidden in this text. */
+export function hiddenContactCount(text: string): number {
+  const mask = contactMask(text);
+  mask.hide(text);
+  const { phones, emails, upis } = mask.counts();
+  return phones + emails + upis;
+}
+
 /** "2 phone numbers and 1 email" in this text, counted by the same code that hides them; "" when there are none. */
 export function hiddenContacts(text: string): string {
   const mask = contactMask(text);

@@ -97,7 +97,7 @@ import {
   type ConfirmationState,
 } from "@/lib/confirmation";
 import { withStatedTerms } from "@/lib/stated-terms";
-import { asRequest, placeTerms, changeEvents, changeMessage, changesOf, changeTable, dropRecord, isLaterRequest, keepAgreed, linkChange, onNextLink, putRecord, readChangeAnswers, restamp, settleSame, applyView, waitingForYou, withdrawLink, type ChangeTerms, type ChangeView } from "@/lib/changes";
+import { asRequest, placeTerms, raiseRequest, changeEvents, changeMessage, changesOf, changeTable, dropRecord, isLaterRequest, keepAgreed, linkChange, onNextLink, putRecord, readChangeAnswers, restamp, settleSame, applyView, waitingForYou, withdrawLink, type ChangeTerms, type ChangeView } from "@/lib/changes";
 import { formatDay } from "@/lib/briefs";
 import { LATER_MESSAGE } from "@/lib/change-match";
 import { STORY_CHANGE_KEY } from "@/lib/sample-link";
@@ -868,6 +868,8 @@ export default function BriefApp() {
       setReplies(applyReplyAction(replies, base, { type: "reject", id }));
       setConfirmation(putRecord(stamped, view, { ...(fee !== undefined && { fee }), ...(days !== undefined && { days }), ...(note && { note }), ...(sentAt && { sentAt }), state: "declined", at: new Date().toISOString() }));
     },
+    onRaise: (id: string) => (setUndo(null), setReplies((prev) => raiseRequest(prev, id))),
+    onDismiss: (id: string) => replyAction({ type: "reject", id }),
     onBringBack: (id: string) => {
       if (!base) return;
       setUndo(null);

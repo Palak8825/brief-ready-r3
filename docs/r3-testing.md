@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,457 tests pass** (81 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,472 tests pass** (82 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -12,7 +12,8 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | 2 · Project Checklists | `src/lib/r3-2-project-checklists.test.ts` | 23 |
 | 3 · Client Sign-off Link | `src/lib/r3-3-confirmation-link.test.ts` | 48 |
 | Change requests after the agreement | `src/lib/changes.test.ts` | 20 |
-| Amounts and dates never missed after the agreement | `src/lib/stated-terms.test.ts` | 12 |
+| Amounts and dates never missed after the agreement | `src/lib/stated-terms.test.ts` | 19 |
+| At a glance on Review, and the Agreed stamp | `src/lib/at-a-glance.test.ts` | 8 |
 | Ask your brief | `src/lib/r3-ask-chat.test.ts` | 35 |
 | Decision Timeline, easier questions, Hinglish | `src/lib/r3-follow-ups.test.ts` | 10 |
 | Dates, budgets, repeats, off-topic, backup | `src/lib/r3-reliability.test.ts` | 39 |
@@ -29,7 +30,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | The brief in the address, and "Continue" | `src/lib/brief-address.test.ts` | 3 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **49 of 49 pass**. 23 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **51 of 51 pass**. 24 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|

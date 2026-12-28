@@ -1,11 +1,16 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ChangesToApprove } from "@/components/ConfirmChanges";
 import { agreedMeera, laterQuestions } from "./change-demo";
 import { LATER_MESSAGE, precomputedChange } from "./change-match";
-import { applyView, changesOf, keepAgreed, placeTerms } from "./changes";
+import { applyView, changesOf, changesBudget, changeRows, keepAgreed, linkChange, placeTerms, putRecord, raiseRequest, waitingForYou } from "./changes";
 import { buildBriefDoc, EMPTY_EDITS } from "./brief-doc";
 import { currentSnapshot } from "./confirmation";
 import { meeraBrief } from "./demo-precomputed";
-import { addMatchResult, withReplies, type MatchResult } from "./reply";
+import type { ConfirmPayload } from "./confirm-link";
+import { addMatchResult, applyReplyAction, withReplies, type MatchResult } from "./reply";
+import { lineTone, replyLineSpans } from "./reply-lines";
 import { splitSentences } from "./sentences";
 import { splitRequest } from "./speakers";
 import { statesAmount, statesDate, withStatedTerms } from "./stated-terms";
@@ -48,7 +53,7 @@ describe("amounts and dates, by rule", () => {
 describe("after the agreement, no amount or date is missed", () => {
   it("“My budget is only 20k now”, which the AI didn't place, changes the agreed budget", () => {
     const { views, replies } = requests("My budget is only 20k now");
-    expect(views).toMatchObject([{ n: 1, kind: "change", label: "Budget", words: "My budget is only 20k now", signed: { quote: "Around 30k" }, proposal: { byCode: true, state: "pending" } }]);
+    expect(views).toMatchObject([{ n: 0, mentions: "an amount", kind: "change", label: "Budget", words: "My budget is only 20k now", signed: { quote: "Around 30k" }, proposal: { byCode: true, state: "pending" } }]);
     expect(replies.last!.unused).toEqual([]);
     const live = withReplies(meera.analysis, applyView(replies, meera.analysis, views[0])).items.filter((i) => i.decision === "budget" && i.status === "Confirmed");
     expect(live.map((i) => i.quote)).toEqual(["My budget is only 20k now"]);
@@ -69,7 +74,9 @@ describe("after the agreement, no amount or date is missed", () => {
   });
   it("money or a day for something else is a request of its own, never the budget or the launch", () => {
     const { views } = requests("Charge ₹50 for gift wrapping");
-    expect(views).toMatchObject([{ kind: "new", words: "Charge ₹50 for gift wrapping", signed: { quote: "Around 30k" } }]);
+    expect(views).toMatchObject([{ kind: "new", words: "Charge ₹50 for gift wrapping" }]);
+    // She never said 30k for gift wrapping: nothing she agreed to is quoted beside it.
+    expect(views[0].signed).toBeUndefined();
     expect(views[0].proposal.decision).toBe("other");
     expect(requests("The shop is closed on Republic Day").views).toMatchObject([{ kind: "new", proposal: { decision: "other" } }]);
   });
@@ -108,5 +115,62 @@ describe("after the agreement, no amount or date is missed", () => {
     const { views, replies } = requests("Hindi version bhi chahiye");
     expect(views).toEqual([]);
     expect(replies.last!.unused).toHaveLength(1);
+  });
+});
+
+describe("a line only the rule saw is a light one until you say otherwise", () => {
+  const FRIDAY = "Can you share the design by Friday?";
+  const read = (replies: ReturnType<typeof requests>["replies"], changes = state) => changesOf(changes, replies, withReplies(meera.analysis, replies));
+
+  it("mentions a date: not a numbered change, but still waiting for you to look", () => {
+    const { views } = requests(FRIDAY);
+    expect(views).toMatchObject([{ n: 0, mentions: "a date" }]);
+    expect(waitingForYou(views)).toHaveLength(1);
+  });
+  it("made a request, it becomes a full card with the next number", () => {
+    const { replies, views } = requests(`${FRIDAY} My budget is only 20k now.`);
+    const once = raiseRequest(replies, views[1].proposal.id);
+    const [friday, budget] = read(once);
+    expect([friday.mentions, budget.mentions, budget.n, budget.kind]).toEqual(["a date", undefined, 1, "change"]);
+    // The one made a request later comes later: the first keeps its number.
+    const twice = read(raiseRequest(once, views[0].proposal.id));
+    expect(twice.map((v) => [v.proposal.id, v.n])).toEqual([[views[1].proposal.id, 1], [views[0].proposal.id, 2]]);
+  });
+  it("dismissed, it is gone from the requests and nothing in the brief moved", () => {
+    const { replies, views } = requests(FRIDAY);
+    const after = applyReplyAction(replies, meera.analysis, { type: "reject", id: views[0].proposal.id });
+    expect(read(after)).toEqual([]);
+    expect(withReplies(meera.analysis, after).resolution).toEqual(effective.resolution);
+    expect(read(applyReplyAction(after, meera.analysis, { type: "undo", id: views[0].proposal.id }))).toHaveLength(1);
+  });
+  it("what the AI placed stays a full card", async () => {
+    const placed = (await precomputedChange(LATER_MESSAGE, questions, first))!;
+    expect(requests(LATER_MESSAGE, placed).views.map((v) => [v.n, v.mentions])).toEqual([[1, undefined], [2, undefined]]);
+  });
+  it("nothing they agreed to is quoted beside a new request: not on their page, not in the table", () => {
+    const { replies, views } = requests("Charge ₹50 for gift wrapping");
+    const [v] = read(raiseRequest(replies, views[0].proposal.id));
+    const page = linkChange(v, {});
+    expect(page).not.toHaveProperty("was");
+    const html = renderToStaticMarkup(createElement(ChangesToApprove, { payload: { changes: [page] } as unknown as ConfirmPayload, marks: {}, disabled: false, onMark: () => {} }));
+    expect(html).toContain("Not in the brief you agreed to");
+    // Also for a link sent before this was fixed.
+    const old = renderToStaticMarkup(createElement(ChangesToApprove, { payload: { changes: [{ ...page, was: "Around 30k" }] } as unknown as ConfirmPayload, marks: {}, disabled: false, onMark: () => {} }));
+    expect(old).not.toContain("Around 30k");
+    expect(changeRows(putRecord(state, v, { state: "free" }), [v])[0]).not.toHaveProperty("was");
+  });
+  it("a new budget has no fee of its own", () => {
+    const [budget] = requests("My budget is only 20k now").views;
+    const [launch] = requests("Make it live by 5 February").views;
+    expect([changesBudget(budget), changesBudget(launch)]).toEqual([true, false]);
+  });
+  it("in the reply, every request is red, answers stay green", async () => {
+    const placed = (await precomputedChange(LATER_MESSAGE, questions, first))!;
+    const { replies, views } = requests(LATER_MESSAGE, placed);
+    const items = withReplies(meera.analysis, replies).items;
+    const mine = new Set(views.map((v) => v.proposal.id));
+    const tones = replyLineSpans(replies, items, new Map([...mine].map((id) => [id, "out"] as const))).map((x) => [mine.has(x.itemId!.slice("proposal:".length)), x.tone]);
+    expect(tones.filter(([asked]) => asked).map(([, t]) => t)).toEqual(["out", "out"]);
+    expect(replies.proposals.filter((p) => !mine.has(p.id)).every((p) => lineTone(p, items) !== "out" || p.supersedes?.length)).toBe(true);
   });
 });

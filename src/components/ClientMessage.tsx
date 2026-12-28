@@ -76,7 +76,6 @@ export function ClientMessage({
   proposals = [],
   onOpenProposal,
   follow = true,
-  footer,
 }: {
   sentences: readonly Sentence[];
   replySentences?: readonly Sentence[];
@@ -92,8 +91,6 @@ export function ClientMessage({
   onOpenProposal?: (id: string) => void;
   /** A click on highlighted words scrolls to their item. Off where a panel beside the message shows it. */
   follow?: boolean;
-  /** A line under the message, in its card. */
-  footer?: ReactNode;
 }) {
   const api = useOptionalHighlight();
   const active = api?.active ?? null;
@@ -271,7 +268,6 @@ export function ClientMessage({
             {expanded ? "Show less" : "Show full message"}
           </button>
         )}
-        {footer}
       </div>
     </section>
   );

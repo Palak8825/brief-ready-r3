@@ -7,7 +7,7 @@ import { agreementOf } from "./confirmation";
 import { applyChange, asksOut, findContradictions, leftToYou, NEW_TARGET, passagesOf, type Proposal, type ReplyState } from "./reply";
 import { STATED_BUDGET } from "./missed";
 import { isFreelancerLine, type Sentence } from "./sentences";
-import { statesAmount, statesDate, statesTerm } from "./stated-terms";
+import { statesAmount, statesTerm } from "./stated-terms";
 import { parkedKind, type BriefItem } from "./status";
 import { sameTopic } from "./topics";
 import type { AnalyzeResponse } from "./types";
@@ -86,18 +86,14 @@ export function classify(p: Proposal, agreed: AgreedVersion, items: readonly Bri
   const left = agreed.lines.find((l) => (l.state === "out" || l.state === "later") && (inRow(l, p.decision) || p.decision === "other" || l.decision === "other") && about(l));
   if (p.state === "confirms" || (dropped && left)) return { kind: "same", ...((left ?? signed) && { signed: left ?? signed }) };
   if (left && !dropped) return { kind: left.state === "out" ? "out" : "later", signed: left };
-  if (!signed) {
-    // "₹500 extra for delivery": beside the agreed budget, for you to compare.
-    const beside = p.decision === "other" && agreed.lines.find((l) => l.state === "in" && l.decision === (statesAmount(asked.quote) ? "budget" : statesDate(asked.quote) ? "launch_date" : null));
-    return { kind: "new", ...(beside && { signed: beside }) };
-  }
+  if (!signed) return { kind: "new" };
   const same = !dropped && p.decision === "launch_date" && !!p.parsedDate && signed.itemIds.some((id) => items.find((i) => i.id === id)?.parsedDate === p.parsedDate);
   const samePrice = !dropped && p.decision === "budget" && sameAmount(asked.quote, signed.quote ?? signed.value ?? "");
   if (same || samePrice) return { kind: "same", signed };
   const replaces = findContradictions({ ...p, status: "Clear" }, items).length > 0;
   if (dropped || replaces || ONE_VALUE.has(p.decision) || p.kind === "changes" || p.kind === "reopens") return { kind: "change", signed };
-  // "Add a gallery page too": beside what was agreed, not instead of it.
-  return { kind: "new", ...(p.decision !== "other" && { signed }) };
+  // "Add a gallery page too", "₹50 for gift wrapping": they never agreed to anything about it, so nothing is quoted beside it.
+  return { kind: "new" };
 }
 
 export interface ChangeView {
@@ -109,6 +105,8 @@ export interface ChangeView {
   words: string;
   source: string;
   signed?: SignedLine;
+  /** Only the rule saw it: a light line that mentions an amount or a date, until you say it is a request. */
+  mentions?: "an amount" | "a date";
   /** Absent until you do something with it. */
   record?: ChangeRecord;
 }
@@ -123,7 +121,9 @@ export function placeTerms(replies: ReplyState): ReplyState {
   const round = replies.last?.round;
   return (replies.last?.unused ?? []).reduce((r, id) => {
     const s = r.sentences.find((x) => x.id === id);
-    return round && s && !isFreelancerLine(s) && statesTerm(s.text) ? asRequest(r, id) : r;
+    if (!round || !s || isFreelancerLine(s) || !statesTerm(s.text)) return r;
+    const next = asRequest(r, id);
+    return next === r ? r : { ...next, proposals: next.proposals.map((p, i) => (i === next.proposals.length - 1 ? { ...p, byCode: true } : p)) };
   }, replies);
 }
 
@@ -134,8 +134,11 @@ export function changesOf(state: ConfirmationState, replies: ReplyState, analysi
   // What a change has replaced still counts as what was agreed.
   const items = analysis.items.map((i): BriefItem => (i.status === "Superseded" ? { ...i, status: "Confirmed" } : i));
   let n = 0;
+  const recorded = (p: Proposal) => state.changes?.some((c) => c.proposalId === p.id);
+  const light = (p: Proposal) => !!p.byCode && !p.raised && !recorded(p);
   return replies.proposals
-    .filter((p) => isLaterRequest(p, agreed))
+    // Dismissed: listed with the updates already reviewed, where it can be brought back.
+    .filter((p) => isLaterRequest(p, agreed) && !(light(p) && p.state === "rejected"))
     .map((p): ChangeView => {
       const record = state.changes?.find((c) => c.proposalId === p.id);
       // Decided already: read as it was asked, not against the brief it has since changed.
@@ -143,7 +146,7 @@ export function changesOf(state: ConfirmationState, replies: ReplyState, analysi
       const { signed } = found;
       const kind = record?.kind ?? found.kind;
       const label = kind === "later" || kind === "out" || (kind === "change" && signed) ? signed!.label : isName(p.label, p.decision) ? decisionName(p.decision) : p.label;
-      return { proposal: p, kind, n: kind === "same" ? 0 : ++n, label, words: words(p), source: sourceLabel([...analysis.sentences, ...replies.sentences], p.sentenceId), ...(signed && { signed }), ...(record && { record }) };
+      return { proposal: p, kind, n: kind === "same" || light(p) ? 0 : ++n, label, words: words(p), source: sourceLabel([...analysis.sentences, ...replies.sentences], p.sentenceId), ...(signed && { signed }), ...(kind !== "same" && light(p) && { mentions: statesAmount(words(p)) ? "an amount" : "a date" }), ...(record && { record }) };
     });
 }
 
@@ -186,6 +189,15 @@ export function asRequest(replies: ReplyState, sentenceId: string): ReplyState {
   };
   return { ...replies, proposals: [...replies.proposals, p], nextProposal: replies.nextProposal + 1, last: { ...replies.last, unused: replies.last.unused.filter((id) => id !== sentenceId) } };
 }
+
+/** "Make it a change request" on a line only the rule saw. It goes last, so no request already sent changes its number. */
+export function raiseRequest(replies: ReplyState, id: string): ReplyState {
+  const p = replies.proposals.find((x) => x.id === id && x.byCode && !x.raised);
+  return p ? { ...replies, proposals: [...replies.proposals.filter((x) => x !== p), { ...p, raised: true }] } : replies;
+}
+
+/** The project's own budget: the new amount is in the client's words, so there is no fee to add. */
+export const changesBudget = (v: Pick<ChangeView, "kind" | "proposal">) => v.kind === "change" && v.proposal.decision === "budget";
 
 /** Still for you to look at: not sent, not decided. */
 export const waitingForYou = (views: readonly ChangeView[]) => views.filter((v) => v.kind !== "same" && v.proposal.state === "pending" && (!v.record || v.record.state === "draft"));
@@ -248,10 +260,10 @@ export function changeMessage(changes: readonly { view: ChangeView; terms: Chang
   if (changes.length === 1) {
     const [{ view, terms }] = changes;
     const price = cost(terms);
-    return `Happy to ${doing(view)}. It’s outside the brief we agreed on ${dayOf(agreed.at)}, so here’s a small change${price ? `: ${price}` : ""}.${note(terms)} Please approve here: ${link}`;
+    return `Happy to ${doing(view)}. It’s outside the brief we agreed on ${dayOf(agreed.at)}, so here’s a small change${price ? `: ${price}` : ""}.${note(terms)} Please approve here:\n${link}`;
   }
   const list = changes.map(({ view, terms }) => `${view.n}. ${doing(view)[0].toUpperCase()}${doing(view).slice(1)}${cost(terms) ? `: ${cost(terms)}` : ""}.${note(terms)}`);
-  return `Happy to make these changes. They’re outside the brief we agreed on ${dayOf(agreed.at)}:\n${list.join("\n")}\nPlease approve here: ${link}`;
+  return `Happy to make these changes. They’re outside the brief we agreed on ${dayOf(agreed.at)}:\n${list.join("\n")}\nPlease approve here:\n${link}`;
 }
 
 export interface Decided {

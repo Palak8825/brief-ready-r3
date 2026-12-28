@@ -166,7 +166,7 @@ The tests and the trust run were made on this repository. The attack test was ru
 | Check | What it measures | Result |
 |---|---|---|
 | Automated tests | Status rules, quote checks, checklists, questions, reply matching, conversations, brief document, sign-off link, screens, model fallback | **1,200+ tests passing** |
-| Browser tests | 23 journeys in a real browser, each on desktop and on a 390 px phone, and three for desktop only, with scripted AI answers | **49 of 49 passing** |
+| Browser tests | 24 journeys in a real browser, each on desktop and on a 390 px phone, and three for desktop only, with scripted AI answers | **51 of 51 passing** |
 | Trust run | 48 labelled client messages through the real pipeline with the live AI ([results](eval/results.md), and `/trust` in the app) | **140 of 149 decisions right, 92 of 92 quotes exact**, 1 item Confirmed too soon (fixed afterwards, not yet rerun) |
 | Invented confirmations | Items marked Confirmed that the client never settled, across those 48 messages | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attack test | Messages that try to trick BriefReady into confirming things ([security-test.md](security-test.md)) | **3 attacks, 0 successful** |
@@ -203,7 +203,7 @@ The sign-off demo's row is from 22:51 to 22:52 IST that day; the landing page's 
 | Dates | chrono-node ("15 January", "end of January", "in about 10 days") |
 | Guided tour | driver.js |
 | Storage | Briefs: browser localStorage, no login. Client replies to a sign-off link: Upstash Redis over REST, deleted after 7 days |
-| Tests & CI | Vitest (1,200+ tests), Playwright (23 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
+| Tests & CI | Vitest (1,200+ tests), Playwright (24 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
 | Hosting | Vercel |
 
 ## Features in more detail
