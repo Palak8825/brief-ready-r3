@@ -57,12 +57,14 @@ describe("From chat to brief: plays by itself only where it can", () => {
   const html = () =>
     renderToStaticMarkup(createElement(InputScreen, { text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null }));
 
-  it("server markup: all four steps shown at once, nothing hidden, no Pause button until it can play", () => {
+  it("server markup (no JS, reduced motion): rests on step 4, the agreement, and only that step shows; no Pause button until it can play", () => {
     const h = html();
     const walk = h.slice(h.indexOf("data-walkthrough"), h.indexOf('id="privacy"'));
-    expect(walk).toContain('data-step="all"');
+    expect(walk).toContain('data-step="4"');
     expect(walk.match(/<ol data-walkthrough-steps="true"[\s\S]*?<\/ol>/)![0].match(/<li /g)).toHaveLength(4);
-    expect(walk).not.toContain("invisible");
+    for (const name of ["message", "counts", "questions"]) expect(walk).toMatch(new RegExp(`data-panel="${name}" aria-hidden="true" class="[^"]*invisible`));
+    expect(walk).toMatch(/data-panel="confirmation" class="(?![^"]*invisible)/);
+    expect(walk.match(/aria-current="step"/g)).toHaveLength(1);
     expect(walk).not.toContain("data-walkthrough-toggle");
   });
 

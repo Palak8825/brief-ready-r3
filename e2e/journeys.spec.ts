@@ -422,3 +422,41 @@ test("Ask your brief: docked beside the brief on a wide screen, a sheet on a pho
   await expect(panel).toHaveCount(wide ? 1 : 0);
   expect(await sideways()).toBeLessThanOrEqual(0);
 });
+
+test("the landing story: each step shows only its own frame, Pause stops where it is, reduced motion rests on the agreement", async ({ page }) => {
+  // Each step takes 6 seconds; here 1.2, so the test sees a whole round.
+  const quick = () => page.addStyleTag({ content: ".walk-progress { animation-duration: 1.2s !important }" });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const story = page.locator("[data-walkthrough]");
+  const frame = page.locator("[data-brief-preview]");
+  const shown = () => frame.locator("[data-panel]").evaluateAll((all) => all.filter((e) => getComputedStyle(e).visibility === "visible").map((e) => (e as HTMLElement).dataset.panel));
+  const step = (n: number) => expect(story).toHaveAttribute("data-step", String(n), { timeout: 8000 });
+  await expect(page.locator("[data-walkthrough-toggle]")).toHaveText("Pause");
+  const steps = page.locator("[data-walkthrough-steps] button");
+  for (const [i, panels] of [["message"], ["message", "counts"], ["questions"], ["confirmation"]].entries()) {
+    await steps.nth(i).click();
+    await step(i + 1);
+    expect(await shown()).toEqual(panels);
+    await expect(story.locator('[aria-current="step"]')).toHaveCount(1);
+  }
+  await expect(frame).toContainText("2 Confirmed2 Unclear1 Later7 Missing1 Out of scope");
+  // Playing goes on from the step it stopped at, through all four in order.
+  await quick();
+  await page.locator("[data-walkthrough-toggle]").click();
+  await story.evaluate((e) => e.scrollIntoView({ block: "center" }));
+  for (const n of [1, 2, 3, 4, 1, 2]) await step(n);
+  await page.locator("[data-walkthrough-toggle]").click();
+  const at = await story.getAttribute("data-step");
+  await page.waitForTimeout(1800);
+  await expect(story).toHaveAttribute("data-step", at!);
+  await page.locator("[data-walkthrough-toggle]").click();
+  await step((Number(at) % 4) + 1);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await step(4);
+  expect(await shown()).toEqual(["confirmation"]);
+  await expect(page.locator("[data-stamp]")).toBeVisible();
+  await expect(page.locator("[data-walkthrough-toggle]")).toHaveCount(0);
+});

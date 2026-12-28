@@ -231,7 +231,7 @@ describe("example flow", () => {
     const text = textOf(renderToStaticMarkup(createElement(InputScreen, {
       text: "", onTextChange: () => {}, onExample: () => {}, onAnalyze: () => {}, loading: false, error: null,
     })));
-    expect(text).toMatch(/From chat to agreement\. .* 01 Paste or upload .* 02 Review what’s confirmed .* 03 Send the questions .* 04 Client confirms via link .* Client’s confirmation · via link/);
+    expect(text).toMatch(/From chat to agreement\. .* 01 Paste or upload 02 Review what’s confirmed 03 Send the questions 04 Client confirms via link .* Client’s confirmation · via link .* Agreed by /);
   });
 
   it("'Try a sample reply' shows only for the exact example request", () => {

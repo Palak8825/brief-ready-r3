@@ -10,6 +10,7 @@ import { markedLines } from "@/lib/reply-lines";
 import { isFreelancerLine, type Sentence } from "@/lib/sentences";
 import type { BriefItem } from "@/lib/status";
 
+/* The marks' side padding is taken back by a margin: otherwise "ASAP." looks like "ASAP .". */
 /** Each status's highlight. Its name is on the words too (tooltip and screen-reader label), and on the item they lead to. */
 export const TONE_CLASS: Record<MessageTone, string> = {
   confirmed: "bg-ok-bg text-ok-fg",
@@ -161,7 +162,7 @@ export function ClientMessage({
           }
           const span = spans.find((x) => x.itemId === seg.itemId)!;
           const replaced = span.link?.kind === "line" ? span.link : null;
-          const cls = `scroll-my-24 rounded-[5px] box-decoration-clone px-0.5 ${TONE_CLASS[seg.tone]} ${seg.active ? RING_CLASS[seg.tone] : ""}`;
+          const cls = `scroll-my-24 rounded-[5px] box-decoration-clone -mx-0.5 px-0.5 ${TONE_CLASS[seg.tone]} ${seg.active ? RING_CLASS[seg.tone] : ""}`;
           // "replaced by R1" once, after the quote's last piece; inline-block so the strike doesn't run through it.
           const tag =
             replaced && segments[i + 1]?.itemId !== seg.itemId ? (
