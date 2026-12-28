@@ -175,11 +175,19 @@ export type ConversationEdit =
   | { type: "text"; id: string; text: string }
   | { type: "flip"; id: string }
   | { type: "move"; id: string; by: -1 | 1 }
-  | { type: "delete"; id: string };
+  | { type: "delete"; id: string }
+  /** "Undo" after a delete: the message back where it was. */
+  | { type: "restore"; id: string; message: ConversationMessage };
 
 /** The list after one edit; order numbers follow the new positions. Sources never change. */
 export function editConversation(messages: readonly ConversationMessage[], edit: ConversationEdit): ConversationMessage[] {
   const at = messages.findIndex((m) => m.id === edit.id);
+  if (edit.type === "restore") {
+    if (at !== -1) return [...messages];
+    const back = [...messages];
+    back.splice(Math.min(edit.message.order, back.length), 0, edit.message);
+    return back.map((m, order) => ({ ...m, order }));
+  }
   if (at === -1) return [...messages];
   let next = [...messages];
   if (edit.type === "text") next[at] = { ...next[at], text: oneLine(edit.text) };

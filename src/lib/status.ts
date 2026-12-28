@@ -33,6 +33,7 @@ import { titleFor } from "./copy";
 import type { Decision, Modality, VagueTerm } from "./schema";
 import type { Sentence } from "./sentences";
 import { isBareAnswer, isBothAnswer, nextInMessage, precedingQuestion, questionOptions } from "./speakers";
+import { datedPart, oneIsLanguage, partDateReason, sameTopic } from "./topics";
 import type { RejectedCandidate, VerifiedCandidate } from "./verifyQuote";
 import { TYPE_PROJECT_VAGUE, type ProjectType } from "./project-type";
 
@@ -487,6 +488,12 @@ function markConflicts(items: BriefItem[]): void {
   });
 }
 
+/** "Add a chat widget. A WhatsApp button instead.": "instead" is about the line just before, when that line said one thing. */
+function replacesLastLine(earlier: BriefItem, later: BriefItem, marker: string): boolean {
+  const ids = [earlier.sentenceId, later.sentenceId].map((id) => Number(/^S(\d+)$/.exec(id)?.[1] ?? NaN));
+  return /^(?:instead|scratch that|no\s+wait)$/i.test(marker) && ids[1] - ids[0] === 1 && !oneIsLanguage(earlier, later);
+}
+
 /** Two amounts, or two dates, that can't both be true. */
 function differentValue(a: BriefItem, b: BriefItem): boolean {
   if (a.decision === "budget") return budgetsDiffer(a.clause ?? a.quote, b.clause ?? b.quote);
@@ -561,10 +568,16 @@ function agreedChange(sentence: Sentence, sentences: readonly Sentence[]): strin
   return yes && numbers.some((n) => new RegExp(`\\b${n}\\b`).test(sentence.text)) ? yes : null;
 }
 
+/** "Gallery instead of Blog": two features named side by side, one in and one out. */
+const INSTEAD_OF = /\binstead\s+of\b/i;
+const SWAPPABLE = new Set<Decision>(["pages", "blog", "analytics", "other"]);
+
 /**
  * Corrections v1: an item from a sentence with a correction marker supersedes
  * an earlier item on the same decision that it disagrees with. Runs before
  * conflict detection, so a corrected pair is never also a conflict.
+ * "Other" holds booking, languages and more: there, only a line on the same
+ * topic is replaced ("For now only English" says nothing about booking).
  */
 function applyCorrections(items: BriefItem[], sentences: readonly Sentence[]): void {
   const position = new Map(sentences.map((s, i) => [s.id, i]));
@@ -578,6 +591,9 @@ function applyCorrections(items: BriefItem[], sentences: readonly Sentence[]): v
       if (!live(earlier) || earlier.decision !== later.decision) continue;
       if ((position.get(earlier.sentenceId) ?? 0) >= (position.get(later.sentenceId) ?? 0)) continue;
       if (!disagree(earlier, later, marker)) continue;
+      if (later.decision === "other" && !sameTopic(earlier, later) && !replacesLastLine(earlier, later, marker)) continue;
+      // "Gallery instead of Services": only Services goes, never a whole list of pages that holds it.
+      if (SWAPPABLE.has(later.decision) && INSTEAD_OF.test(sentence!.text) && !(asksForSameThing(earlier, later) && asksForSameThing(later, earlier))) continue;
       earlier.status = "Superseded";
       earlier.supersededBy = later.id;
       earlier.correctionMarker = marker;
@@ -585,6 +601,21 @@ function applyCorrections(items: BriefItem[], sentences: readonly Sentence[]): v
       later.supersedes = [...(later.supersedes ?? []), earlier.id];
     }
   }
+}
+
+/** "Gallery page Eid tak" beside "Go live by Gandhi Jayanti": the date of one part, kept apart from the launch date. */
+function filePartDates(items: BriefItem[]): void {
+  const dates = items.filter((i) => i.decision === "launch_date" && i.status !== "Rejected" && i.status !== "OutOfScope" && !i.derivedFrom);
+  const parts = dates.map((i) => datedPart(i.clause ?? i.quote));
+  if (parts.every((p) => p !== null)) return;
+  dates.forEach((item, n) => {
+    const part = parts[n];
+    if (!part) return;
+    item.decision = "other";
+    item.label = `${part} date`;
+    delete item.launch;
+    item.reasons.push(partDateReason(part.toLowerCase()));
+  });
 }
 
 /** "Customers should call us to place orders", "orders on WhatsApp": how orders arrive. */
@@ -763,6 +794,12 @@ export function assignStatuses(input: StatusInput): StatusResult {
     if (c.decision !== "project" && ONLY_CUES.test(c.matchedText)) continue;
 
     const match = expandToClause(sentence.text, c.start - sentence.start, c.end - sentence.start);
+    // "Gallery instead of Blog": each side is read on its own.
+    const swap = SWAPPABLE.has(c.decision as Decision) ? INSTEAD_OF.exec(sentence.text.slice(match.start, match.end)) : null;
+    const swapAt = swap ? match.start + swap.index : -1;
+    const replaced = swap !== null && c.modality === "excluded" && c.start - sentence.start >= swapAt + swap[0].length;
+    if (replaced) match.start = swapAt;
+    else if (swap && swapAt > match.start && c.end - sentence.start <= swapAt) match.end = match.start + sentence.text.slice(match.start, swapAt).trimEnd().length;
     const clauseOffsets = { start: sentence.start + match.start, end: sentence.start + match.end };
     const clause = request.slice(clauseOffsets.start, clauseOffsets.end);
     const offsets = { start: c.start, end: c.end };
@@ -799,7 +836,9 @@ export function assignStatuses(input: StatusInput): StatusResult {
     const signals = detectSignals(sentence.text, match);
     // Rule f: only a vague word inside this item's own quote lowers it.
     const vagueInQuote = sentenceTerms.filter((t) => findTerm(c.matchedText, t.term).length > 0).map((t) => t.term).filter((t) => !(c.decision === "budget" && ROUGHLY.test(t.trim()) && amountRange(clause)));
-    const evaluated = evaluate(c.decision, c.modality, signals, clause, vagueInQuote, referenceDate);
+    const evaluated: Evaluated = replaced
+      ? { status: "OutOfScope", reasons: ["explicit exclusion"] }
+      : evaluate(c.decision, c.modality, signals, clause, vagueInQuote, referenceDate);
     const parking = detectParking(sentence.text, match, {
       timing: c.timing,
       allowWeak: evaluated.status !== "OutOfScope",
@@ -848,6 +887,7 @@ export function assignStatuses(input: StatusInput): StatusResult {
   fileOrderChannels(items);
   fileDistinctFeatures(items);
   fileStandaloneFulfilment(items, project);
+  filePartDates(items);
   applyCorrections(items, sentences);
   dropRestatedExclusions(items);
   markConflicts(items);

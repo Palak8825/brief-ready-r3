@@ -49,6 +49,7 @@ import {
   shiftSpans,
 } from "./status";
 import { isOptionWord, styleChoice, type StyleChoice } from "./style";
+import { datedPart, partDateReason } from "./topics";
 import { verifyQuote } from "./verifyQuote";
 
 /**
@@ -340,7 +341,13 @@ export function verifyMatches(
     const c = check.candidate;
     // Reservations or registration matched to online ordering are a feature of their own (D5).
     const feature = asked.decision === "online_ordering" ? distinctFeature(c.matchedText) : null;
-    const question = feature ? newTarget(questions) : asked;
+    // "Sale page 20 March tak" answers for that page, never for the launch: its own question, or something new.
+    const part = asked.decision === "launch_date" && !wholeNotes ? partInReply(c.matchedText, sentences.find((x) => x.id === c.sentenceId)?.text ?? "") : null;
+    const partAsked = questions.find((q) => q.decision === "other" && !q.isNew && !q.settled && q.id !== asked.id && !!part && q.text.toLowerCase().includes(part.toLowerCase()));
+    const question = feature ? newTarget(questions) : part ? (partAsked ?? newTarget(questions)) : asked;
+    // A question about one part's date is read as a date, whatever the model matched.
+    const dated = part ?? (asked.decision === "other" && !asked.isNew ? datedPart(/^You said “(.+)”\. Which exact date/.exec(asked.text)?.[1] ?? "") : null);
+    const readAs = dated ? "launch_date" : question.decision;
     // Context or small talk: verified, never a proposal, and not listed as unmatched.
     if (m.kind === "none") {
       none.add(c.sentenceId);
@@ -370,12 +377,14 @@ export function verifyMatches(
     const read = noteText === sentence.text ? { reply, sentence } : { reply: reply.slice(0, sentence.start) + noteText + reply.slice(sentence.end), sentence: { ...sentence, text: noteText } };
     // "25 January won't work, 1 February please": the "won't" went with the old date.
     const noteModality = noteText !== sentence.text && (m.modality === "excluded" || m.modality === "weak_negative") ? "required" : m.modality;
-    const clauses = checkPassages(read.reply, read.sentence, c, question.decision, inParts ? (NOT_NEEDED.test(c.matchedText) ? "excluded" : "required") : noteModality, inParts ? vague.filter((t) => CODE_VAGUE_WORDS.includes(t)) : vague, referenceDate);
+    const clauses = checkPassages(read.reply, read.sentence, c, readAs, inParts ? (NOT_NEEDED.test(c.matchedText) ? "excluded" : "required") : noteModality, inParts ? vague.filter((t) => CODE_VAGUE_WORDS.includes(t)) : vague, referenceDate);
+    if (dated) for (const x of clauses) delete x.launch;
     const checked = assignParts(question.decision, wholeNotes && !inParts ? wholeNote(clauses, reply, sentence, question.decision) : clauses);
     // "In about 10 days": code counted the day, so it is Partial (a day to lock in), never Ambiguous, whatever the model said.
     const approximateDay = checked.some((x) => x.reasons.some(isApproximateDateReason)) && checked.every((x) => x.status !== "Ambiguous");
     const modelStatus = approximateDay && STATUS[m.status] === "Ambiguous" ? "Partial" : STATUS[m.status];
     const passages = styleDelegation(inParts ? applyPartStatus(checked, modelStatus) : applyModelStatus(checked, modelStatus), style);
+    if (dated) for (const x of passages) x.reasons = [...x.reasons, partDateReason(dated.toLowerCase())];
     const whole = summarise(passages);
     const multiple = passages.length > 1 || passages.some((x) => x.part);
 
@@ -386,7 +395,7 @@ export function verifyMatches(
       question: question.text,
       // Never the question: an empty label is filled in by addMatchResult from the brief.
       // "2" alone names the option it stands for.
-      label: style?.kind === "option" && style.byNumber ? style.option : m.label.trim(),
+      label: dated ? `${dated} date` : style?.kind === "option" && style.byNumber ? style.option : m.label.trim(),
       answer: style?.kind === "option" && style.byNumber ? style.option : m.answer.trim(),
       // "We can't do 25 January, make it 1 February" asks for a date: the "can't" isn't about it.
       modality: wholeNotes && whole.itemStatus === "Confirmed" ? "required" : m.modality,
@@ -414,6 +423,13 @@ export function verifyMatches(
   // A sentence some proposal quotes is not context, whatever else the model said about it.
   const quoted = new Set(proposals.flatMap((p) => (p.passages ?? [p]).map((x) => x.sentenceId)));
   return { proposals, unverified, unanswered, none: [...none].filter((id) => !quoted.has(id)) };
+}
+
+/** The part a date in a reply is for, from the matched words or the sentence around them ("20 March" out of "Sale page 20 March tak"). */
+function partInReply(quote: string, sentence: string): string | null {
+  const at = sentence.indexOf(quote);
+  const clause = at === -1 ? null : expandToClause(sentence, at, at + quote.length);
+  return datedPart(quote) ?? (clause ? datedPart(sentence.slice(clause.start, clause.end)) : null);
 }
 
 /** The NEW entry as sent, or one like it when the caller sent none. */

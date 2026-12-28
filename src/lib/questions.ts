@@ -4,6 +4,7 @@ import { confirmQuestion } from "./speakers";
 import { isApproximateDateReason, isDelegatedReason, isLeftToYouReason, isTentativeReason, isUnknownReason } from "./clause";
 import { decisionName } from "./copy";
 import { movingFestival } from "./holidays";
+import { isPartDateReason } from "./topics";
 import { STYLE_OPTIONS_FOLLOW_UP, VISUAL_STYLE_QUESTION } from "./style";
 import { DECISION_PARTS, isParked, PART_NAMES, PAYMENT_METHOD_MISSING, type BriefItem, type DecisionPart } from "./status";
 import { LIKE_WHAT, TYPE_OPTIONAL, TYPE_TEMPLATES, type ProjectType } from "./project-type";
@@ -20,7 +21,6 @@ export type QuestionKind =
   | "launch_vague"
   | "launch_missing"
   | "conflict"
-  | "correction_confirm"
   /** A chat's short answer ("Both") to the freelancer's question: "Just to confirm: …?". */
   | "short_answer"
   | "fulfilment"
@@ -77,7 +77,6 @@ const KIND_RANK: readonly QuestionKind[] = [
   "payment",
   "budget",
   "options",
-  "correction_confirm",
   "short_answer",
   "visual_vague",
   "visual_missing",
@@ -380,23 +379,6 @@ function questionFor(
   const onlyParkedOpen = parked.length > 0 && !own.some((i) => i.status === "Unclear");
   const base = { decision, itemIds: row.itemIds.filter((id) => !parked.some((p) => p.id === id)) };
 
-  // A client correction replaces the conflict question with a gentle check.
-  const corrected = items.find(
-    (i) => i.status === "Superseded" && (i.decision === decision || (decision === "online_ordering" && i.decision === "fulfilment")),
-  );
-  // Only a correction in the request itself; an accepted reply answer is never re-asked.
-  // A clear one (Confirmed, or ruled out) is settled: asking it again would contradict the brief.
-  const correction = corrected && byId.get(corrected.supersededBy ?? "");
-  if (correction && corrected && !correction.fromReply && correction.status === "Unclear") {
-    return {
-      ...base,
-      kind: "correction_confirm",
-      priority: "Low",
-      text: `Just to confirm: ${correction.quote}?`,
-      itemIds: [correction.id, corrected.id],
-    };
-  }
-
   if (state === "Settled") {
     // The note can carry more ("Corrected in R1 …") once a reply confirms ordering.
     // A chat's short answer to "Pickup or delivery?" already gets "Just to confirm: pickup or delivery?".
@@ -475,7 +457,7 @@ function questionFor(
     // The same for how to pay: what they said is checked, never asked for as if they hadn't.
     const open = own.filter((i) => i.status === "Unclear");
     const said = open.length === 1 && open[0].reasons.includes("not reviewed") ? open[0] : undefined;
-    if (said?.answers) return { ...base, kind: "payment", priority: "High", text: `Just to confirm: both options for payment, ${inSentence(said.label)}?` };
+    if (said?.answers) return { ...base, kind: "payment", priority: "High", text: `For payment, both ${inSentence(said.label)}, right?` };
     return { ...base, kind: "payment", priority: "High", text: said ? `You said “${said.quote}”. Is that how customers should pay?` : "How should customers pay?" };
   }
   if (decision === "visual_style" && vague.length > 0) {
@@ -490,6 +472,8 @@ function questionFor(
     };
   }
 
+  /** "Other" holds many topics: a question about one of its lines cites that line only. */
+  const only = (item: BriefItem) => (decision === "other" ? { itemIds: [item.id] } : {});
   const positive = own.filter((i) => i.status === "Unclear");
   const weak = positive.find((i) => i.reasons.includes("weak negative, not an exclusion"));
   if (weak) {
@@ -498,6 +482,7 @@ function questionFor(
       kind: "weak_negative",
       priority: "Medium",
       text: `Should we include ${inSentence(weak.label)}, or leave it out for now?`,
+      ...only(weak),
     };
   }
   // The look left to you: options to pick from, not a blank recommendation.
@@ -537,6 +522,7 @@ function questionFor(
       text: preference
         ? `You mentioned ${inSentence(tentative.label)}. Should I go with that, or propose a few options?`
         : `Should ${inSentence(tentative.label)} be part of this project, or later?`,
+      ...only(tentative),
     };
   }
   const conditional = positive.find((i) => i.reasons.includes("conditional"));
@@ -550,6 +536,7 @@ function questionFor(
       text: condition
         ? `Should we include ${label} now, or only ${condition}?`
         : `Should we include ${label} now, or later?`,
+      ...only(conditional),
     };
   }
 
@@ -591,6 +578,19 @@ export function buildQuestions(
       priority: "Medium",
       text: optionsQuestion(item),
       decision: item.decision === "fulfilment" ? "online_ordering" : item.decision,
+      itemIds: [item.id],
+      sentenceId: item.sentenceId,
+    });
+  }
+  // "Sale page Eid tak" beside a launch date: its own question, never the launch date's.
+  for (const item of items) {
+    if (item.decision !== "other" || item.status !== "Unclear" || item.fromReply || isParked(item)) continue;
+    if (!item.reasons.some(isPartDateReason) || !item.reasons.includes("no concrete date")) continue;
+    drafts.push({
+      kind: "launch_vague",
+      priority: "High",
+      text: `You said “${item.quote.trim().replace(/[.!,;\s]+$/, "")}”. Which exact date should we plan for?`,
+      decision: "other",
       itemIds: [item.id],
       sentenceId: item.sentenceId,
     });

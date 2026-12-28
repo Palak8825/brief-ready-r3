@@ -5,6 +5,8 @@ import { detectProjectType, namesProject, type ProjectType } from "./project-typ
 import type { Decision, Modality, ModelOutput } from "./schema";
 import { isFreelancerLine } from "./sentences";
 import { isBareAnswer, precedingQuestion, splitRequest } from "./speakers";
+import { pageNames } from "./pages";
+import { siteLanguages } from "./topics";
 import type { AnalyzeResponse } from "./types";
 
 /**
@@ -95,7 +97,10 @@ export function quickCheck(text: string, now: Date = new Date(), you: string | n
       continue;
     }
     const spans = clauseSpans(s.text).map((c) => ({ ...c, found: RULES[type].filter(([, words]) => words.test(s.text.slice(c.start, c.end))).map(([d]) => d) }));
-    for (const [n, { start, end: clauseEnd, found }] of spans.entries()) {
+    for (const [n, { start: clauseStart, end: clauseEnd, found }] of spans.entries()) {
+      // "Home, Gallery, Contact pages": the names before the word belong to the list too.
+      let start = clauseStart;
+      if (found.includes("pages")) for (const before of spans.slice(0, n).reverse()) if (before.found.length === 0 && pageNames(s.text.slice(before.start, before.end)).length > 0) start = before.start; else break;
       // "Pages: home, services, gallery": the list runs on until something else is said.
       let end = clauseEnd;
       if (found.includes("pages")) for (const next of spans.slice(n + 1)) if (next.found.length === 0) end = next.end; else break;
@@ -117,6 +122,14 @@ export function quickCheck(text: string, now: Date = new Date(), you: string | n
         const words = names ? booking[0] : quote;
         const from = names ? at + booking.index : at;
         output.candidates.push({ label: bookingLabel(quote), decision: "other", modality: modalityOf(s.text, from, from + words.length), quote: words, sentenceId: s.id });
+      }
+      // "Abhi ke liye English only, Hindi later": each clause's language is a line of its own.
+      const languages = siteLanguages(quote);
+      if (languages.length > 0) {
+        // "A website in Hindi and English": the languages, out of the project's own line.
+        const words = namesProject(quote) ? new RegExp(`\\b${languages[0]}\\b(?:.*\\b${languages.at(-1)}\\b)?`, "i").exec(quote)![0] : quote;
+        const from = at + quote.indexOf(words);
+        output.candidates.push({ label: languages.join(" and "), decision: "other", modality: modalityOf(s.text, from, from + words.length), quote: words, sentenceId: s.id });
       }
       for (const decision of found) output.candidates.push({ label: decisionName(decision), decision, modality: modalityOf(s.text, at, at + quote.length), quote, sentenceId: s.id });
     }

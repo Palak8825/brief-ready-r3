@@ -12,6 +12,7 @@ import { normaliseMessage } from "./conversation";
 import { cleanDecided, decideItem, mostDelegated } from "./decide";
 import { joinDecisions, joinPages, pagesOf, textIn } from "./one-item";
 import { suggestedValue } from "./suggestions";
+import { sameTopic } from "./topics";
 import type { Modality } from "./schema";
 import type { Sentence } from "./sentences";
 import { DECISION_PARTS, disagree, isAdditive, parkedKind, PART_NAMES, type BriefItem, type DecisionPart, type FulfilmentMode } from "./status";
@@ -1461,7 +1462,10 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
     // An answer that leaves a part open (hosting) settles nothing earlier; a refinement leaves the item it refines untouched.
     const narrowsOrAnswers = p.kind !== "refines" || !!p.narrows?.length || !!p.extends?.length;
     if (narrowsOrAnswers && added.every((a) => a.status !== "Unclear")) {
-      for (const earlier of items.filter((i) => inRow(i, p.decision) && (i.status === "Unclear" || !!i.decidedValue))) {
+      // "Other" holds many topics: only the lines this answer is about are settled by it.
+      const asked = analysis.questions.find((q) => q.id === p.questionId)?.itemIds ?? [];
+      const about = (i: BriefItem) => p.decision !== "other" || asked.includes(i.id) || added.some((a) => sameTopic(i, a));
+      for (const earlier of items.filter((i) => inRow(i, p.decision) && about(i) && (i.status === "Unclear" || !!i.decidedValue))) {
         earlier.status = "Superseded";
         earlier.supersededBy = item.id;
         earlier.correctionMarker = words(p.quote, 3);
@@ -1497,7 +1501,7 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
 
   const { rows, coverage, resolution } = buildChecklist(items, typeOf(analysis));
   const fresh = buildQuestions(items, rows, analysis.sentences, typeOf(analysis), (d) => suggestedValue(analysis, d)).filter((q) => !q.decision || !deferred.has(q.decision) || latest.has(q.decision));
-  const questions = recomputeQuestions(analysis, fresh, answered, latest);
+  const questions = recomputeQuestions(analysis, fresh, answered, latest, items);
   // "28 January should work" inside "by the end of January": the deadline stays settled; ask to lock in the date.
   const tentativeDate = latest.get("launch_date");
   if (tentativeDate?.narrows?.length && tentativeDate.status === "Partial" && !questions.some((q) => q.decision === "launch_date" && !q.answeredIn)) {
@@ -1582,6 +1586,7 @@ function recomputeQuestions(
   fresh: readonly Question[],
   answered: ReadonlyMap<string, string>,
   latest: ReadonlyMap<ChecklistDecision, Proposal>,
+  items: readonly BriefItem[],
 ): Question[] {
   const freshBy = new Map(fresh.filter((q) => q.decision).map((q) => [q.decision, q]));
   const priorityOf = new Map<ChecklistDecision | null, Priority>();
@@ -1591,12 +1596,15 @@ function recomputeQuestions(
     const by = answered.get(q.id);
     if (by) return { ...q, answeredIn: by };
     if (q.answeredIn || !q.decision) return q;
-    const now = freshBy.get(q.decision);
+    // Several questions can share "other": each is matched to the lines it asks about.
+    const now = q.decision === "other" ? fresh.find((f) => f.decision === "other" && f.kind === q.kind && f.itemIds.some((id) => q.itemIds.includes(id))) : freshBy.get(q.decision);
     if (now) {
       kept.add(q.decision);
       return { ...q, kind: now.kind, text: now.text, itemIds: now.itemIds };
     }
     const settledBy = latest.get(q.decision);
+    // An answer on another topic: this question's own line is still open.
+    if (q.decision === "other" && q.itemIds.some((id) => items.some((i) => i.id === id && i.status === "Unclear"))) return q;
     return settledBy ? { ...q, answeredIn: settledBy.sentenceId } : q;
   });
   for (const q of fresh) {

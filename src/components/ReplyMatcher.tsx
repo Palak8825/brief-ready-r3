@@ -9,6 +9,7 @@ import { proposalCardId } from "@/components/ClientMessage";
 import { DecideForm } from "@/components/DecideForm";
 import { ReplyKeys } from "@/components/ReplyKeys";
 import { ReplyMedia, useReplyMedia } from "@/components/ReplyMedia";
+import { useCutPaste } from "@/components/useCutPaste";
 import { SourceButton } from "@/components/SourceHighlight";
 import { useRelabel, useSourceLabel } from "@/components/SourceLabels";
 import { btnMuted, btnPrimary, btnSecondary, card, InfoTip, monoLabel, Pill } from "@/components/ui";
@@ -515,6 +516,7 @@ export function ReplyMatcher({
 }) {
   const source = useSourceLabel();
   const [text, setText] = useState("");
+  const paste = useCutPaste(text, MAX_REPLY_CHARS, setText);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -660,12 +662,18 @@ export function ReplyMatcher({
           disabled={loading}
           aria-describedby="reply-count"
           placeholder="Paste the client’s reply here…"
+          onPaste={paste.onPaste}
           onChange={(e) => {
             setText(e.target.value);
             // Emptied: the same screenshot can be added again.
             if (!e.target.value.trim()) media.reset();
           }}
         />
+        {paste.cut && (
+          <p role="status" data-cut className="rounded-lg bg-unclear-bg px-3 py-2 text-sm leading-relaxed text-unclear-fg">
+            That was longer than {MAX_REPLY_CHARS.toLocaleString("en-US")} characters, so the end was cut off. Match this part first, then paste the rest as a second reply.
+          </p>
+        )}
         <ReplyMedia media={media} text={text} disabled={loading} samples={!!sampleReply} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex flex-wrap gap-2">

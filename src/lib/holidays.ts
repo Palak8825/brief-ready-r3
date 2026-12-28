@@ -96,7 +96,9 @@ export function parseNamedDay(text: string, ref: Date): NamedDay | null {
   const date = iso(year, month, day);
   // "by New Year": live when the year starts.
   const latest = !exact && name === "New Year" ? iso(year - 1, 11, 31) : date;
-  return { name, date, latest, exact, phrase: on[0].trim(), means: `${name} = ${day} ${MONTH_NAMES[month]}` };
+  // "Before Christmas", written just after it: the next one is almost a year away, so the year is said.
+  const far = Date.UTC(year, month, day) - ref.getTime() > 183 * 24 * 3600 * 1000;
+  return { name, date, latest, exact, phrase: on[0].trim(), means: `${name} = ${day} ${MONTH_NAMES[month]}${far ? ` ${year}` : ""}` };
 }
 
 /** "by Diwali", "Holi tak": the words that name a festival with no fixed date, or null. */

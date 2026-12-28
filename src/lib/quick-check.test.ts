@@ -40,7 +40,7 @@ describe("a booking the client asked for", () => {
 describe("“Both” in the quick check", () => {
   it("takes both options of your question, and is checked with the client", () => {
     expect(line(CLINIC)).toContainEqual(["payment", "Unclear", "Online and at the clinic", "Both"]);
-    expect(asks(CLINIC)).toContain("Just to confirm: both options for payment, online and at the clinic?");
+    expect(asks(CLINIC)).toContain("For payment, both online and at the clinic, right?");
     expect(line("Client: need salon website\nYou: Cash or UPI?\nClient: dono")).toContainEqual(["payment", "Unclear", "Cash and UPI", "dono"]);
   });
 

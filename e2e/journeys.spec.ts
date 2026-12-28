@@ -91,6 +91,35 @@ test("Check the conversation: with no line from the client, Analyze says why it 
   await expect(page.locator("#needs-client")).toHaveCount(0);
 });
 
+test("nothing disappears without a word: a deleted message can come back, and a paste that is too long says it was cut", async ({ page }) => {
+  await page.goto("/?demo=mixed&notour");
+  const messages = page.getByRole("button", { name: /^Delete / });
+  await expect(messages.first()).toBeVisible();
+  const before = await messages.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+  await messages.nth(1).click();
+  await expect(messages).toHaveCount(before.length - 1);
+  await page.locator("[data-undo]").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("[data-undo]")).toHaveCount(0);
+  expect(await messages.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")))).toEqual(before);
+  expect(await fits(page)).toBe(true);
+
+  await page.goto("/?notour");
+  const box = page.locator("#request");
+  const paste = (text: string) =>
+    box.evaluate((el, words) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", words);
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, text);
+  await expect(page.getByRole("button", { name: /^Analyze/ })).toBeVisible();
+  await paste("bakery website ".repeat(300));
+  await expect(page.locator("[data-cut]")).toContainText("longer than 4,000 characters");
+  await expect(box).toHaveValue(/ (?:bakery|website)$/);
+  expect(await fits(page)).toBe(true);
+  await box.fill("");
+  await expect(page.locator("[data-cut]")).toHaveCount(0);
+});
+
 test("Project Checklists: a café logo, then another checklist without a new AI call", async ({ page, calls }) => {
   await page.goto("/?demo=cafe&notour");
   await expect(page.getByText("Checklist: Logo")).toBeVisible();

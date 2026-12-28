@@ -14,6 +14,9 @@ const LEAD =
 const TAIL = /(?:[\s,]*\b(?:for now|to start(?: with)?|is enough|are enough|will do|would do|only|please|chahiye|pages?|sections?|abhi|bas|too|also|as well))+\s*$/i;
 const RULED_OUT = /\b(?:no|not|without|except|skip|nahi|nahin|mat|instead|or)\b|n['’]t\b/i;
 
+/** "We want a gallery" → "gallery": the words without what comes before the name. */
+export const withoutLead = (words: string) => words.replace(LEAD, "");
+
 /** The pages listed in the words, capitalised, in the client's order; empty when it isn't a plain list. */
 export function pageNames(words: string): string[] {
   const text = words.trim().replace(/[.!\s]+$/, "");

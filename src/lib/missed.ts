@@ -1,4 +1,5 @@
-import { asksAi, DELEGATION, expandToClause } from "./clause";
+import { asksAi, clauseSpans, DELEGATION, expandToClause } from "./clause";
+import { pageNames, withoutLead } from "./pages";
 import type { Candidate, Decision, ModelOutput, VagueTerm } from "./schema";
 import { isFreelancerLine, type Sentence } from "./sentences";
 import { precedingQuestion } from "./speakers";
@@ -32,6 +33,44 @@ const ASKED: [Decision, RegExp][] = [
 
 type Vague = Pick<VagueTerm, "term" | "sentenceId">;
 
+const SWAPPED = new Set<Decision>(["pages", "blog", "analytics", "other"]);
+const decisionOf = (name: string): Decision => (/^blogs?$/i.test(name) ? "blog" : /^analytics$/i.test(name) ? "analytics" : pageNames(name).length > 0 ? "pages" : "other");
+
+/**
+ * "Gallery instead of Blog": the gallery in, the blog out. Two lines, each with
+ * its own words, however the model filed them. Only for named pages and
+ * features: "cash instead of UPI" is one payment answer.
+ */
+function splitSwaps(candidates: readonly Candidate[], sentences: readonly Sentence[]): Candidate[] {
+  let out = [...candidates];
+  for (const s of sentences) {
+    if (isFreelancerLine(s) || s.text.includes("?")) continue;
+    for (const span of clauseSpans(s.text)) {
+      const m = /^(.*?)\s+instead\s+of\s+(?:(?:the|a|an|our)\s+)?(.+?)(?:\s+(?:please|page|section))*[.!\s]*$/i.exec(s.text.slice(span.start, span.end));
+      if (!m) continue;
+      const wanted = withoutLead(m[1].replace(/^(?:actually|no\s+wait)\s+/i, "")).trim();
+      const dropped = m[2].trim();
+      const short = (w: string) => w.length > 0 && w.split(/\s+/).length <= 3 && !/\d/.test(w);
+      if (!short(wanted) || !short(dropped) || pageNames(wanted).length + pageNames(dropped).length === 0) continue;
+      const about = out.filter((c) => {
+        const at = c.sentenceId === s.id && c.decision !== "project" ? s.text.indexOf(c.quote) : -1;
+        return at !== -1 && at < span.end && at + c.quote.length > span.start;
+      });
+      // A line that says more than the swap stays as it is.
+      if (about.some((c) => !SWAPPED.has(c.decision) || c.quote.length > span.end - span.start + 12)) continue;
+      out = out.filter((c) => !about.includes(c));
+      const label = (w: string) => pageNames(w).join(", ") || w[0].toUpperCase() + w.slice(1);
+      out.push({ label: label(wanted), decision: decisionOf(wanted), modality: "required", quote: wanted, sentenceId: s.id });
+      out.push({ label: label(dropped), decision: decisionOf(dropped), modality: "excluded", quote: dropped, sentenceId: s.id });
+    }
+  }
+  return out;
+}
+
+/** "Let's start with Home and Shop": a list of pages, though the word isn't there. One name alone could be anything. */
+const START_WITH = /^\W*(?:let(?:['’])?s|let\s+us|we(?:['’]ll|\s+can)?|abhi\s+ke\s+liye|for\s+now)?[\s,]*(?:just\s+)?(?:start\s+with\s+)?(?:just\s+|only\s+)?/i;
+const FIRST_ONLY = /\bstart\s+with\b|\babhi\s+ke\s+liye\b|\bfor\s+now\b/i;
+
 /** The model's candidates, plus what it missed. */
 export function withMissed(output: ModelOutput, sentences: readonly Sentence[]): ModelOutput["candidates"] {
   const has = (d: Decision) => output.candidates.some((c) => c.decision === d);
@@ -57,8 +96,13 @@ export function withMissed(output: ModelOutput, sentences: readonly Sentence[]):
     const question = handed && s.text.split(/\s+/).length <= 6 && !output.candidates.some((c) => c.sentenceId === s.id) ? precedingQuestion(s, sentences) : null;
     const about = question && ASKED.find(([, words]) => words.test(question.text))?.[0];
     if (about && !has(about)) add(about, about === "launch_date" ? "Launch date" : about.replace("_", " and ").replace(/^./, (c) => c.toUpperCase()), handed![0], s);
+    if (FIRST_ONLY.test(s.text) && !output.candidates.some((c) => c.sentenceId === s.id && c.decision !== "project")) {
+      const quote = s.text.replace(START_WITH, "").trim().replace(/[.!\s]+$/, "");
+      const names = pageNames(quote);
+      if (names.length >= 2 && s.text.includes(quote)) add("pages", names.join(", "), quote, s);
+    }
   }
-  return [...output.candidates, ...extra];
+  return splitSwaps([...output.candidates, ...extra], sentences);
 }
 
 export const AIMED_AT_AI = "aimed at the AI";

@@ -3,6 +3,7 @@
 import { AlignLeft, Image, MessagesSquare, Mic, type Icon } from "@/components/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChatChoice } from "@/components/ChatChoice";
+import { UndoToast } from "@/components/UndoToast";
 import { btnPrimary, btnQuiet, btnSecondary, card, monoLabel, pageTitle, PrecomputedNote, Wordmark } from "@/components/ui";
 import {
   buildConversation,
@@ -83,6 +84,7 @@ export function useMixedConversation({ text, autoExample = 0 }: {
   // The mixed example, exactly as saved: any change to it is read by the live AI.
   const [precomputed, setPrecomputed] = useState(false);
   const [messages, setMessagesState] = useState<ConversationMessage[]>([]);
+  const [deleted, setDeleted] = useState<{ n: number; message: ConversationMessage; precomputed: boolean } | null>(null);
   // The latest list, also for an edit made on blur just before "Analyze" is clicked.
   const latest = useRef<ConversationMessage[]>([]);
   // What that list was built from, so adding one more thing keeps the fixes already made.
@@ -191,6 +193,7 @@ export function useMixedConversation({ text, autoExample = 0 }: {
   async function add(files: File[]) {
     setError(null);
     setPrecomputed(false);
+    setDeleted((d) => d && { ...d, precomputed: false });
     const images = files.filter((f) => f.type.startsWith("image/"));
     let list = parts;
     const chats = files.filter((f) => /\.(?:txt|zip)$/i.test(f.name));
@@ -282,7 +285,19 @@ export function useMixedConversation({ text, autoExample = 0 }: {
       setParts(parts.filter((_, i) => i !== index));
     },
     precomputed,
+    /** The message just deleted, for "Undo". */
+    deleted,
+    undoDelete: () => {
+      if (!deleted) return;
+      setMessages(editConversation(latest.current, { type: "restore", id: deleted.message.id, message: deleted.message }));
+      if (deleted.precomputed) setPrecomputed(true);
+      setDeleted(null);
+    },
+    forgetDeleted: () => setDeleted(null),
     edit: (e: ConversationEdit) => {
+      const message = e.type === "delete" ? latest.current.find((m) => m.id === e.id) : undefined;
+      // Any other edit after a delete: the example is no longer as saved, so Undo can't say it is.
+      setDeleted((d) => (message ? { n: (d?.n ?? 0) + 1, message, precomputed } : d && { ...d, precomputed: false }));
       const next = editConversation(latest.current, e);
       // A box left as it was changes nothing.
       if (JSON.stringify(next) !== JSON.stringify(latest.current)) setPrecomputed(false);
@@ -295,6 +310,7 @@ export function useMixedConversation({ text, autoExample = 0 }: {
     },
     close: () => {
       setError(null);
+      setDeleted(null);
       setChecking(false);
     },
   };
@@ -362,6 +378,9 @@ export function CheckConversation({
   status,
   precomputed = false,
   onEdit,
+  deleted = null,
+  onUndoDelete,
+  onDeleteDone,
   onAnalyze,
   onAdd,
   onClose,
@@ -384,6 +403,9 @@ export function CheckConversation({
   /** The analysis' progress or error. */
   status?: ReactNode;
   onEdit: (e: ConversationEdit) => void;
+  deleted?: { n: number; message: ConversationMessage } | null;
+  onUndoDelete?: () => void;
+  onDeleteDone?: () => void;
   onAnalyze: () => void;
   onAdd?: (files: File[]) => void;
   onClose?: () => void;
@@ -408,6 +430,7 @@ export function CheckConversation({
 
   return (
     <div data-check-conversation className="flex flex-1 flex-col">
+      {deleted && !off && <UndoToast key={deleted.n} label="Message deleted" onUndo={() => onUndoDelete?.()} onDone={() => onDeleteDone?.()} />}
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 sm:px-6">
           <Wordmark size="md" />
