@@ -9,7 +9,6 @@ The rules stay the same: AI proposes, code decides, you approve, and a suggestio
 | Step | Who it's for | Why it matters | What it takes |
 |---|---|---|---|
 | A trial with a small group of freelancers | Freelancers who get work on WhatsApp | Our test messages are written by us. Real chats will show what we still misread | Volunteers, and chats with the clients' names removed |
-| Changes after agreement: "this is new, here is what it changes" | Anyone whose client adds things later | Most arguments start after the brief is agreed | The dated record and the sign-off link, both built |
 | Better Hinglish | Freelancers and clients in India | Cue words come from fixed lists, so unusual phrasing is only marked unclear | Real examples from the trial, with a test for each new rule |
 | A paid AI plan | Every user | Free limits can make the app say "busy", and free-tier text may be used by Google | A cost per brief, measured in the trial |
 

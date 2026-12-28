@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, CircleHelp, Pencil, type Icon } from "@/components/icons";
+import { AgreedBrief, ChangesToApprove } from "@/components/ConfirmChanges";
 import { ConfirmSkeleton } from "@/components/Skeletons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 // prefetch={false} on every link here: a client on a phone shouldn't download the freelancer's app.
@@ -11,6 +12,7 @@ import { answersFrom, isTurnedOff, MAX_ANSWER_CHARS, REPLY_TTL_DAYS, reportSeen,
 import {
   buildReplyText,
   cleanName,
+  dayOf,
   decodePayload,
   isExpired,
   LINK_TTL_DAYS,
@@ -285,7 +287,10 @@ export function ReplyPanel({
 }) {
   const { full, inSentence } = senderNames(payload.from);
   const counts = replyCounts(payload.items, marks);
-  const text = buildReplyText(payload, marks, name);
+  // Changes to approve: the counts, the words and the text are about those alone.
+  const asked = payload.changes;
+  const text = buildReplyText(asked ? { h: payload.h, items: asked.map(({ id, label }) => ({ id, label, status: "Confirmed" })) } : payload, marks, name);
+  const kinds = asked?.map((c) => marks[c.id]?.kind) ?? [];
   const nothing = answersFrom(marks).length === 0 && counts.change === 0;
   const copy = (
     <div data-reply className="flex flex-col gap-3">
@@ -307,16 +312,21 @@ export function ReplyPanel({
         <>
           <div role="status" className="flex flex-col gap-1.5 rounded-[10px] bg-ok-bg px-3.5 py-3 text-ok-fg">
             <p className="text-lg font-semibold">Sent. Thank you.</p>
-            <p className="text-[15px]">{full === "Your freelancer" ? full : inSentence} will see your reply in BriefReady.</p>
+            <p className="text-[15px]">{full === "Your freelancer" ? full : inSentence} will see your {asked ? "answer" : "reply"} in BriefReady.</p>
           </div>
           {sample && (
             <Link prefetch={false} href="/?demo=confirmation" className={btnPrimary}>
               See your freelancer’s side <span aria-hidden>→</span>
             </Link>
           )}
-          <button type="button" className={btnSecondary} onClick={onEdit}>
-            Edit my reply
-          </button>
+          {/* An approval is used the moment it arrives, so it isn't taken back here. */}
+          {asked ? (
+            <p className="text-sm text-body">Changed your mind? Message {inSentence} directly.</p>
+          ) : (
+            <button type="button" className={btnSecondary} onClick={onEdit}>
+              Edit my reply
+            </button>
+          )}
           <details>
             <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium text-ink pointer-fine:min-h-9 pointer-fine:py-1.5">Also copy as text (for WhatsApp)</summary>
             <div className="pt-2">{copy}</div>
@@ -347,10 +357,20 @@ export function ReplyPanel({
       ) : (
         <>
           <p data-counts className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[16px] text-muted">
-            <Count n={counts.correct} label="correct" />
-            <Count n={counts.change} label="to change" />
-            {counts.unsure > 0 && <Count n={counts.unsure} label="not sure" />}
-            <Count n={counts.left} label="left" />
+            {asked ? (
+              <>
+                <Count n={kinds.filter((k) => k === "confirm").length} label="approved" />
+                <Count n={kinds.filter((k) => k === "unsure").length} label="not now" />
+                <Count n={kinds.filter((k) => !k).length} label="left" />
+              </>
+            ) : (
+              <>
+                <Count n={counts.correct} label="correct" />
+                <Count n={counts.change} label="to change" />
+                {counts.unsure > 0 && <Count n={counts.unsure} label="not sure" />}
+                <Count n={counts.left} label="left" />
+              </>
+            )}
           </p>
           <label className="flex flex-col gap-1.5">
             <span className="text-[15px] font-medium text-ink">Your name</span>
@@ -367,18 +387,18 @@ export function ReplyPanel({
             />
           </label>
           <button type="button" className={`${btnPrimary} min-h-11 w-full pointer-fine:min-h-11`} disabled={nothing || state === "sending"} onClick={onSend}>
-            {state === "sending" ? "Sending…" : `Send reply to ${inSentence}`}
+            {state === "sending" ? "Sending…" : `Send ${asked ? "my answer" : "reply"} to ${inSentence}`}
           </button>
           <p id="not-a-signature" className="text-sm leading-relaxed text-body">
             {NOT_A_SIGNATURE}
           </p>
-          {counts.left > 0 && (
+          {!asked && counts.left > 0 && (
             <button type="button" className={`${btnQuiet} self-start px-0`} disabled={state === "sending"} onClick={onRest}>
               Mark the {counts.left === payload.items.filter((i) => i.status !== "Missing").length ? "points" : "rest"} correct
             </button>
           )}
           <p className="text-sm leading-relaxed text-muted">
-            Points you skip are sent as “not answered”. Nothing changes until {inSentence} accepts it.
+            {asked ? "What you approve becomes part of the brief you agreed to. “Not now” changes nothing." : `Points you skip are sent as “not answered”. Nothing changes until ${inSentence} accepts it.`}
           </p>
         </>
       )}
@@ -479,6 +499,11 @@ export default function ConfirmPage() {
       document.getElementById(`note-${blank.id}`)?.focus();
       return;
     }
+    const open = payload.changes?.find((c) => !marks[c.id]);
+    if (open) {
+      setError(`Choose Approve or Not now for change ${open.id.slice(1)}, “${open.label}”.`);
+      return;
+    }
     const by = cleanName(name);
     if (!by) {
       setError(`Write your name first, so ${inSentence} knows who confirmed.`);
@@ -513,12 +538,27 @@ export default function ConfirmPage() {
               </p>
             )}
             <p className="text-[15px] text-muted">{full} sent you this</p>
-            <h1 className={`${pageTitle} text-[42px] leading-[1.05]`}>Is this what we agreed?</h1>
+            <h1 className={`${pageTitle} text-[42px] leading-[1.05]`}>{payload.changes ? "Something new to approve" : "Is this what we agreed?"}</h1>
             <p className="text-[17px] leading-relaxed text-body">
-              {payload.title.replace(/[.\s]+$/, "")}. Each point shows what you said. Mark it correct, or tell {inSentence} what to change. Takes about 2 minutes.
+              {payload.title.replace(/[.\s]+$/, "")}.{" "}
+              {payload.changes ? (
+                <>
+                  You agreed to this brief on {dayOf(payload.agreed!.at)}. Since then you asked for {payload.changes.length === 1 ? "something" : `${payload.changes.length} things`} outside it. Approve {payload.changes.length === 1 ? "it" : "each one"}, or pick Not now.
+                </>
+              ) : (
+                <>
+              Each point shows what you said. Mark it correct, or tell {inSentence} what to change. Takes about 2 minutes.
+                </>
+              )}
             </p>
             {payload.trimmed && <p className="text-sm text-unclear-fg">Some long quotes were shortened (…).</p>}
           </div>
+          {payload.changes ? (
+            <>
+              <ChangesToApprove payload={payload} marks={marks} disabled={sending !== "no"} onMark={setMark} />
+              <AgreedBrief payload={payload} />
+            </>
+          ) : (
           <fieldset disabled={sending !== "no"} className="flex min-w-0 flex-col gap-4">
             <legend className="sr-only">Your answers</legend>
             <ul className="flex flex-col gap-4">
@@ -528,6 +568,7 @@ export default function ConfirmPage() {
             </ul>
             {questions.length > 0 && <QuestionsCard items={questions} marks={marks} sender={inSentence} onMark={setMark} />}
           </fieldset>
+          )}
         </div>
         <aside className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-6">
           <ReplyPanel

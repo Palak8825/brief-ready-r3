@@ -7,10 +7,13 @@ export const SAMPLE_ANSWERED_KEY = "briefready:sample-answered";
 export const STORY_LINK_KEY = "briefready:story-link";
 export const STORY_MADE_KEY = "briefready:story-link-made";
 
+/** Chapter 4: the address of the change link just made, so the phone beside the brief opens it. Written only for Meera's example. */
+export const STORY_CHANGE_KEY = "briefready:story-change-link";
+
 /** Called when a reply is sent: only a sample link is noted: the brief waiting for it looks at once, and the judges' page opens an unanswered one next time. A real client's link changes nothing. */
 export function noteSampleAnswered(linkId: string | null): void {
   try {
-    if (linkId && [SAMPLE_LINK_KEY, STORY_LINK_KEY].some((key) => localStorage.getItem(key) === linkId)) localStorage.setItem(SAMPLE_ANSWERED_KEY, linkId);
+    if (linkId && ([SAMPLE_LINK_KEY, STORY_LINK_KEY].some((key) => localStorage.getItem(key) === linkId) || localStorage.getItem(STORY_CHANGE_KEY)?.endsWith(`.${linkId}`))) localStorage.setItem(SAMPLE_ANSWERED_KEY, linkId);
   } catch {
     // Storage blocked: the sample link is simply the same one next time.
   }

@@ -173,6 +173,8 @@ export interface Proposal extends ProposalDraft {
   settledByYou?: boolean;
   /** "Decide for the client" on "u decide" or "no idea": your value, never the client's. */
   decidedValue?: string;
+  /** A change asked for after the agreement, settled as asked: approved by the client on the link, or accepted by you without charge. */
+  change?: number;
 }
 
 export type UnverifiedReason = "unknown_question" | "sentence_not_found" | "quote_not_in_sentence";
@@ -276,6 +278,8 @@ export function addMatchResult(
   reply: string,
   result: Pick<MatchResult, "sentences" | "proposals" | "unverified" | "unanswered" | "none">,
   confirmation?: NonNullable<ReplyState["last"]>["confirmation"],
+  /** After the agreement, "Leave out the menu page" is a request too: nothing about a settled decision is dropped. */
+  keepAll = false,
 ): ReplyState {
   const gap = state.texts.length ? 2 : 0;
   const offset = replyBase(analysis) + state.logLength + gap;
@@ -376,10 +380,12 @@ export function addMatchResult(
       // "Actually, delivery too" on a settled decision: an added option, shown for Accept.
       proposal.kind = "refines";
     } else if (settled && conflicts.length === 0 && !p.confirmation) {
-      if (agrees.length === 0) continue;
-      proposal.state = "confirms";
-      proposal.kind = "confirms";
-      proposal.agreesWith = allQuotes(agrees);
+      if (agrees.length === 0 && !keepAll) continue;
+      if (agrees.length > 0) {
+        proposal.state = "confirms";
+        proposal.kind = "confirms";
+        proposal.agreesWith = allQuotes(agrees);
+      }
     } else if (conflicts.length === 0 && restatesOnly(proposal, analysis.items)) {
       // "We still don't want online ordering": the brief already says this. Never a second item.
       proposal.state = "confirms";
@@ -1063,6 +1069,9 @@ export function proposalItem(p: Proposal): BriefItem {
 const NOT_LOWERING = new Set(["explicit exclusion", "milestone condition"]);
 const lowersStatus = (r: string) => !r.startsWith("stated as ") && !r.startsWith("not online ordering: ") && !NOT_LOWERING.has(r);
 
+/** "agreed as change 2". */
+export const CHANGE_REASON = "agreed as change";
+
 /** Reason on a Partial answer that no wording check explains. */
 export const PARTIAL_REASON = "partial answer in reply";
 
@@ -1237,6 +1246,35 @@ function asProposalOf(i: BriefItem): Partial<Proposal> {
     status: "Clear",
     ...(i.parsedDate ? { parsedDate: i.parsedDate } : { parsedDate: undefined }),
   };
+}
+
+/** "No blog", "Leave out the menu page": asked to be left out. */
+export const asksOut = (p: Pick<ProposalDraft, "itemStatus" | "modality">) => p.itemStatus === "OutOfScope" || p.modality === "excluded";
+
+/**
+ * A change request, agreed on both sides: the update is applied exactly as the
+ * client asked for it. "Can we do it by 10 Jan?" is no longer a question once
+ * it is approved. What it replaces (`replaces`, and whatever it contradicts)
+ * stays as evidence. Only changes.ts calls this, on an approval or your
+ * "Accept without charge": never by itself.
+ */
+export function applyChange(state: ReplyState, analysis: AnalyzeResponse, id: string, n: number, replaces: readonly string[] = []): ReplyState {
+  const waiting = state.proposals.find((x) => x.id === id);
+  if (!waiting || waiting.state !== "pending") return state;
+  // It says two dates: the client's last words are the request.
+  const last = waiting.innerConflict?.length ? Math.max(...waiting.innerConflict) : null;
+  const one = last === null ? waiting : rebuild(waiting, passagesOf(waiting).filter((_, i) => i === last || !waiting.innerConflict!.includes(i)));
+  const plain = <T extends { status: MatchStatus; itemStatus: ProposalDraft["itemStatus"]; reasons: string[] }>(x: T): T => ({
+    ...x,
+    status: "Clear",
+    itemStatus: asksOut({ itemStatus: x.itemStatus, modality: waiting.modality }) ? "OutOfScope" : "Confirmed",
+    reasons: [`${CHANGE_REASON} ${n}`],
+  });
+  const p: Proposal = { ...plain(one), ...(one.passages && { passages: one.passages.map(plain) }), change: n };
+  if (p.kind === "reopens" || p.kind === "later") delete p.kind;
+  const items = withReplies(analysis, state).items;
+  const gone = [...new Set([...findContradictions(p, items).map((i) => i.id), ...replaces])].filter((x) => items.some((i) => i.id === x && i.status !== "Superseded" && i.status !== "Rejected"));
+  return replace(state, { ...p, state: "accepted", ...(gone.length && { supersedes: gone }) });
 }
 
 export type ReplyAction =

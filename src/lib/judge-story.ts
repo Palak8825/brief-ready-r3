@@ -5,11 +5,11 @@
  */
 export const CHAPTER_KEY = "briefready:judges-chapter";
 export const TICKS_KEY = "briefready:judges-ticks";
-export type Chapter = 1 | 2 | 3;
+export type Chapter = 1 | 2 | 3 | 4;
 
 export const chapterHref = (chapter: Chapter) => `/judges#chapter-${chapter}`;
 
-const isChapter = (n: number): n is Chapter => n === 1 || n === 2 || n === 3;
+const isChapter = (n: number): n is Chapter => n === 1 || n === 2 || n === 3 || n === 4;
 
 /** "#chapter-2" → 2; null for any other address. */
 export function chapterOf(hash: string): Chapter | null {

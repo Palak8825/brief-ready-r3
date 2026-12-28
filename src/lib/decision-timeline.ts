@@ -43,7 +43,7 @@ export interface TimelineInput {
   /** The request's and the replies' sentences, for "V1" and "SS2·L3" (default: the request's). */
   named?: readonly Pick<Sentence, "id" | "source">[];
   replies: Pick<ReplyState, "proposals" | "times">;
-  confirmation?: Pick<ConfirmationState, "shares" | "replies">;
+  confirmation?: Pick<ConfirmationState, "shares" | "replies" | "changes">;
   /** When the request was analysed, and when the last reply came (older briefs saved only this one). */
   createdAt?: string;
   lastReplyAt?: string;
@@ -93,8 +93,9 @@ export function buildTimelines(input: TimelineInput): DecisionTimeline[] {
     return { note: item.fromReply ? "accepted by you" : "stated clearly" };
   };
 
+  const atClient = new Set(confirmation?.changes?.filter((c) => c.state === "sent").map((c) => c.proposalId));
   /** A reply you didn't take: the words stay in the story. */
-  const turnedDown = (p: Proposal): string | null => (p.state === "kept_original" ? "you kept the original" : p.state === "rejected" ? "rejected by you" : p.state === "pending" ? "waiting for you" : p.state === "kept_open" ? "kept open" : p.state === "confirms" && !p.confirmation ? "says the same again" : null);
+  const turnedDown = (p: Proposal): string | null => (p.state === "kept_original" ? "you kept the original" : p.state === "rejected" ? "rejected by you" : p.state === "pending" ? (atClient.has(p.id) ? "with the client, as a change request" : "waiting for you") : p.state === "kept_open" ? "kept open" : p.state === "confirms" && !p.confirmation ? "says the same again" : null);
 
   return rows.flatMap((row): DecisionTimeline[] => {
     if (row.key.startsWith("suggestion:")) return [];

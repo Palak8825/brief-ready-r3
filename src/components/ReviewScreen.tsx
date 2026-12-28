@@ -1024,6 +1024,7 @@ export function ReviewScreen({
   onMessageCopied,
   onChooseYou,
   proposals,
+  requests,
   onOpenProposal,
   edits = EMPTY_EDITS,
   onOpenSuggestions,
@@ -1051,6 +1052,8 @@ export function ReviewScreen({
   onChooseYou?: (name: string) => Promise<void>;
   /** The reply's proposals, coloured in the client's message (pending or kept open, confirmations). */
   proposals?: readonly Proposal[];
+  /** Requests after the agreement: decided on Client reply, never here. */
+  requests?: ReadonlySet<string>;
   /** Opens a proposal on the Client reply tab. */
   onOpenProposal?: (id: string) => void;
   /** Your edits: which business suggestions you used or dismissed. */
@@ -1132,7 +1135,7 @@ export function ReviewScreen({
       footer={!result.meta.precomputed && <HiddenContacts text={result.sentences.map((s) => s.text).join("\n")} className="border-t border-line-soft px-5 py-1.5 text-[13px] text-muted lg:px-4" />}
     />
   );
-  const conflicts = <Conflicts result={result} proposals={proposals ?? []} dispatch={dispatch} onReplyAction={onReplyAction} />;
+  const conflicts = <Conflicts result={result} proposals={(proposals ?? []).filter((p) => !requests?.has(p.id))} dispatch={dispatch} onReplyAction={onReplyAction} />;
   const suggested = onOpenSuggestions && <SuggestedBlock result={result} edits={edits} dispatch={dispatch} onOpen={onOpenSuggestions} />;
   /** A blocker's own entry: the item that speaks of it, or the missing decision. */
   const highlightFor = (key: string): Highlight | null => {

@@ -21,7 +21,7 @@ const SAID_LOOSELY: [Decision, RegExp][] = [
 ];
 
 /** "Our budget is 80000-90000", "budget 30 hazaar tak": the word, then the amount. */
-const STATED_BUDGET = /\bbudget\b(?!\s+(?:allows?|permits?))\D{0,20}\d/i;
+export const STATED_BUDGET = /\bbudget\b(?!\s+(?:allows?|permits?))\D{0,20}\d/i;
 
 /** What the freelancer's question was about. */
 const ASKED: [Decision, RegExp][] = [

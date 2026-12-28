@@ -210,7 +210,7 @@ export function createBrief(
 }
 
 /** The judges' demos other than the bakery: one saved brief each, however often they are opened. */
-export const DEMO_IDS = { cafe: "example-cafe-logo", mixed: "example-mixed", app: "example-gym-app", logo: "example-chai-tapri-logo" } as const;
+export const DEMO_IDS = { cafe: "example-cafe-logo", mixed: "example-mixed", changes: "example-meera-agreed", app: "example-gym-app", logo: "example-chai-tapri-logo" } as const;
 const FIXED_IDS: ReadonlySet<string> = new Set([EXAMPLE_ID, ...Object.values(DEMO_IDS)]);
 
 /** The id a new brief from this request gets: the example, and a demo opened on its saved result, always have the same one. */
@@ -346,7 +346,10 @@ export function duplicateBrief(store: BriefStore, id: string, now: Date = new Da
   const at = now.toISOString();
   const copy: SavedBrief = { ...structuredClone(original), id: newId, title: `Copy of ${original.title}`, createdAt: at, updatedAt: at };
   // The client's link stays with the original: its reply arrives there, not twice.
-  if (copy.confirmation) copy.confirmation.shares = copy.confirmation.shares.map((s) => ({ ...s, linkId: undefined, key: undefined }));
+  if (copy.confirmation) {
+    copy.confirmation.shares = copy.confirmation.shares.map((s) => ({ ...s, linkId: undefined, key: undefined }));
+    if (copy.confirmation.changeLinks) copy.confirmation.changeLinks = copy.confirmation.changeLinks.map((l) => ({ ...l, linkId: "", key: undefined }));
+  }
   return { ...store, briefs: [copy, ...store.briefs] };
 }
 
@@ -363,7 +366,9 @@ export type BriefStatus =
  * questions to send" once a reply has been matched.
  */
 export function briefStatus(brief: SavedBrief): BriefStatus {
-  const pending = brief.replies.proposals.filter((p) => p.state === "pending").length;
+  // A change request that is out with the client waits for them, not for you.
+  const out = new Set(brief.confirmation?.changes?.filter((c) => c.state === "sent" || c.state === "not_now").map((c) => c.proposalId));
+  const pending = brief.replies.proposals.filter((p) => p.state === "pending" && !out.has(p.id)).length;
   if (pending > 0) return { kind: "review", label: `${pending} update${pending === 1 ? "" : "s"} to review`, pending };
   const doc = buildBriefDoc(withReplies(withDecided(brief.analysis, brief.edits), brief.replies), brief.edits);
   if (!doc.questions.some((q) => !q.answeredIn)) return { kind: "ready", label: "Brief ready" };
@@ -419,7 +424,7 @@ export function startNewRequest(store: BriefStore): BriefStore {
  * The one-click demos: /?demo=<id> opens the app and runs one. The judges' story is Meera's brief three times:
  * "mixed" (her conversation), "meera" (her brief on Review) and "signoff" (it is shared, on Client reply).
  */
-export const JUDGE_DEMOS = ["mixed", "meera", "signoff", "bakery", "cafe", "app", "logo", "confirmation"] as const;
+export const JUDGE_DEMOS = ["mixed", "meera", "signoff", "changes", "bakery", "cafe", "app", "logo", "confirmation"] as const;
 export type JudgeDemo = (typeof JUDGE_DEMOS)[number];
 export const isJudgeDemo = (v: string | null): v is JudgeDemo => !!v && (JUDGE_DEMOS as readonly string[]).includes(v);
 

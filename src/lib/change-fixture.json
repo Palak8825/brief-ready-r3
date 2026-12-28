@@ -1,0 +1,257 @@
+{
+  "promptVersion": "3a-2",
+  "model": "gemini-3.5-flash-lite",
+  "reply": "Also add online payments na, and can we do it by 10 Jan?",
+  "firstSentence": 8,
+  "questions": [
+    {
+      "id": "Q3",
+      "decision": "visual_style",
+      "text": "Which feel suits you best? 1) Clean and minimal 2) Warm and friendly 3) Bold and colourful 4) Not sure: I'll suggest 2–3 options for you to pick from. Any website you like also helps.",
+      "state": "Missing",
+      "evidence": []
+    },
+    {
+      "id": "Q4",
+      "decision": "content_owner",
+      "text": "Who will provide the photos, text and prices?",
+      "state": "Missing",
+      "evidence": []
+    },
+    {
+      "id": "Q5",
+      "decision": "domain_hosting",
+      "text": "Do you already have a domain and hosting, or should I set them up?",
+      "state": "Missing",
+      "evidence": []
+    },
+    {
+      "id": "Q6",
+      "decision": "approval",
+      "text": "Who gives final approval?",
+      "state": "Missing",
+      "evidence": []
+    },
+    {
+      "id": "Q7",
+      "decision": "done_criteria",
+      "text": "What would make you consider the site finished?",
+      "state": "Missing",
+      "evidence": []
+    },
+    {
+      "id": "D:online_ordering",
+      "decision": "online_ordering",
+      "text": "Already settled: Online ordering (Fulfilment settled: pickup.)",
+      "state": "Settled",
+      "evidence": [
+        {
+          "sentenceId": "S2",
+          "quote": "Customers online cake order kar sakein",
+          "status": "Confirmed"
+        },
+        {
+          "sentenceId": "S7",
+          "quote": "Only pickup for now",
+          "status": "Confirmed"
+        }
+      ],
+      "settled": true
+    },
+    {
+      "id": "D:order_handling",
+      "decision": "order_handling",
+      "text": "Already settled: Order handling",
+      "state": "Settled",
+      "evidence": [
+        {
+          "sentenceId": "R6",
+          "quote": "WhatsApp me for every order",
+          "status": "Confirmed"
+        }
+      ],
+      "settled": true
+    },
+    {
+      "id": "D:payment",
+      "decision": "payment",
+      "text": "Already settled: Payment (Corrected in S11 (“Let's start with…”))",
+      "state": "Settled",
+      "evidence": [
+        {
+          "sentenceId": "S11",
+          "quote": "let's start with COD",
+          "status": "Confirmed"
+        },
+        {
+          "sentenceId": "S11",
+          "quote": "online payments later",
+          "status": "Unclear"
+        }
+      ],
+      "settled": true
+    },
+    {
+      "id": "D:pages",
+      "decision": "pages",
+      "text": "Already settled: Pages",
+      "state": "Settled",
+      "evidence": [
+        {
+          "sentenceId": "S9",
+          "quote": "Home, menu, order and contact",
+          "status": "Confirmed"
+        }
+      ],
+      "settled": true
+    },
+    {
+      "id": "D:launch_date",
+      "decision": "launch_date",
+      "text": "Already settled: Launch date (Corrected in R3 (“15 January please…”))",
+      "state": "Settled",
+      "evidence": [
+        {
+          "sentenceId": "R3",
+          "quote": "15 January please",
+          "status": "Confirmed"
+        }
+      ],
+      "settled": true
+    },
+    {
+      "id": "D:budget",
+      "decision": "budget",
+      "text": "Already settled: Budget",
+      "state": "Settled",
+      "evidence": [
+        {
+          "sentenceId": "R7",
+          "quote": "Around 30k",
+          "status": "Confirmed"
+        }
+      ],
+      "settled": true
+    },
+    {
+      "id": "D:delivery_area",
+      "decision": "delivery_area",
+      "text": "New for the brief: Delivery area",
+      "state": "Dormant",
+      "evidence": [],
+      "dormant": true
+    },
+    {
+      "id": "D:blog",
+      "decision": "blog",
+      "text": "New for the brief: Blog",
+      "state": "Dormant",
+      "evidence": [],
+      "dormant": true
+    },
+    {
+      "id": "D:analytics",
+      "decision": "analytics",
+      "text": "New for the brief: Analytics",
+      "state": "Dormant",
+      "evidence": [],
+      "dormant": true
+    },
+    {
+      "id": "NEW",
+      "decision": "other",
+      "text": "Something new the brief doesn't cover yet (a feature, a detail of a page, a link)",
+      "state": "Missing",
+      "evidence": [],
+      "isNew": true
+    }
+  ],
+  "result": {
+    "sentences": [
+      {
+        "id": "R8",
+        "text": "Also add online payments na, and can we do it by 10 Jan?",
+        "start": 0,
+        "end": 56
+      }
+    ],
+    "proposals": [
+      {
+        "questionId": "D:payment",
+        "decision": "payment",
+        "question": "Already settled: Payment (Corrected in S11 (“Let's start with…”))",
+        "label": "Payment",
+        "answer": "Add online payments",
+        "modality": "required",
+        "status": "Clear",
+        "itemStatus": "Confirmed",
+        "reasons": [
+          "stated as required"
+        ],
+        "modelStatus": "Clear",
+        "sentenceId": "R8",
+        "quote": "Also add online payments na",
+        "clause": "Also add online payments na",
+        "offsets": {
+          "start": 0,
+          "end": 27
+        },
+        "clauseOffsets": {
+          "start": 0,
+          "end": 27
+        },
+        "aiContradiction": true,
+        "kind": "changes",
+        "settled": true
+      },
+      {
+        "questionId": "D:launch_date",
+        "decision": "launch_date",
+        "question": "Already settled: Launch date (Corrected in R3 (“15 January please…”))",
+        "label": "Launch date",
+        "answer": "Complete by 10 Jan",
+        "modality": "required",
+        "status": "Clear",
+        "itemStatus": "Confirmed",
+        "reasons": [
+          "stated as required"
+        ],
+        "parsedDate": "2027-01-10",
+        "launch": {
+          "earliest": "2026-12-28",
+          "latest": "2027-01-10",
+          "kind": "deadline"
+        },
+        "modelStatus": "Clear",
+        "sentenceId": "R8",
+        "quote": "can we do it by 10 Jan?",
+        "clause": "and can we do it by 10 Jan?",
+        "offsets": {
+          "start": 33,
+          "end": 56
+        },
+        "clauseOffsets": {
+          "start": 29,
+          "end": 56
+        },
+        "aiContradiction": true,
+        "kind": "changes",
+        "settled": true
+      }
+    ],
+    "unverified": [],
+    "unanswered": [
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7"
+    ],
+    "none": [],
+    "meta": {
+      "model": "gemini-3.5-flash-lite",
+      "ms": 1853,
+      "retries": 0
+    }
+  }
+}

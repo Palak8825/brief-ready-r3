@@ -529,6 +529,147 @@ test("the judges' story: Meera's sample reply, and the old addresses still work"
   await expect(page.locator('[data-chapter="3"]')).toBeVisible();
 });
 
+test("after the agreement: a new message becomes change requests, approved on the client's link", async ({ page, context, calls }) => {
+  // Meera agrees, as in chapter 3.
+  await page.goto("/?demo=signoff&notour");
+  await page.getByRole("button", { name: "Try a sample reply" }).click();
+  await page.getByRole("button", { name: /^Match/ }).click();
+  await page.getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("button", { name: /Accept all clear \(2\)/ }).click();
+  await page.getByRole("button", { name: "Use the reply" }).click();
+  await expect(page.getByRole("heading", { name: "New message from the client (after agreement)" })).toBeVisible();
+
+  await page.locator("#reply").fill("Also add online payments na, and can we do it by 10 Jan?");
+  await page.getByRole("button", { name: /^Match/ }).click();
+  const card = (n: number) => page.locator(`[data-change="${n}"]`);
+  await expect(card(1)).toContainText("Was put off for later");
+  await expect(card(1).locator("[data-signed]")).toContainText(/Outside what Meera agreed on .*online payments later/);
+  await expect(card(2)).toContainText("Change to something agreed");
+  await expect(card(2).locator("[data-signed]")).toContainText("15 January");
+  // No fee, no days: nothing is suggested.
+  for (const n of [1, 2]) for (const box of ["fee", "days", "note"]) await expect(card(n).locator(`[data-change-${box}]`)).toHaveValue("");
+  await expect(page.getByRole("button", { name: /Accept all clear/ })).toHaveCount(0);
+
+  await card(1).locator("[data-change-fee]").fill("4k");
+  await card(1).getByRole("button", { name: /Send for approval/ }).click();
+  await expect(card(1).getByRole("alert")).toContainText("whole number");
+  await card(1).locator("[data-change-fee]").fill("4,000");
+  await card(1).locator("[data-change-days]").fill("5");
+  await card(1).getByRole("button", { name: /Send for approval/ }).click();
+  await expect(card(1)).toContainText("Waiting for Meera");
+  await card(2).locator("[data-change-fee]").fill("5000");
+  await card(2).getByRole("button", { name: /Send for approval/ }).click();
+  const message = page.locator("[data-change-message] textarea");
+  await expect(message).toHaveValue(/₹4,000 · 5 days extra[\s\S]*Change the launch date to 10 Jan 2027: ₹5,000[\s\S]*\/confirm#/);
+  expect(await fits(page)).toBe(true);
+  await tab(page, /^Brief/).click();
+  await expect(page.locator("[data-change-tally]")).toHaveText(/2 changes · 0 approved\s*2 waiting for the client/);
+
+  // Her side: one link, both changes, the agreed brief to read under them.
+  await tab(page, /^Client reply/).click();
+  const [client] = await Promise.all([context.waitForEvent("page"), page.locator("[data-open-change]").click()]);
+  const change = (id: string) => client.locator(`[data-confirm-change="${id}"]`);
+  await expect(change("K1")).toContainText(/Before, you said: .*online payments later/);
+  await expect(change("K1").locator("[data-change-terms]")).toContainText("₹4,000");
+  await expect(change("K2").locator("[data-change-terms]")).toContainText("Not stated");
+  await expect(client.locator("[data-agreed-brief]")).toContainText("15 January");
+  await change("K1").getByRole("button", { name: "Approve" }).click();
+  await client.locator("#client-name").fill("Meera");
+  await client.getByRole("button", { name: /Send my answer/ }).click();
+  await expect(client.locator("[data-send-error]")).toContainText("change 2");
+  await change("K2").getByRole("button", { name: "Approve" }).click();
+  expect(await fits(client)).toBe(true);
+  await client.getByRole("button", { name: /Send my answer/ }).click();
+  await expect(client.getByText("Sent. Thank you.")).toBeVisible();
+  await client.close();
+
+  await expect(page.locator("[data-change-news]")).toContainText("Meera approved 2 changes", { timeout: 40_000 });
+  await tab(page, /^Brief/).click();
+  await expect(page.locator("[data-change-tally]")).toHaveText("Since agreement: 2 changes · 2 approved · +₹9,000 · +5 days");
+  await expect(page.locator("[data-changes-table]")).toContainText(/Online payments[\s\S]*Approved by Meera/);
+  await expect(page.locator('[data-decision="launch_date"]')).toContainText("10 Jan 2027");
+  // Agreed on both sides: the record isn't "edited after".
+  await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · Meera · /);
+  await expect(page.locator('[data-agreement-record="screen"]')).not.toContainText("Edited after");
+  await page.locator("[data-decision-history] summary").click();
+  await expect(page.locator("[data-decision-history]")).toContainText("Change 1 approved by Meera · ₹4,000 · +5 days");
+  expect(await fits(page)).toBe(true);
+  await page.reload();
+  await expect(page.locator("[data-change-tally]")).toContainText("2 approved");
+  expect(calls).toEqual([]);
+});
+
+test("after the agreement: without charge, not doing it, new terms, and a line the AI missed", async ({ page, context }) => {
+  await page.goto("/?demo=changes&notour");
+  await page.getByRole("button", { name: "Try a sample reply" }).click();
+  await page.getByRole("button", { name: /^Match/ }).click();
+  const card = (n: number) => page.locator(`[data-change="${n}"]`);
+  // Not doing it, then back again: nothing in the brief moved.
+  await card(1).getByRole("button", { name: /Not doing this/ }).click();
+  await expect(card(1)).toHaveAttribute("data-change-state", "declined");
+  await card(1).getByRole("button", { name: /Bring back/ }).click();
+  // Sent, then taken back with what was typed.
+  await card(1).locator("[data-change-fee]").fill("4000");
+  await card(1).getByRole("button", { name: /Send for approval/ }).click();
+  const old = await page.locator("[data-open-change]").getAttribute("href");
+  await card(1).getByRole("button", { name: /Change the terms/ }).click();
+  await expect(card(1).locator("[data-change-fee]")).toHaveValue("4,000");
+  await expect(page.locator("[data-change-message]")).toHaveCount(0);
+  // The old link is off: nobody can approve the old fee.
+  const client = await context.newPage();
+  await client.goto(old!);
+  await expect(client.locator('[data-link-closed="off"]')).toBeVisible();
+  await client.close();
+  // Without charge: in the brief at once, and Undo takes it back out.
+  await card(2).getByRole("button", { name: /Accept without charge/ }).click();
+  await expect(card(2)).toContainText("Accepted without charge");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(card(2).getByRole("button", { name: /Send for approval/ })).toBeVisible();
+  await card(2).getByRole("button", { name: /Accept without charge/ }).click();
+
+  // The AI places nothing: the line is still there to be made a request.
+  await context.route("**/api/match-reply", (route) => {
+    const { reply, firstSentence } = route.request().postDataJSON() as { reply: string; firstSentence: number };
+    return route.fulfill({ json: { sentences: [{ id: `R${firstSentence}`, text: reply, start: 0, end: reply.length }], proposals: [], unanswered: [], unverified: [], meta: { model: "scripted", latencyMs: 1 } } });
+  });
+  await page.locator("#reply").fill("Hindi version bhi chahiye");
+  await page.getByRole("button", { name: /^Match/ }).click();
+  await page.locator("[data-unplaced]").getByRole("button", { name: /Make it a change request/ }).click();
+  await expect(card(3)).toContainText("Change 3 · “Hindi version bhi chahiye”");
+  await expect(card(3)).toContainText("New, not in the agreement");
+  expect(await fits(page)).toBe(true);
+  await tab(page, /^Brief/).click();
+  await expect(page.locator("[data-change-tally]")).toHaveText("Since agreement: 1 change · 0 approved · 1 without charge");
+  await expect(page.locator('[data-decision="launch_date"]')).toContainText("10 Jan 2027");
+  await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · Meera · /);
+});
+
+test("the judges' chapter 4: the change opens on Meera's phone, and her approval arrives by itself", async ({ page, calls }) => {
+  await page.goto("/judges#chapter-4");
+  await expect(page.locator('[data-chapter="4"]')).not.toContainText("What we promised");
+  if (page.viewportSize()!.width < 1100) {
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await page.getByRole("link", { name: "Open the agreed brief" }).click();
+    await expect(page.getByRole("heading", { name: "New message from the client (after agreement)" })).toBeVisible();
+    expect(await fits(page)).toBe(true);
+    return;
+  }
+  const brief = page.frameLocator('iframe[title="The freelancer’s brief"]');
+  const phone = page.frameLocator('iframe[title="The client’s page"]');
+  await expect(page.getByText("Nothing to approve yet")).toBeVisible();
+  await brief.getByRole("button", { name: "Try a sample reply" }).click();
+  await brief.getByRole("button", { name: /^Match/ }).click();
+  await brief.locator('[data-change="1"] [data-change-fee]').fill("4000");
+  await brief.locator('[data-change="1"]').getByRole("button", { name: /Send for approval/ }).click();
+  await phone.locator('[data-confirm-change="K1"]').getByRole("button", { name: "Approve" }).click();
+  await phone.locator("#client-name").fill("Meera");
+  await phone.getByRole("button", { name: /Send my answer/ }).click();
+  await expect(brief.locator('[data-change="1"]')).toContainText("Approved by Meera", { timeout: 15_000 });
+  // The other request is still yours to answer.
+  await expect(brief.locator('[data-change="2"]').getByRole("button", { name: /Send for approval/ })).toBeVisible();
+  expect(calls).toEqual([]);
+});
+
 test("compact Review: the rail folds, an item opens beside the message, and Escape closes it", async ({ page }) => {
   test.skip(page.viewportSize()!.width < 1024, "phones keep the page in one column, with Selected in it");
   await page.goto("/?example&notour");

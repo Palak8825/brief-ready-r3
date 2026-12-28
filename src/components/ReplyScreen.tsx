@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { ChangeCards, type ChangesPanel } from "@/components/ChangeCards";
 import { RING_CLASS, showProposalCard, TONE_CLASS } from "@/components/ClientMessage";
 import { ReplyMatcher } from "@/components/ReplyMatcher";
 import { SourceProvider, useOptionalHighlight } from "@/components/SourceHighlight";
@@ -21,6 +22,8 @@ export interface ReplyProps {
   /** "Match client reply" was pressed on the Brief tab: focus the reply box. */
   replyOpen: boolean;
   onReplyOpenChange: (open: boolean) => void;
+  /** Once the client agreed: what they asked for since. */
+  changes?: ChangesPanel;
   /** Resolves with a line to show when there was nothing to add ("Already applied…"). */
   onMatchReply: (reply: string, sources?: readonly ReplySource[]) => Promise<string | void>;
   /** A confirmation link is out and not answered yet. */
@@ -130,7 +133,10 @@ function Words({ sentences, spans, struck, marks }: { sentences: readonly Senten
 
 /** Step 3 of the bar: the reply's lines and the original request on the left, the proposed updates on the right. */
 export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply: ReplyProps }) {
-  const { replies } = reply;
+  const { replies, changes } = reply;
+  // Requests after the agreement have cards of their own; the rest is an ordinary reply.
+  const mine = new Set(changes?.views.map((v) => v.proposal.id));
+  const others = mine.size ? { ...replies, proposals: replies.proposals.filter((p) => !mine.has(p.id)) } : replies;
   const ids = replies.sentences.map((s) => s.id);
   const named = [...result.sentences, ...replies.sentences];
   const replaced = replacedSpans(result.sentences, replies, result.items).map((x) => ({ ...x, by: relabel(x.by, named) }));
@@ -139,7 +145,10 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
       <SourceLabels sentences={named}>
         <ReplyMatcher
           effective={result}
-          replies={replies}
+          replies={others}
+          agreed={!!changes}
+          onRequest={changes?.onRequest}
+          changes={changes && changes.views.length > 0 ? <ChangeCards panel={changes} /> : undefined}
           focusRequested={reply.replyOpen}
           onFocusHandled={() => reply.onReplyOpenChange(false)}
           onMatch={reply.onMatchReply}

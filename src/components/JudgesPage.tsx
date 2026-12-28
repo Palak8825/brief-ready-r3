@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import { BothSides, useSplit, useStoryLink } from "@/components/BothSides";
+import { BothSides, ChangeSides, useSplit, useStoryLink } from "@/components/BothSides";
 import { ProofTab } from "@/components/ProofTab";
 import { Wordmark } from "@/components/ui";
 import { btnPrimary, btnQuiet, btnSecondary } from "@/components/ui-classes";
@@ -59,8 +59,8 @@ const subscribeHash = (changed: () => void) => {
 
 /**
  * The judges' page: a welcome screen with one button (no code, no account),
- * then one story in three chapters, one per Round 3 improvement, each on the real
- * app with what to look for. A chapter's own address (#chapter-2) opens it straight away.
+ * then one story in four chapters, one per Round 3 improvement and one for what comes
+ * after the agreement, each on the real app with what to look for. A chapter's own address (#chapter-2) opens it straight away.
  */
 export default function JudgesPage({ proof }: { proof: ProofPoint[] }) {
   const chapter = useSyncExternalStore(subscribeHash, readHash, () => null);
@@ -107,7 +107,7 @@ function Welcome({ onIn }: { onIn: () => void }) {
           </div>
           <div className="flex flex-col gap-2">
             <h2 className="font-serif font-normal tracking-[-0.02em] text-[34px] text-ink">Welcome, judges</h2>
-            <p className="text-body">One story in three short chapters, one for each thing we added in Round 3, with what to look for in each. No code or password needed.</p>
+            <p className="text-body">One story in four short chapters: the three things we promised for Round 3, then what happens after the client agrees, with what to look for in each. No code or password needed.</p>
           </div>
           <button type="button" data-judges-enter onClick={onIn} className={primary}>
             Enter as a judge <span aria-hidden>→</span>
@@ -121,7 +121,7 @@ function Welcome({ onIn }: { onIn: () => void }) {
   );
 }
 
-const CHAPTERS = [1, 2, 3] as const;
+const CHAPTERS = [1, 2, 3, 4] as const;
 
 function Dashboard({ proof, linked, onOut }: { proof: ProofPoint[]; /** The chapter in the address. */ linked: Chapter | null; onOut: () => void }) {
   const [tab, setTab] = useState<"demos" | "proof">("demos");
@@ -215,7 +215,7 @@ function Dashboard({ proof, linked, onOut }: { proof: ProofPoint[]; /** The chap
 
       <main className="flex w-full flex-1 flex-col gap-10 pt-8 pb-12">
         <section className={`${column} flex flex-col gap-3`}>
-          <p className="text-sm font-semibold tracking-wide text-muted">Round 3 · three chapters, about three minutes</p>
+          <p className="text-sm font-semibold tracking-wide text-muted">Round 3 · four chapters, about four minutes</p>
           <h1 className="max-w-3xl font-serif font-normal tracking-[-0.02em] text-[34px] leading-[1.05] text-ink sm:text-[44px]">{STORY_TITLE}</h1>
           <p data-positioning className="max-w-3xl font-serif text-[21px] leading-snug text-ink">
             {POSITIONING}
@@ -274,7 +274,7 @@ function Dashboard({ proof, linked, onOut }: { proof: ProofPoint[]; /** The chap
   );
 }
 
-/** The page's own width; chapter 3's split screen goes wider. */
+/** The page's own width; the split screens of chapters 3 and 4 go wider. */
 const column = "mx-auto w-full max-w-[1200px] px-[4%]";
 
 /** Four results; those from the saved run link to the trust report. */
@@ -314,7 +314,7 @@ interface ChapterProps {
 
 function ChapterSection({ n, act, heading, ticked, onTick, children }: ChapterProps) {
   const split = useSplit();
-  const both = act.id === "confirmation" && split;
+  const both = (act.id === "confirmation" || act.id === "changes") && split;
   return (
     <section id={`chapter-${n}`} data-chapter={n} aria-labelledby="chapter-heading" className="flex scroll-mt-[74px] lg:scroll-mt-[62px] flex-col gap-3">
       <div className={`${both ? `${wideColumn} flex-wrap items-baseline gap-x-4` : `${column} flex-col gap-1`} flex`}>
@@ -327,17 +327,24 @@ function ChapterSection({ n, act, heading, ticked, onTick, children }: ChapterPr
 
       {both && (
         <div className={wideColumn}>
-          <BothSides />
+          {act.id === "changes" ? <ChangeSides /> : <BothSides />}
         </div>
       )}
 
       <div className={`${column} flex flex-col gap-4`}>
         <div className="grid overflow-hidden rounded-xl border border-line bg-white lg:grid-cols-[1fr_1.1fr]">
           <div className="flex flex-col gap-5 p-5 sm:p-7">
-            <figure className="flex flex-col gap-2">
-              <figcaption className="text-sm font-semibold text-ink">What we promised in Round 2</figcaption>
-              <blockquote className="text-[16px] leading-relaxed text-body">“{act.promise}”</blockquote>
-            </figure>
+            {act.promise ? (
+              <figure className="flex flex-col gap-2">
+                <figcaption className="text-sm font-semibold text-ink">What we promised in Round 2</figcaption>
+                <blockquote className="text-[16px] leading-relaxed text-body">“{act.promise}”</blockquote>
+              </figure>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold text-ink">Beyond the three promises</h3>
+                <p className="text-[16px] leading-relaxed text-body">{act.about}</p>
+              </div>
+            )}
             {!both && <Actions act={act} />}
           </div>
           <LookFor act={act} ticked={ticked} onTick={onTick} />
@@ -352,6 +359,15 @@ const wideColumn = "mx-auto w-full max-w-[1760px] px-4 xl:px-6";
 
 function Actions({ act }: { act: JudgeChapter }) {
   if (act.id === "confirmation") return <SignoffActions />;
+  if (act.id === "changes")
+    return (
+      <div className="mt-auto flex flex-col gap-2">
+        <a href={demoHref("changes")} className={`${primary} self-start`}>
+          Open the agreed brief
+        </a>
+        <p className="text-sm text-muted">There, press “Try a sample reply”, then Match. After Send for approval, “Open as client” shows Meera’s page; what she approves arrives by itself.</p>
+      </div>
+    );
   return (
     <div className="mt-auto flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">

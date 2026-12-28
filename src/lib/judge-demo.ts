@@ -136,17 +136,19 @@ import type { JudgeDemo } from "./briefs";
 /** The app link that runs a demo from the judges' page. */
 export const demoHref = (demo: JudgeDemo) => `/?demo=${demo}`;
 
-/** The judges' page tells one story, in three chapters: one per Round 3 improvement. */
+/** The judges' page tells one story, in four chapters: one per Round 3 improvement, then what happens after the agreement. */
 export const STORY_TITLE = "Meera’s bakery, from voice note to signed brief";
 
 export interface JudgeChapter {
-  id: "mixed" | "checklists" | "confirmation";
+  id: "mixed" | "checklists" | "confirmation" | "changes";
   /** The improvement's name. */
   title: string;
   /** What happens to Meera's brief here. */
   story: string;
-  /** The promise, word for word as made for Round 3. */
-  promise: string;
+  /** The promise, word for word as made for Round 3. Chapter 4 was added beside the three, so it has none. */
+  promise?: string;
+  /** What it does, where there is no promise to quote. */
+  about?: string;
   /** The pass condition: what to look for. */
   lookFor: string[];
 }
@@ -186,6 +188,18 @@ export const JUDGE_CHAPTERS: JudgeChapter[] = [
       "Meera’s page shows each item beside her own words, with ✓ Correct / ✎ Change / ? Not sure. No account.",
       "Change Launch date, mark the rest correct, type a name and press Send reply. It arrives in the brief by itself, and the brief still says “Before New Year” until you accept.",
       "Accept it, then open Brief: “Agreed · <the name you typed> · <today>”, a dated record of what was agreed and what changed, and Download PDF.",
+    ],
+  },
+  {
+    id: "changes",
+    title: "After the agreement",
+    story: "A day later Meera writes: “Also add online payments na, and can we do it by 10 Jan?” Is that in what she agreed to?",
+    about:
+      "Once the client has agreed, every new message is measured against the version they agreed to. What falls outside becomes a change request with their own agreed words beside it. You type the fee and the days; the client approves on the same kind of link.",
+    lookFor: [
+      "Two change cards: online payments, which she had put off for later, and the launch date, beside the “15 January” she agreed to.",
+      "Fee, days and note start empty: BriefReady never suggests a price. Meera’s page shows her old words, her new words and your terms, with Approve and Not now.",
+      "Then open Brief: “Since agreement: 2 changes · 2 approved”, with the fee and days added up. The brief changes only when she approves.",
     ],
   },
 ];

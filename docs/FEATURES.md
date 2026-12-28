@@ -166,7 +166,7 @@ The tests and the trust run were made on this repository. The attack test was ru
 | Check | What it measures | Result |
 |---|---|---|
 | Automated tests | Status rules, quote checks, checklists, questions, reply matching, conversations, brief document, sign-off link, screens, model fallback | **1,200+ tests passing** |
-| Browser tests | 20 journeys in a real browser, each on desktop and on a 390 px phone, and three for desktop only, with scripted AI answers | **43 of 43 passing** |
+| Browser tests | 23 journeys in a real browser, each on desktop and on a 390 px phone, and three for desktop only, with scripted AI answers | **49 of 49 passing** |
 | Trust run | 48 labelled client messages through the real pipeline with the live AI ([results](eval/results.md), and `/trust` in the app) | **140 of 149 decisions right, 92 of 92 quotes exact**, 1 item Confirmed too soon (fixed afterwards, not yet rerun) |
 | Invented confirmations | Items marked Confirmed that the client never settled, across those 48 messages | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attack test | Messages that try to trick BriefReady into confirming things ([security-test.md](security-test.md)) | **3 attacks, 0 successful** |
@@ -255,6 +255,7 @@ The sign-off demo's row is from 22:51 to 22:52 IST that day; the landing page's 
 - **Screenshots and voice notes:** up to 3 screenshots (PNG/JPG) and one voice note of up to 2 minutes; tested on a limited number of real chats. Transcripts can be wrong, which is why you check them first.
 - **Contacts in images and audio** can't be hidden before they are sent.
 - **Sign-off links are a record, not a signature.** Nobody checks who typed the name. Turning a link off closes our page for it, but the brief text is inside the link itself.
+- **Change requests after the agreement:** the AI finds which decision a later message is about, and can miss one. A line it can't place is shown with "Make it a change request". Leaving out one page of an agreed list is recorded under Not included, but the page itself stays in Deliverables until you hide it. The fee and days are a record; BriefReady takes no payment.
 - **Browser-only storage:** briefs don't sync across devices, and clearing site data deletes them.
 - **Free-tier AI:** if Gemini is busy or slow, the app switches at once to a second model, when `GEMINI_FALLBACK_MODEL` is set as in `.env.example` (`gemini-3.1-flash-lite`). The free limit on the main model is 500 requests a day. If that fails too, or nothing comes back in 20 seconds, you get a quick check made by keyword and date rules in your browser: clearly labelled, nothing Confirmed, with a button to run the full analysis again. The fallback model is safe (it held every rule in a side-by-side test) but can be slightly less complete on long chats. The rate limit is per server instance, so it's a soft guard.
 

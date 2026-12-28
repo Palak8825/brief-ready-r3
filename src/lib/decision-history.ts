@@ -123,9 +123,10 @@ function groupsOf(proposals: readonly Proposal[], sentences: ReplyState["sentenc
  * Request analysed, questions copied, then each reply with its proposed updates
  * grouped by outcome. messageCopiedAt is the last copy: when it is later than
  * the last reply, it is listed after that reply; otherwise it follows the analysis.
+ * Change requests after the agreement are listed as they were sent and answered.
  * A reply from the confirmation link is followed by its agreement record.
  */
-export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, confirmations: readonly ConfirmReplyRecord[] = [], choices: readonly { title: string; at: string }[] = []): DecisionHistory {
+export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, confirmations: readonly ConfirmReplyRecord[] = [], choices: readonly { title: string; at: string }[] = [], changes: readonly { title: string; at: string }[] = []): DecisionHistory {
   const rounds = replies.texts.length;
   const replyEntries: HistoryEntry[] = Array.from({ length: rounds }, (_, i): HistoryEntry[] => {
     const round = i + 1;
@@ -147,7 +148,7 @@ export function buildDecisionHistory(brief: HistoryBrief, replies: ReplyState, c
   const copied: HistoryEntry[] = brief.messageCopiedAt ? [{ kind: "copied", title: "Questions copied for the client", at: brief.messageCopiedAt }] : [];
   const copiedAfterLastReply = Boolean(brief.messageCopiedAt && brief.lastReplyAt && rounds > 0 && brief.messageCopiedAt > brief.lastReplyAt);
   const ordered = copiedAfterLastReply ? [analysed, ...replyEntries, ...copied] : [analysed, ...copied, ...replyEntries];
-  const mine: HistoryEntry[] = [...choices.map((c): HistoryEntry => ({ kind: "choice", ...c })), ...(replies.undone ?? []).map((u): HistoryEntry => ({ kind: "undone", title: `Taken back · ${u.label}`, at: u.at }))];
+  const mine: HistoryEntry[] = [...[...choices, ...changes].map(({ title, at }): HistoryEntry => ({ kind: "choice", title, at })), ...(replies.undone ?? []).map((u): HistoryEntry => ({ kind: "undone", title: `Taken back · ${u.label}`, at: u.at }))];
   // Each goes after the last thing known to have happened before it.
   const entries = [...ordered];
   for (const m of mine.sort((a, b) => a.at!.localeCompare(b.at!))) {
