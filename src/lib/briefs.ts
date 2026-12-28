@@ -415,8 +415,11 @@ export function startNewRequest(store: BriefStore): BriefStore {
   return { ...store, currentId: null, pendingRequest: "" };
 }
 
-/** The judges' one-click demos: /?demo=<id> opens the app and runs one. */
-export const JUDGE_DEMOS = ["mixed", "bakery", "cafe", "confirmation"] as const;
+/**
+ * The one-click demos: /?demo=<id> opens the app and runs one. The judges' story is Meera's brief three times:
+ * "mixed" (her conversation), "meera" (her brief on Review) and "signoff" (it is shared, on Client reply).
+ */
+export const JUDGE_DEMOS = ["mixed", "meera", "signoff", "bakery", "cafe", "confirmation"] as const;
 export type JudgeDemo = (typeof JUDGE_DEMOS)[number];
 export const isJudgeDemo = (v: string | null): v is JudgeDemo => !!v && (JUDGE_DEMOS as readonly string[]).includes(v);
 

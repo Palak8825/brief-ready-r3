@@ -38,10 +38,10 @@ describe("compact Review (1024 px and wider)", () => {
 describe("the line that says what this brief is", () => {
   it("names a saved example as one, then the checklist (with its reason) and the business", () => {
     const parts = noteParts(example);
-    expect(parts.map((p) => p.text)).toEqual(["Example", "saved AI result", "Website", "Bakery"]);
+    expect(parts.map((p) => p.text)).toEqual(["Example", "saved AI result", "Website", "Business: Bakery"]);
     expect(parts[1].tip).toContain("Your own text uses live AI");
     expect(parts[2].tip).toContain("website");
-    expect(noteParts({ ...example, meta: { ...example.meta, precomputed: false } }).map((p) => p.text)).toEqual(["Website", "Bakery"]);
+    expect(noteParts({ ...example, meta: { ...example.meta, precomputed: false } }).map((p) => p.text)).toEqual(["Website", "Business: Bakery"]);
   });
   it("is closed for one brief only, and blocked storage never breaks the page", () => {
     const kept = new Map<string, string>();

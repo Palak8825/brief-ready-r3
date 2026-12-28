@@ -1,6 +1,7 @@
 import { looksLikeAnalysis } from "./draft";
 import { CAFE_LOGO_REQUEST } from "./judge-demo";
-import type { ConversationPart } from "./conversation";
+import { defaultTitle } from "./briefs";
+import { buildConversation, conversationText, labelSentences, type ConversationPart } from "./conversation";
 import { PROMPT_VERSION } from "./prompt-version";
 import type { AnalyzeResponse } from "./types";
 
@@ -42,6 +43,17 @@ export async function demoAnalysis(text: string): Promise<AnalyzeResponse | null
   if (!demo || !looksLikeAnalysis(demo.analysis)) return null;
   const analysis = structuredClone(demo.analysis);
   return { ...analysis, meta: { ...analysis.meta, precomputed: true } };
+}
+
+/** Meera's brief for the judges' story: the mixed example, read and labelled (V1, SS3·L2) exactly as "Analyze" leaves it. */
+export async function meeraBrief(): Promise<{ request: string; analysis: AnalyzeResponse; title: string } | null> {
+  const f = await load();
+  if (!f) return null;
+  const { text, spans } = conversationText(buildConversation(f.mixed.parts));
+  const saved = await demoAnalysis(text);
+  if (!saved) return null;
+  const analysis = { ...saved, sentences: labelSentences(saved.sentences, spans) };
+  return { request: text, analysis, title: defaultTitle(text, analysis) };
 }
 
 /** The mixed example's voice note as it was written out, and its screenshots as they were read. */

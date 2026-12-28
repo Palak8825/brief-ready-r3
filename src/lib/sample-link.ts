@@ -3,11 +3,14 @@ export const SAMPLE_LINK_KEY = "briefready:sample-link";
 /** When that link was made: the freelancer's side shows "Link made" from it, so it never comes after "Seen". */
 export const SAMPLE_MADE_KEY = "briefready:sample-link-made";
 export const SAMPLE_ANSWERED_KEY = "briefready:sample-answered";
+/** The same two for Meera's brief, the judges' story: its reply never lands in the other example. */
+export const STORY_LINK_KEY = "briefready:story-link";
+export const STORY_MADE_KEY = "briefready:story-link-made";
 
-/** Called when a reply is sent: only the sample link is noted, so the judges' page opens an unanswered one next time. A real client's link changes nothing. */
+/** Called when a reply is sent: only a sample link is noted: the brief waiting for it looks at once, and the judges' page opens an unanswered one next time. A real client's link changes nothing. */
 export function noteSampleAnswered(linkId: string | null): void {
   try {
-    if (linkId && localStorage.getItem(SAMPLE_LINK_KEY) === linkId) localStorage.setItem(SAMPLE_ANSWERED_KEY, linkId);
+    if (linkId && [SAMPLE_LINK_KEY, STORY_LINK_KEY].some((key) => localStorage.getItem(key) === linkId)) localStorage.setItem(SAMPLE_ANSWERED_KEY, linkId);
   } catch {
     // Storage blocked: the sample link is simply the same one next time.
   }

@@ -31,19 +31,20 @@ import { buildBriefDocument } from "@/lib/brief-document";
 import { suggestTitle, UNTITLED } from "@/lib/brief-title";
 import { plainError } from "@/lib/errors";
 import { carriesRequest, clearlySmallTalk, NO_DETAILS, NOT_A_REQUEST } from "@/lib/is-request";
-import { btnPrimary, Pill, PrecomputedNote, STAGE_ICONS, STAGE_TONE } from "@/components/ui";
+import { btnPrimary, btnQuiet, Pill, PrecomputedNote, STAGE_ICONS, STAGE_TONE } from "@/components/ui";
 import { readiness } from "@/lib/readiness";
 import { TitleOffer } from "@/components/TitleOffer";
 import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction } from "@/lib/brief-doc";
 import { browserStorage } from "@/lib/draft";
 import { readName, writeName } from "@/lib/my-name";
 import { SAMPLE_ANSWERED_KEY } from "@/lib/sample-link";
+import { chapterHref, keptChapter } from "@/lib/judge-story";
 import { addressOf, forgetLast, lastBrief, readAddress, rememberLast, type BriefView } from "@/lib/brief-address";
-import { briefIdFor, capVictim, createBrief, defaultTitle, headerTitle, renameBrief, openingState, startNewRequest, readStore, SAVE_ERROR, updateBrief, updateStore, type SavedBrief, type SaveResult } from "@/lib/briefs";
+import { briefIdFor, capVictim, createBrief, defaultTitle, DEMO_IDS, headerTitle, renameBrief, openingState, startNewRequest, readStore, SAVE_ERROR, updateBrief, updateStore, type SavedBrief, type SaveResult } from "@/lib/briefs";
 import { EXAMPLE_REQUEST, isExampleRequest, SAMPLE_REPLY } from "@/lib/example";
 import { conversationText, labelSentences, type ConversationMessage } from "@/lib/conversation";
 import { useScreenTitle } from "@/lib/screen-title";
-import { CAFE_LOGO_REQUEST, confirmationDemo, sampleLink, type JudgeDemo } from "@/lib/judge-demo";
+import { CAFE_LOGO_REQUEST, confirmationDemo, MEERA, sampleClientReply, sampleLink, type JudgeDemo } from "@/lib/judge-demo";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
 import { briefNoteDismissed, dismissExampleBanner, showExampleBanner, startExample } from "@/lib/example-intro";
 import {
@@ -94,7 +95,7 @@ import {
   type ConfirmationState,
 } from "@/lib/confirmation";
 import { agreementRecord, linkStatus, stampReply } from "@/lib/agreement";
-import { fetchLink, isNewReply, linksToCheck, POLL_MS, replyTextOf, stopSharing, type StopResult, type StoredReply } from "@/lib/confirm-reply";
+import { fetchLink, isNewReply, linksToCheck, BESIDE_POLL_MS, POLL_MS, replyTextOf, stopSharing, type StopResult, type StoredReply } from "@/lib/confirm-reply";
 
 const InputScreen = inputPart.Part;
 const SuggestionsScreen = TAB_PARTS.suggestions.Part;
@@ -151,7 +152,11 @@ function sessionFlag(key: string, on?: boolean): boolean {
   return false;
 }
 
-/** This tab opened the sign-off demo: the guided tour is offered, never started by itself. */
+/** Beside the client's page, on the judges' split screen. */
+const beside = () => window.parent !== window;
+const isSignoff = (demo: JudgeDemo | null) => demo === "confirmation" || demo === "signoff";
+
+/** This tab opened a sign-off demo: the guided tour is offered, never started by itself. */
 const OFFER_TOUR_KEY = "briefready:offer-tour";
 
 /** One per page load: with storage blocked, the guided tour still auto-starts at most once per load. */
@@ -258,7 +263,7 @@ export default function BriefApp() {
   // Nor on a link that names what it opens: a saved brief, or the sign-off demo, which is about its Client reply tab.
   const [notour] = useState(() => params.has(NOTOUR_PARAM) || intent.open !== null);
   // The sign-off demo offers the tour in a link instead, also after a refresh of this tab.
-  const [offerTour, setOfferTour] = useState(() => sessionFlag(OFFER_TOUR_KEY, intent.fresh ? intent.demo === "confirmation" : undefined) || intent.demo === "confirmation");
+  const [offerTour, setOfferTour] = useState(() => !beside() && (sessionFlag(OFFER_TOUR_KEY, intent.fresh ? isSignoff(intent.demo) : undefined) || isSignoff(intent.demo)));
   const [tour, setTourState] = useState<TourState | null>(null);
   // driver.js buttons call back long after their render: they read the tour from here.
   const tourRef = useRef<TourState | null>(null);
@@ -473,7 +478,7 @@ export default function BriefApp() {
     if (here !== address) {
       // Nothing changed here, so the address did: this page is back on screen.
       if (written.current === address) return adopt();
-      const step = !first && !fromLink.current && window.parent === window;
+      const step = !first && !fromLink.current && !beside();
       window.history[step ? "pushState" : "replaceState"](null, "", address);
       fromLink.current = false;
     }
@@ -493,35 +498,56 @@ export default function BriefApp() {
   }, []);
 
   /** `input`: the example passes its text, because the state isn't updated until the next render. */
-  // The judges' page demos (/?demo=…): the mixed example's start signal, and the confirmation demo's sample reply.
+  // The one-click demos (/?demo=…): the mixed example's start signal, and the bakery sign-off demo's sample reply.
   const [mixedDemo, setMixedDemo] = useState(0);
   const [replySample, setReplySample] = useState<string | null>(null);
 
   /**
-   * Act 3: the bakery example with its confirmation link already shared, and
-   * the sample client's reply ready behind "Try a sample reply". Built from
-   * the committed precomputed analysis: no AI call.
+   * An example with its confirmation link already shared, and the sample
+   * client's reply ready behind "Try a sample reply". Built from a committed
+   * precomputed analysis: no AI call.
    */
-  function runConfirmationDemo() {
-    const analysis = precomputedAnalysis(EXAMPLE_REQUEST);
-    if (!analysis) return runExample();
-    const demo = confirmationDemo(analysis);
-    const sample = sampleLink();
-    const id = briefIdFor(EXAMPLE_REQUEST);
-    persist((s) => createBrief(s, { request: EXAMPLE_REQUEST, analysis }, new Date(), id).store);
+  function openShared({ request, analysis, title }: { request: string; analysis: AnalyzeResponse; title: string }, id: string) {
+    const demo = confirmationDemo(analysis, title);
+    const sample = sampleLink(Date.now(), id === DEMO_IDS.mixed ? "story" : "bakery");
+    persist((s) => createBrief(s, { request, analysis }, new Date(), id).store);
     setCurrentId(id);
-    setBriefTitle(defaultTitle(EXAMPLE_REQUEST, analysis));
-    setText(EXAMPLE_REQUEST);
+    setBriefTitle(title);
+    setText(request);
     setResult(analysis);
     setEdits(EMPTY_EDITS);
     setReplies(EMPTY_REPLIES);
     setConfirmation({ ...EMPTY_CONFIRMATION, shares: [{ version: demo.version, sentAt: sample.madeAt, refs: demo.refs, linkId: sample.id }] });
-    setReplySample(demo.replyText);
+    // Meera's reply is read from the link itself (below), so it is there after a refresh too.
+    setReplySample(id === DEMO_IDS.mixed ? null : demo.replyText);
     setRestored(false);
-    // Beside the client's page (/judges/both) the box doesn't take the focus: the first step is on the other side.
-    setReplyOpen(window.parent === window);
+    // Beside the client's page the box doesn't take the focus: the first step is on the other side.
+    setReplyOpen(!beside());
     setView("reply");
     setMoved(false);
+  }
+
+  function runConfirmationDemo() {
+    const analysis = precomputedAnalysis(EXAMPLE_REQUEST);
+    if (!analysis) return runExample();
+    openShared({ request: EXAMPLE_REQUEST, analysis, title: defaultTitle(EXAMPLE_REQUEST, analysis) }, briefIdFor(EXAMPLE_REQUEST));
+  }
+
+  /** The judges' story: Meera's brief as it was left (chapter 2), or fresh and shared with her (chapter 3). */
+  async function runMeera(shared: boolean) {
+    const kept = shared ? null : readStore(browserStorage()).briefs.find((b) => b.id === DEMO_IDS.mixed);
+    if (kept) return showBrief(kept, "review");
+    const [{ meeraBrief }] = await Promise.all([import("@/lib/demo-precomputed"), ...(shared ? [TAB_PARTS.reply.load()] : [])]);
+    const meera = await meeraBrief();
+    // The saved result couldn't be read: her conversation still opens, on the landing page.
+    if (!meera) {
+      setDemoOpening(false);
+      return runJudgeDemo("mixed");
+    }
+    if (shared) return openShared(meera, DEMO_IDS.mixed);
+    const { store, brief } = createBrief(readStore(browserStorage()), meera, new Date(), DEMO_IDS.mixed);
+    persist(() => store);
+    showBrief(brief, "review");
   }
 
   function runJudgeDemo(demo: JudgeDemo) {
@@ -535,6 +561,11 @@ export default function BriefApp() {
     else if (demo === "cafe") {
       setText(CAFE_LOGO_REQUEST);
       void analyze(CAFE_LOGO_REQUEST);
+    } else if (demo === "meera" || demo === "signoff") {
+      runMeera(demo === "signoff").catch(() => {
+        setDemoOpening(false);
+        setError("Couldn’t open this example. Check your connection and reload the page.");
+      });
     } else {
       // Its tab's code first, so it opens there at once and Review isn't drawn on the way.
       const { ready, load } = TAB_PARTS.reply;
@@ -730,7 +761,7 @@ export default function BriefApp() {
   });
 
   // A shared brief looks for its reply: when it opens, when its tab is shown again (a client can edit
-  // their reply), and every 20 s while the tab is visible until the reply is here.
+  // their reply), and every 20 s while the tab is visible until the reply is here (3 s beside the client's page).
   const links = linksToCheck(confirmation.shares);
   const linkKey = links.map((s) => s.linkId).join(" ");
   const waitingForReply = links.some((s) => !s.receivedAt);
@@ -751,7 +782,7 @@ export default function BriefApp() {
       asking = false;
     };
     void check();
-    const timer = waitingForReply ? setInterval(() => void check(), POLL_MS) : null;
+    const timer = waitingForReply ? setInterval(() => void check(), beside() ? BESIDE_POLL_MS : POLL_MS) : null;
     const onVisible = () => void check();
     document.addEventListener("visibilitychange", onVisible);
     // The sample client, in another tab or beside this one, just sent their reply: no need to wait for the next look.
@@ -958,6 +989,12 @@ export default function BriefApp() {
     );
   }
 
+  // Meera's brief, once it is shared: her reply to that link.
+  const shared = currentId === DEMO_IDS.mixed ? confirmation.shares.at(-1) : undefined;
+  const meeraReply = shared && sampleClientReply({ h: shared.version, items: shared.refs }, MEERA);
+  // Opened from the judges' page: the way back to the chapter.
+  const chapter = result.meta.precomputed && !beside() ? keptChapter() : null;
+
   const pending = replies.proposals.filter((p) => p.state === "pending").length;
   const agreement = agreementOf(confirmation, replies);
   const questions = doc.questions.filter((q) => q.included).length;
@@ -1128,7 +1165,12 @@ export default function BriefApp() {
             </p>
           )}
           {wide && view === "review" && currentId && bannerDismissed !== currentId && !briefNoteDismissed(browserStorage(), currentId) && (
-            <BriefNote own={!!result.meta.precomputed} parts={noteParts(effective)} onDismiss={dismissNote} />
+            <BriefNote own={!!result.meta.precomputed} chapter={chapter} parts={noteParts(effective)} onDismiss={dismissNote} />
+          )}
+          {!wide && chapter && (
+            <a href={chapterHref(chapter)} data-story-back className={`${btnQuiet} -my-2 self-start px-0 print:hidden`}>
+              <span aria-hidden>←</span>&nbsp;Back to chapter {chapter}
+            </a>
           )}
           {!wide && view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
             <ExampleBanner onDismiss={dismissNote} />
@@ -1171,7 +1213,7 @@ export default function BriefApp() {
                 onMatchReply: matchClientReply,
                 onReplyAction: replyAction,
                 onOpenBrief: () => setView("brief"),
-                sampleReply: replySample ?? (isExampleRequest(text) ? SAMPLE_REPLY : undefined),
+                sampleReply: meeraReply ?? replySample ?? (isExampleRequest(text) ? SAMPLE_REPLY : undefined),
                 onSampleFilled: () => sendTourEvent({ type: "sampleFilled" }),
                 tourCommand: replyCommand,
               }}

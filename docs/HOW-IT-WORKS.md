@@ -49,7 +49,7 @@ On Client reply, with a mouse and a keyboard: J and K move between the waiting u
 
 On the landing page, a screenshot, voice note or WhatsApp export can be dropped anywhere on the page; the box says "Drop to add".
 
-`/judges/both` shows the sample sign-off from both sides at once: the client's page and the brief, two ordinary pages in frames. The reply goes through the server as usual; the brief looks for it as soon as the other frame says it was sent.
+`/judges` tells one story in three chapters, each with its own address (`/judges#chapter-2`): Meera's conversation (`/?demo=mixed`), the same brief with its checklist (`/?demo=meera`), and its sign-off (`/?demo=signoff`). From 1100 px, chapter 3 shows both sides at once: the brief and the client's page, two ordinary pages in frames. The reply goes through the server as usual; there the brief looks for it every 3 seconds, and at once when the other frame says it was sent. `/judges/both` leads there.
 
 ## How decisions and questions are chosen
 

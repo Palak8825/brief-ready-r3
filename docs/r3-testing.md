@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,280 tests pass** (72 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,289 tests pass** (73 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -22,7 +22,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | The brief in the address, and "Continue" | `src/lib/brief-address.test.ts` | 3 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **35 of 35 pass**. 16 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **37 of 37 pass**. 17 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
@@ -32,7 +32,8 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)". The filters on My briefs show the right ones |
 | The rail (wide screen) | Every item opens what it names. The name is kept, and a deleted brief comes back from the backup |
 | Compact Review (wide screen) | `[` folds the rail to 56 px and a refresh keeps it. The summary bar is at most 56 px high. An item's details open beside the message without covering it, and Esc closes them. Each blocker opens its own entry |
-| Both sides at once | The client's reply reaches the brief beside it within 8 seconds, and "Start again" clears it. On a phone: a link to each side |
+| The judges' story | One brief through all three chapters: her conversation, its checklist and suggestions, then the sign-off. The reply reaches the brief beside it within 8 seconds, the Brief reads "Agreed · name · date", and "Start again" clears it. On a phone: a link to each side. No AI call, and never a second brief |
+| Meera's sample reply | A launch change and two answers: once accepted, the brief is "Ready to quote". `/judges/both` still leads to chapter 3 |
 | The Brief's side panel | It jumps to a decision, "Ask the client" opens the questions, and there is only one set of export buttons |
 | Keys on Client reply (wide screen) | J and K move, A accepts, R rejects, U undoes. With no update picked, A changes nothing, and in the reply box the keys are letters |
 | Ask your brief | On a wide screen it stays open beside every tab and covers nothing; a source shows the client's line. On a phone the sheet closes to show the line. With the AI down, "Is the client in a hurry?" shows "ASAP", never "hasn't mentioned" |
@@ -189,7 +190,7 @@ Each has an automated test. The sign-off fixes, the small talk check and the jud
 | "Partially agreed" after every change was accepted | "Agreed (3 changes accepted)" |
 | "4 of 11 settled" beside 5 Confirmed | "4 of 11 decisions settled". A feature, such as online ordering, is an item but not one of the checklist's decisions, and the info button says so |
 | Every click on a demo added another brief | One brief for each demo, started afresh |
-| The judges' sample link could come back with an earlier reply | Once it is answered, "Open as the client" makes a new link; a day later the demo starts afresh |
+| The judges' sample link could come back with an earlier reply | Every visit to the sign-off chapter makes a new link, and "Start again" another |
 | "Agreed" stood beside "Not ready to quote" on the final brief | "Client agreed", then what is still open by name |
 | "Online payments" among the points marked correct, though the client agreed to leave it out | "No online payments" |
 | "Link made 15:55 · Seen 12:33" when the same link was made again later | "Seen 12:33 · Replied 12:33 · Link made again 15:55" |

@@ -6,7 +6,7 @@
 
 A logo doesn't need a payment page, and an app needs a store account. BriefReady works out what the client wants made and checks the message against that job's list. What the client never mentioned shows as Missing, with a question to send.
 
-**Try it (no AI call):** For judges → 2 → *Bakery website*, then *Café logo*.
+**Try it (no AI call):** For judges → 2 → *Open Meera's brief*, then *Compare with a café logo*.
 
 ## How it works
 

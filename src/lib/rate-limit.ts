@@ -18,8 +18,8 @@ export const RATE_LIMITS = {
   transcribe: 10,
   "confirm-reply": 20,
   "confirm-seen": 30,
-  // A shared brief asks every 20 s (30 in the window): room for a few open tabs behind one network.
-  "confirm-reply-read": 150,
+  // A shared brief asks every 20 s (30 in the window), the judges' split screen every 3 s (200): room for two of those behind one network.
+  "confirm-reply-read": 450,
 } as const;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;

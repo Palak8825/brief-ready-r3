@@ -40,6 +40,12 @@ export function recordLine(r: ConfirmReplyRecord, replies: Pick<ReplyState, "pro
   return `${verb} v${r.version} on ${formatDayTime(r.receivedAt)} · ${parts.join(", ")}`;
 }
 
+/** "Agreed · Meera · 28 Dec 2026": the Brief's first chip. Nobody typed a name: "Client agreed". */
+export function agreedLabel(state: ConfirmationState | undefined): string {
+  const last = state?.replies.at(-1);
+  return last?.name ? `Agreed · ${last.name} · ${formatDay(last.receivedAt)}` : "Client agreed";
+}
+
 export const EDITED_AFTER = "Edited after the client confirmed · send for confirmation again";
 
 export interface AgreementRecord {

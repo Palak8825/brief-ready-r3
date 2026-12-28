@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect } from "@playwright/test";
+import { expect, type FrameLocator, type Page } from "@playwright/test";
 import { fits, REQUEST, scriptAi, tab, test } from "./fixtures";
 
 test("paste → review → questions → sign-off link → the client replies → accept → export", async ({ page, browser, calls, baseURL }) => {
@@ -348,32 +348,115 @@ test("every item in the rail opens what it names", async ({ page }) => {
   await expect(page.locator("#request, textarea").first()).toBeVisible();
 });
 
-test("both sides at once: the client's reply reaches the brief beside it", async ({ page }) => {
-  await page.goto("/judges/both");
-  if (page.viewportSize()!.width < 1024) {
-    // No room for two pages: each side by itself.
-    await expect(page.getByRole("link", { name: /Open as the client/ })).toBeVisible();
-    await expect(page.locator("iframe")).toHaveCount(0);
-    expect(await fits(page)).toBe(true);
-    return;
-  }
-  const client = page.frameLocator('iframe[title="The client’s page"]');
-  const brief = page.frameLocator('iframe[title="The freelancer’s brief"]');
-  const payment = client.locator("[data-confirm-item]").filter({ has: page.locator("h2", { hasText: /^Payment$/ }) });
-  await payment.getByRole("button", { name: /Change/ }).click();
-  await payment.locator("textarea").fill("Cash or UPI at the counter");
-  await client.getByRole("button", { name: /Mark the rest correct/ }).click();
-  await client.locator("#client-name").fill("Riya Sharma");
-  await client.getByRole("button", { name: /Send reply/ }).click();
-  // Sooner than the brief's next look every 20 s: it hears the reply was sent.
-  await expect(brief.getByRole("button", { name: "Use the reply" })).toBeVisible({ timeout: 8_000 });
-  await brief.getByRole("button", { name: "Use the reply" }).click();
-  await brief.getByRole("navigation", { name: "Stages" }).getByRole("button", { name: /^Brief/ }).click();
-  await expect(brief.locator('[data-agreement-record="screen"]')).toContainText("Confirmed by Riya Sharma");
+test("the judges' story: one brief, from the voice note to the signed copy", async ({ page, context, calls }) => {
+  test.slow();
+  const split = page.viewportSize()!.width >= 1100;
+  const chapter = (n: number) => page.locator(`[data-chapter="${n}"]`);
 
-  await page.getByRole("button", { name: "Start again" }).click();
-  await expect(brief.locator("[data-confirmation-reply]")).toHaveCount(0);
-  await expect(client.getByRole("button", { name: /Mark/ }).first()).toBeVisible();
+  // Chapter 1: her conversation, read and analysed.
+  await page.goto("/judges");
+  await page.locator("[data-judges-enter]").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meera’s bakery, from voice note to signed brief");
+  await expect(chapter(1)).toContainText("Combine Hinglish or English voice notes");
+  await expect(page.locator('[data-chapter-link="1"]')).toHaveAttribute("aria-current", "step");
+  await chapter(1).getByRole("checkbox").first().check();
+  expect(await fits(page)).toBe(true);
+  await chapter(1).getByRole("link", { name: "Open Meera’s conversation" }).click();
+  await expect(page.locator("[data-check-conversation]")).toContainText("SS3·L2");
+  await page.locator("[data-analyze-conversation]").click();
+  await expect(page.locator("[data-tone]", { hasText: "replaced by SS3·L2" }).first()).toBeVisible();
+
+  // The way back is on the page, to the same chapter with the same ticks.
+  await page.locator("[data-story-back]").click();
+  await expect(page).toHaveURL(/\/judges#chapter-1$/);
+  await expect(chapter(1).getByRole("checkbox").first()).toBeChecked();
+  await chapter(1).locator("[data-next-chapter]").click();
+
+  // Chapter 2: the same brief, its checklist and its suggestions.
+  await expect(page).toHaveURL(/#chapter-2$/);
+  await expect(chapter(2)).toContainText("detects whether the request is for a website");
+  await expect(chapter(2).getByRole("link", { name: /Compare with a café logo/ })).toHaveAttribute("href", "/?demo=cafe");
+  expect(await fits(page)).toBe(true);
+  await chapter(2).getByRole("link", { name: "Open Meera’s brief" }).click();
+  await expect(page.getByText("Checklist: Website").first()).toBeVisible();
+  await expect(page.getByText("Business: Bakery").first()).toBeVisible();
+  await expect(page.locator("#client-questions")).toContainText("What budget range");
+  await expect(page.locator("#client-questions")).not.toContainText("Which pages");
+  await expect(page.locator("[data-tone]", { hasText: "replaced by SS3·L2" }).first()).toBeVisible();
+  await tab(page, /^Suggestions/).click();
+  await expect(page.locator("[data-suggestions-screen]")).toContainText("not from the client");
+  // One brief so far: the story never makes a second one.
+  await page.goto("/briefs");
+  await expect(page.locator("[data-brief]")).toHaveCount(1);
+
+  // Chapter 3, straight from its address: Back returns to the chapter before.
+  await page.goto("/judges#chapter-2");
+  await page.locator("[data-next-chapter]").click();
+  await expect(chapter(3)).toContainText("The client opens a link");
+  await page.goBack();
+  await expect(chapter(2)).toBeVisible();
+  await page.goForward();
+  await expect(chapter(3)).toBeInViewport();
+  expect(await fits(page)).toBe(true);
+
+  const signs = async (client: Page | FrameLocator) => {
+    const launch = client.locator("[data-confirm-item]").filter({ has: client.locator("h2", { hasText: /^Launch date$/ }) });
+    await launch.getByRole("button", { name: /Change/ }).click();
+    await launch.locator("textarea").fill("15 January please");
+    await client.getByRole("button", { name: /Mark the rest correct/ }).click();
+    await client.locator("#client-name").fill("Meera Joshi");
+    await client.getByRole("button", { name: /Send reply/ }).click();
+    await expect(client.getByText("Sent. Thank you.")).toBeVisible();
+  };
+  const accepts = async (brief: Page | FrameLocator) => {
+    const stage = brief.getByRole("navigation", { name: "Stages" }).getByRole("button", { name: /^Brief/ });
+    await expect(brief.getByRole("button", { name: "Use the reply" })).toBeVisible({ timeout: 8_000 });
+    await brief.getByRole("button", { name: "Use the reply" }).click();
+    await stage.click();
+    await expect(brief.locator("[data-agreement]")).toHaveText(/^Agreed · Meera Joshi · \d{1,2} \w{3} \d{4}$/);
+    await expect(brief.locator('[data-agreement-record="screen"]')).toContainText("Confirmed by Meera Joshi");
+    await expect(brief.locator('[data-doc-section="decisions"]')).toContainText("15 January please");
+    await expect(brief.locator("[data-main-action] button")).toHaveText("Download PDF");
+  };
+
+  if (split) {
+    const client = page.frameLocator('iframe[title="The client’s page"]');
+    const brief = page.frameLocator('iframe[title="The freelancer’s brief"]');
+    await signs(client);
+    await accepts(brief);
+    await page.getByRole("button", { name: "Start again" }).click();
+    await expect(brief.locator("[data-confirmation-reply]")).toHaveCount(0);
+    await expect(client.getByRole("button", { name: /Mark/ }).first()).toBeVisible();
+  } else {
+    // No room for two pages: each side by itself.
+    await expect(page.locator("iframe")).toHaveCount(0);
+    const [client] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: /Open as the client/ }).click()]);
+    await signs(client);
+    await client.close();
+    await page.getByRole("link", { name: "Open the freelancer’s side" }).click();
+    await accepts(page);
+    expect(await fits(page)).toBe(true);
+  }
+  expect(calls).toEqual([]);
+});
+
+test("the judges' story: Meera's sample reply, and the old addresses still work", async ({ page, calls }) => {
+  await page.goto("/?demo=signoff&notour");
+  await page.getByRole("button", { name: "Try a sample reply" }).click();
+  await expect(page.locator("#reply")).toHaveValue(/Launch date: "15 January please"[\s\S]*Budget: "Around 30k"/);
+  await page.getByRole("button", { name: /^Match/ }).click();
+  // The one-time hint at the first answer.
+  await page.getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("button", { name: /Accept all clear \(2\)/ }).click();
+  await page.getByRole("button", { name: "Use the reply" }).click();
+  await tab(page, /^Brief/).click();
+  await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · Meera · /);
+  await expect(page.locator("[data-print-brief] [data-readiness]")).toHaveText("Ready to quote");
+  expect(calls).toEqual([]);
+
+  await page.goto("/judges/both");
+  await expect(page).toHaveURL(/\/judges#chapter-3$/);
+  await expect(page.locator('[data-chapter="3"]')).toBeVisible();
 });
 
 test("compact Review: the rail folds, an item opens beside the message, and Escape closes it", async ({ page }) => {
@@ -398,7 +481,7 @@ test("compact Review: the rail folds, an item opens beside the message, and Esca
 
   // One bar for the summary, one quiet line for what this is. The next step is the header's button only.
   expect((await page.locator("[data-readiness]").boundingBox())!.height).toBeLessThanOrEqual(56);
-  await expect(page.locator("[data-brief-note]")).toContainText(/Example · saved AI result · Website · Bakery/);
+  await expect(page.locator("[data-brief-note]")).toContainText(/Example · saved AI result · Website · Business: Bakery/);
   await expect(page.locator("[data-next-step]")).toHaveCount(0);
 
   // Nothing is selected until something is picked; the panel never covers the message.

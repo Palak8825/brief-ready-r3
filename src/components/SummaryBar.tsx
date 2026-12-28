@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { CircleAlert, X } from "@/components/icons";
 import { useOptionalHighlight, type Highlight } from "@/components/SourceHighlight";
 import { InfoTip, Pill, TONE_ICONS, type Tone } from "@/components/ui";
+import { chapterHref, type Chapter } from "@/lib/judge-story";
 import { PRECOMPUTED_NOTE } from "@/lib/precomputed-label";
 import { BUSINESS_NAMES, detectionReason, PROJECT_TYPE_NAMES, typeOf } from "@/lib/project-type";
 import type { Readiness } from "@/lib/readiness";
@@ -165,12 +166,12 @@ export function noteParts(result: AnalyzeResponse): { text: string; tip?: string
   return [
     ...(result.meta.precomputed ? [{ text: "Example" }, { text: "saved AI result", tip: PRECOMPUTED_NOTE }] : []),
     { text: PROJECT_TYPE_NAMES[type], tip: detectionReason(result.projectType) },
-    ...(result.business && type === "website" ? [{ text: BUSINESS_NAMES[result.business.type], tip: "The business, from the client’s words. It only decides which suggestions you see." }] : []),
+    ...(result.business && type === "website" ? [{ text: `Business: ${BUSINESS_NAMES[result.business.type]}`, tip: "The business, from the client’s words. It only decides which suggestions you see." }] : []),
   ];
 }
 
-/** "Example · saved AI result · Website · Bakery · Try your own →": what this brief is, in one quiet line. */
-export function BriefNote({ parts, own, onDismiss }: { parts: readonly { text: string; tip?: string }[]; /** An example: leads to your own. */ own: boolean; onDismiss: () => void }) {
+/** "Example · saved AI result · Website · Business: Bakery · Try your own →": what this brief is, in one quiet line. */
+export function BriefNote({ parts, own, chapter = null, onDismiss }: { parts: readonly { text: string; tip?: string }[]; /** An example: leads to your own. */ own: boolean; /** Opened from this chapter of the judges' story: leads back there. */ chapter?: Chapter | null; onDismiss: () => void }) {
   return (
     <aside data-brief-note aria-label="About this brief" className="-mb-1 flex min-h-7 items-center gap-x-1.5 px-1 text-[13px] text-muted print:hidden">
       <p className="min-w-0 truncate">
@@ -184,9 +185,15 @@ export function BriefNote({ parts, own, onDismiss }: { parts: readonly { text: s
       {own && (
         <>
           <span aria-hidden>·</span>
-          <Link href="/?new" className="font-medium whitespace-nowrap text-ink underline-offset-4 hover:underline">
-            Try your own <span aria-hidden>→</span>
-          </Link>
+          {chapter ? (
+            <a href={chapterHref(chapter)} data-story-back className="font-medium whitespace-nowrap text-ink underline-offset-4 hover:underline">
+              <span aria-hidden>←</span> Back to chapter {chapter}
+            </a>
+          ) : (
+            <Link href="/?new" className="font-medium whitespace-nowrap text-ink underline-offset-4 hover:underline">
+              Try your own <span aria-hidden>→</span>
+            </Link>
+          )}
         </>
       )}
       <button type="button" aria-label="Hide this line for this brief" title="Hide for this brief" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-selected hover:text-ink pointer-fine:size-6" onClick={onDismiss}>
