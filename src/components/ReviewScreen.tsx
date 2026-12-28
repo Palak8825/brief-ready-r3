@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlert, X } from "@/components/icons";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ClientMessage, itemRowId } from "@/components/ClientMessage";
 import { ConflictCard } from "@/components/ConflictCard";
 import { MessageToneToggle, useMessageTone } from "@/components/MessageTone";
@@ -70,6 +70,11 @@ export const unclearCount = (result: { items: BriefItem[] }) => result.items.fil
 function unclearTitle(item: BriefItem): string {
   const m = item.label.match(/^(.+): "(.+)"$/);
   return m && item.reasons.includes(`vague: "${m[2]}"`) ? m[1] : item.label;
+}
+/** A logo has a deadline, not a launch: "Launch date before 15 January" → "Deadline before 15 January". Only how it is shown; the client's words are quoted as they are. */
+export function logoLabels(result: AnalyzeResponse): AnalyzeResponse {
+  if (typeOf(result) !== "logo") return result;
+  return { ...result, items: result.items.map((i) => (i.decision === "launch_date" ? { ...i, label: i.label.replace(/^launch(?:\s+date)?\b/i, "Deadline") } : i)) };
 }
 const unclearReasons = (item: BriefItem) => reasonLabels(item.reasons.filter((r) => !r.startsWith("stated as ")));
 
@@ -1018,7 +1023,7 @@ function firstSelection(result: AnalyzeResponse, wanted?: string): Highlight | n
 
 /** The Review tab (steps 1–2). The client reply has its own tab (ReplyScreen). */
 export function ReviewScreen({
-  result,
+  result: analysis,
   doc,
   dispatch,
   replySentences = [],
@@ -1071,6 +1076,7 @@ export function ReviewScreen({
   onOpenReply?: () => void;
   onOpenBrief?: () => void;
 }) {
+  const result = useMemo(() => logoLabels(analysis), [analysis]);
   const count = (status: BriefItem["status"]) => result.items.filter((i) => i.status === status).length;
   const laterCount = result.items.filter(isLater).length;
   const counts: Record<string, number> = {

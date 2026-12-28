@@ -10,12 +10,16 @@ export const upperFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : 
 const CHANNELS: Record<string, string> = { whatsapp: "WhatsApp", email: "Email", "e-mail": "Email", sms: "SMS" };
 
 /**
- * "WhatsApp me for every order" → "WhatsApp for every order"; "pickup" →
+ * "Budget: budget 25k" → "25k": the row already says it. "WhatsApp me for every order" → "WhatsApp for every order"; "pickup" →
  * "Pickup". Only how it is shown: the stored value, which the version the
  * client agreed to is made from, stays as it was, so an agreed brief stays
  * agreed. The client's exact words are still quoted beside it.
  */
 export function shownValue(name: string, value: string): string {
+  if (value.toLowerCase().startsWith(`${name.toLowerCase()} `)) {
+    const rest = value.slice(name.length).replace(/^\s+(?:(?:is|of|will be)\s+)?/i, "");
+    if (rest) return /^[A-Z]/.test(value) ? upperFirst(rest) : rest;
+  }
   if (name === "Order handling") return value.replace(/^(whatsapp|e-?mail|sms)\s+(?:me|us)\b/i, (_, channel: string) => CHANNELS[channel.toLowerCase()]);
   return name === "Fulfilment" ? upperFirst(value) : value;
 }

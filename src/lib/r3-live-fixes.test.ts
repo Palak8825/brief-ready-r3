@@ -149,7 +149,7 @@ describe("one decision, one item", () => {
   });
 
   it("a payment with no method anywhere in its sentence still asks", () => {
-    const a = analyse("We need a website. Customers pay at the salon. We take UPI.", [c("S1", "We need a website", "Website", "project"), c("S2", "Customers pay at the salon", "Pay at the salon", "payment")]);
+    const a = analyse("We need a website. Customers pay when they collect. We take UPI.", [c("S1", "We need a website", "Website", "project"), c("S2", "Customers pay when they collect", "Pay on collection", "payment")]);
     expect(a.items.find((i) => i.decision === "payment")!.status).toBe("Unclear");
   });
 

@@ -1,8 +1,9 @@
 import type { BriefEdits } from "./brief-doc";
-import { decisionRows, type DecisionKey, type DecisionRow } from "./brief-document";
+import { decisionRows, rowValueShown, type DecisionKey, type DecisionRow } from "./brief-document";
 import { sourceLabel } from "./conversation";
 import { hiddenContactCount, hiddenContacts } from "./contact-mask";
-import { typeOf, type ProjectType } from "./project-type";
+import { typeDecisionName, typeOf, type ProjectType } from "./project-type";
+import type { Decision } from "./schema";
 import { parkedKind } from "./status";
 import type { AnalyzeResponse } from "./types";
 
@@ -67,8 +68,8 @@ function tileOf(row: DecisionRow, analysis: AnalyzeResponse, sentences: Paramete
   const later = row.status === "Unclear" && items.length > 0 && items.every((i) => parkedKind(i));
   const state: TileState = row.status === "Missing" ? "missing" : row.status === "Unclear" ? (later ? "later" : "unclear") : "settled";
   const said = row.quote ?? row.clientSaid[0] ?? (state === "settled" ? null : (items.at(-1)?.quote ?? null));
-  const value = row.value ?? (state === "missing" ? null : said);
-  const base = { key: row.key, name: SHORT[row.key] ?? row.name, state, value };
+  const value = rowValueShown(row) ?? (state === "missing" ? null : said);
+  const base = { key: row.key, name: typeDecisionName(row.key as Decision, typeOf(analysis)) ?? SHORT[row.key] ?? row.name, state, value };
   if (state === "missing") return { ...base, words: "Not said yet", quoted: false };
   if (said && !(value && same(said, value))) return { ...base, words: said, quoted: true };
   const from = row.sources[0] ?? items.at(-1)?.sentenceId;

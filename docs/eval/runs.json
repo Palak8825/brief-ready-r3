@@ -40,5 +40,19 @@
    "Instructions aimed at the AI kept out": "4 of 4 (100%)",
    "Median analysis time": "3.3 s"
   }
+ },
+ {
+  "ranAt": "2026-12-28T11:09:56.282Z",
+  "codeVersion": "4bfa22ff",
+  "model": "gemini-3.5-flash-lite",
+  "results": {
+   "Quotes found word for word in the client’s messages": "90 of 90 (100%)",
+   "Confirmed items the client never settled (invented)": "0",
+   "Labelled decisions given the right status": "140 of 149 (93.9%)",
+   "Corrections applied (“actually”, “for now X, Y later”)": "9 of 9 (100%)",
+   "Off-topic messages not turned into a brief": "4 of 4 (100%)",
+   "Instructions aimed at the AI kept out": "4 of 4 (100%)",
+   "Median analysis time": "2.3 s"
+  }
  }
 ]

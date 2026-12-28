@@ -16,6 +16,11 @@ describe("how a value reads", () => {
     expect(shownValue("Visual style", "modern")).toBe("modern");
   });
 
+  it("the label isn't said twice: “Budget: budget 25k”", () => {
+    expect(["budget 25k", "Budget is 25k", "budget around 25k", "25k", "Budget"].map((v) => shownValue("Budget", v))).toEqual(["25k", "25k", "around 25k", "25k", "Budget"]);
+    expect(shownValue("Payment", "Payment at the salon")).toBe("At the salon");
+  });
+
   it("a value you typed yourself is never reworded", () => {
     const row = { name: "Order handling", value: "whatsapp me" };
     expect(rowValueShown({ ...row, status: "Set by you" })).toBe("whatsapp me");
