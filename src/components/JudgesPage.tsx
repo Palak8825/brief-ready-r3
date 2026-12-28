@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { BothSides, useSplit, useStoryLink } from "@/components/BothSides";
 import { ProofTab } from "@/components/ProofTab";
 import { Wordmark } from "@/components/ui";
@@ -10,6 +10,7 @@ import { browserStorage } from "@/lib/draft";
 import { demoHref, HONEST_POINTS, JUDGE_CHAPTERS, keepSampleLinkId, sampleAnswered, STORY_TITLE, type JudgeChapter, type ProofPoint } from "@/lib/judge-demo";
 import { chapterOf, keepChapter, keepTicks, keptChapter, keptTicks, type Chapter } from "@/lib/judge-story";
 import { POSITIONING } from "@/lib/positioning";
+import { TYPE_EXAMPLES } from "@/lib/type-examples";
 
 /** Remembered in this browser, so coming back from a demo opens the demos again. */
 const ENTERED_KEY = "briefready:judges-entered";
@@ -374,6 +375,19 @@ function Actions({ act }: { act: JudgeChapter }) {
           ? "It opens on “Check the conversation”; then press Analyze. Change a word there and the live AI reads it instead."
           : "The same brief as in chapter 1. A logo gets a different checklist: file formats, rights and revision rounds, no pages and no payment."}
       </p>
+      {act.id !== "mixed" && (
+        <p data-type-examples className="text-sm text-muted">
+          One example per checklist:{" "}
+          {(["bakery", "app", "logo"] as const).map((d, i) => (
+            <Fragment key={d}>
+              {i > 0 && " · "}
+              <a href={demoHref(d)} className="inline-block py-3 font-medium text-ink underline underline-offset-4 pointer-fine:py-0">
+                {d === "bakery" ? "Website" : TYPE_EXAMPLES[d].name}
+              </a>
+            </Fragment>
+          ))}
+        </p>
+      )}
     </div>
   );
 }

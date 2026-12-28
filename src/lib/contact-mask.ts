@@ -108,7 +108,7 @@ export function hiddenContacts(text: string): string {
 const STAND_IN = /\b(?:Phone|Mail)[A-W]+x*\b/g;
 /** Words that only say how to reach someone. "Orders on", "show", "add" are not among them: those ask for something. */
 const REACH_WORDS =
-  /\b(?:mail|e-?mails?|gmail|call|phone|ph|mob(?:ile)?|contact|reach|text|message|msg|ping|whats\s?app|wa|number|no|id|address|upi|details?|send|share|write|reply|me|us|my|mine|our|i|we|is|are|am|at|on|to|via|by|or|and|the|this|it|in|here|for|please|pls|you|can|will|if|any|questions?|doubts?|queries|anytime|directly|back|sir|ji|mera|meri|mere|hamara|humara|ka|ki|ke|ko|se|par|pe|hai|hain|aur|ya|karo|kar|karna|kijiye|dijiye|do|bhejo|bhej|dena|yeh|ye|yahan)\b/gi;
+  /\b(?:mail|e-?mails?|gmail|call|phone|ph|mob(?:ile)?|contact|reach|text|message|msg|ping|whats\s?app|wa|number|no|id|address|upi|details?|send|share|write|reply|me|us|my|mine|our|i|we|is|are|am|at|on|to|via|by|or|and|the|this|it|in|here|for|please|pls|thanks?|thank|you|can|will|if|any|questions?|doubts?|queries|anytime|directly|back|sir|ji|mera|meri|mere|hamara|humara|ka|ki|ke|ko|se|par|pe|hai|hain|aur|ya|karo|kar|karna|kijiye|dijiye|do|bhejo|bhej|dena|yeh|ye|yahan)\b/gi;
 
 /** "Mail rao.clinic@gmail.com", "call me on 98765 43210": how to reach the client, never something they want built. */
 export function onlyContactDetails(text: string): boolean {

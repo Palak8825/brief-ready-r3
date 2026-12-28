@@ -44,6 +44,7 @@ import { briefIdFor, capVictim, createBrief, defaultTitle, DEMO_IDS, headerTitle
 import { EXAMPLE_REQUEST, isExampleRequest, SAMPLE_REPLY } from "@/lib/example";
 import { conversationText, labelSentences, type ConversationMessage } from "@/lib/conversation";
 import { useScreenTitle } from "@/lib/screen-title";
+import { TYPE_EXAMPLES, typeExampleOf, type TypeExample } from "@/lib/type-examples";
 import { CAFE_LOGO_REQUEST, confirmationDemo, DEMO_FROM, MEERA, sampleClientReply, sampleLink, type JudgeDemo } from "@/lib/judge-demo";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
 import { briefNoteDismissed, dismissExampleBanner, showExampleBanner, startExample } from "@/lib/example-intro";
@@ -561,6 +562,9 @@ export default function BriefApp() {
     else if (demo === "cafe") {
       setText(CAFE_LOGO_REQUEST);
       void analyze(CAFE_LOGO_REQUEST);
+    } else if (demo === "app" || demo === "logo") {
+      setText(TYPE_EXAMPLES[demo].request);
+      void analyze(TYPE_EXAMPLES[demo].request);
     } else if (demo === "meera" || demo === "signoff") {
       runMeera(demo === "signoff").catch(() => {
         setDemoOpening(false);
@@ -603,7 +607,7 @@ export default function BriefApp() {
       if (spans) setText(input);
       // Each analysis is a new saved brief, and the open one.
       // The example and the demos reuse their one brief (reset to a fresh run); any other request gets a new one.
-      const id = briefIdFor(input, raw.meta.precomputed ? (input === CAFE_LOGO_REQUEST ? "cafe" : "mixed") : null);
+      const id = briefIdFor(input, raw.meta.precomputed ? (typeExampleOf(input) ?? (input === CAFE_LOGO_REQUEST ? "cafe" : "mixed")) : null);
       persist((s) => createBrief(s, { request: input, analysis }, new Date(), id).store);
       setCurrentId(id);
       setBriefTitle(defaultTitle(input, analysis));
@@ -673,9 +677,9 @@ export default function BriefApp() {
   }
 
   /** "Try an example": the example text fills the box (visible), "Opening the example…", then its precomputed brief. */
-  function runExample() {
+  function runExample(which?: TypeExample) {
     if (openingExample || analyzing.current) return;
-    void startExample(EXAMPLE_REQUEST, { setText, setOpening: setOpeningExample, analyze });
+    void startExample(which ? TYPE_EXAMPLES[which].request : EXAMPLE_REQUEST, { setText, setOpening: setOpeningExample, analyze });
   }
 
   function dispatch(action: EditAction) {
@@ -962,7 +966,8 @@ export default function BriefApp() {
       <InputScreen
         text={text}
         onTextChange={setText}
-        onExample={runExample}
+        onExample={() => runExample()}
+        onTypeExample={runExample}
         openingExample={openingExample}
         savedBriefs={briefCount}
         last={last}

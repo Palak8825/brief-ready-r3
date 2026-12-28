@@ -125,6 +125,22 @@ test("nothing disappears without a word: a deleted message can come back, and a 
   await expect(box).toHaveValue(/ (?:salon|website)$/);
 });
 
+test("one example per checklist: a mobile app and a logo open from the landing page, with no AI call", async ({ page, calls }) => {
+  for (const [name, checklist, question] of [
+    ["Try the mobile app example", "Mobile app", /admin panel/],
+    ["Try the logo example", "Logo", /Which versions do you need/],
+  ] as const) {
+    await page.goto("/?new&notour");
+    await page.getByRole("button", { name }).click();
+    await expect(page.getByText(`Checklist: ${checklist}`)).toBeVisible();
+    await expect(page.getByText(question).first()).toBeVisible();
+    expect(await fits(page)).toBe(true);
+  }
+  await page.goto("/judges#chapter-2");
+  await expect(page.locator("[data-type-examples]").getByRole("link")).toHaveText(["Website", "Mobile app", "Logo"]);
+  expect(calls).toEqual([]);
+});
+
 test("Project Checklists: a café logo, then another checklist without a new AI call", async ({ page, calls }) => {
   await page.goto("/?demo=cafe&notour");
   await expect(page.getByText("Checklist: Logo")).toBeVisible();

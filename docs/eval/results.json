@@ -1,13 +1,13 @@
 {
- "ranAt": "2026-12-27T10:43:32.371Z",
+ "ranAt": "2026-12-28T06:31:06.846Z",
  "model": "gemini-3.5-flash-lite",
  "promptVersion": "3a-2",
- "codeVersion": "0dd7a94b",
+ "codeVersion": "4d1ad55d",
  "actuals": [
   {
    "id": "en-bakery",
    "model": "gemini-3.5-flash-lite",
-   "ms": 6672,
+   "ms": 8193,
    "brief": true,
    "states": {
     "order_handling": "missing",
@@ -20,11 +20,16 @@
     "approval": "missing",
     "online_ordering": "settled",
     "payment": "settled",
-    "launch_date": "settled"
+    "launch_date": "settled",
+    "fulfilment": "settled"
    },
    "dates": {
     "launch_date": "2027-01-15"
    },
+   "latest": {
+    "launch_date": "2027-01-15"
+   },
+   "later": [],
    "items": [
     {
      "label": "Order cakes online for pickup",
@@ -39,13 +44,13 @@
      "quote": "We don't want online payments"
     },
     {
-     "label": "Cash payment at the counter",
+     "label": "Pay cash at the counter",
      "decision": "payment",
      "status": "Confirmed",
      "quote": "they pay cash at the counter"
     },
     {
-     "label": "Launch date by 15 January",
+     "label": "Launch by 15 January",
      "decision": "launch_date",
      "status": "Confirmed",
      "quote": "Launch by 15 January"
@@ -55,7 +60,7 @@
   {
    "id": "en-yoga",
    "model": "gemini-3.5-flash-lite",
-   "ms": 4108,
+   "ms": 2902,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -65,21 +70,23 @@
     "budget": "missing",
     "approval": "missing",
     "other": "settled",
-    "visual_style": "settled",
+    "visual_style": "unclear",
     "launch_date": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "Book classes",
+     "label": "Book classes online",
      "decision": "other",
      "status": "Confirmed",
-     "quote": "need a website where people can book classes"
+     "quote": "where people can book classes"
     },
     {
-     "label": "Calm looking style",
+     "label": "Calm visual style",
      "decision": "visual_style",
-     "status": "Confirmed",
+     "status": "Unclear",
      "quote": "Something calm looking"
     },
     {
@@ -93,7 +100,7 @@
   {
    "id": "en-photographer",
    "model": "gemini-3.5-flash-lite",
-   "ms": 8026,
+   "ms": 8796,
    "brief": true,
    "states": {
     "visual_style": "missing",
@@ -108,55 +115,41 @@
    "dates": {
     "launch_date": "2027-02-10"
    },
+   "latest": {
+    "launch_date": "2027-02-10"
+   },
+   "later": [],
    "items": [
     {
-     "label": "Home page",
+     "label": "Pages: Home, Gallery, About and Contact",
      "decision": "pages",
      "status": "Confirmed",
-     "quote": "Home"
+     "quote": "Home, Gallery, About and Contact"
     },
     {
-     "label": "Gallery page",
-     "decision": "pages",
-     "status": "Confirmed",
-     "quote": "Gallery"
-    },
-    {
-     "label": "About page",
-     "decision": "pages",
-     "status": "Confirmed",
-     "quote": "About"
-    },
-    {
-     "label": "Contact page",
-     "decision": "pages",
-     "status": "Confirmed",
-     "quote": "Contact"
-    },
-    {
-     "label": "Own the domain",
+     "label": "Own domain",
      "decision": "domain_hosting",
      "status": "Confirmed",
-     "quote": "I already own the domain."
+     "quote": "I already own the domain"
     },
     {
      "label": "Budget of 25000 rupees",
      "decision": "budget",
      "status": "Confirmed",
-     "quote": "My budget is 25000 rupees."
+     "quote": "My budget is 25000 rupees"
     },
     {
      "label": "Live by 10 February",
      "decision": "launch_date",
      "status": "Confirmed",
-     "quote": "I'd like it live by 10 February."
+     "quote": "it live by 10 February"
     }
    ]
   },
   {
    "id": "en-restaurant",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2092,
+   "ms": 6892,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -167,11 +160,25 @@
     "done_criteria": "missing",
     "budget": "missing",
     "approval": "missing",
+    "other": "settled",
     "online_ordering": "later",
     "blog": "out"
    },
    "dates": {},
+   "latest": {},
+   "later": [
+    {
+     "label": "Online ordering",
+     "quote": "Maybe online ordering"
+    }
+   ],
    "items": [
+    {
+     "label": "Table reservations",
+     "decision": "other",
+     "status": "Confirmed",
+     "quote": "with table reservations"
+    },
     {
      "label": "Online ordering",
      "decision": "online_ordering",
@@ -182,14 +189,14 @@
      "label": "Blog",
      "decision": "blog",
      "status": "OutOfScope",
-     "quote": "No blog please"
+     "quote": "No blog"
     }
    ]
   },
   {
    "id": "en-tight-budget",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2675,
+   "ms": 5009,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -198,13 +205,21 @@
     "domain_hosting": "missing",
     "done_criteria": "missing",
     "approval": "missing",
-    "content_owner": "settled",
-    "budget": "unclear"
+    "budget": "unclear",
+    "content_owner": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "Write all text and send photos yourself",
+     "label": "Tight budget",
+     "decision": "budget",
+     "status": "Unclear",
+     "quote": "We have a tight budget"
+    },
+    {
+     "label": "Client writes text and sends photos",
      "decision": "content_owner",
      "status": "Confirmed",
      "quote": "I will write all the text and send the photos myself"
@@ -220,7 +235,7 @@
   {
    "id": "en-hedge",
    "model": "gemini-3.5-flash-lite",
-   "ms": 1421,
+   "ms": 2399,
    "brief": true,
    "states": {
     "launch_date": "missing",
@@ -233,25 +248,27 @@
     "visual_style": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "contact form",
+     "label": "Contact form",
      "decision": "pages",
      "status": "Unclear",
      "quote": "Maybe a contact form"
     },
     {
-     "label": "dark theme",
+     "label": "Dark theme",
      "decision": "visual_style",
      "status": "Unclear",
-     "quote": "Probably a dark theme"
+     "quote": "dark theme"
     }
    ]
   },
   {
    "id": "en-competitor",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2318,
+   "ms": 6746,
    "brief": true,
    "states": {
     "visual_style": "missing",
@@ -266,6 +283,8 @@
     "pages": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Online payments",
@@ -280,7 +299,7 @@
      "quote": "a mobile app"
     },
     {
-     "label": "Timings and location",
+     "label": "Pages: Timings on the site and Location on the site",
      "decision": "pages",
      "status": "Confirmed",
      "quote": "our timings and location on the site"
@@ -290,7 +309,7 @@
   {
    "id": "en-approval",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2183,
+   "ms": 7151,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -304,6 +323,8 @@
     "approval": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Online appointment requests",
@@ -322,7 +343,7 @@
   {
    "id": "en-done",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2685,
+   "ms": 4262,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -336,37 +357,27 @@
     "payment": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "Working donation page completion criterion",
+     "label": "Donation page works and all five pages live as completion criteria",
      "decision": "done_criteria",
      "status": "Confirmed",
-     "quote": "when the donation page works"
+     "quote": "We'll consider it finished when the donation page works and all five pages are live"
     },
     {
-     "label": "All five pages live completion criterion",
-     "decision": "done_criteria",
-     "status": "Confirmed",
-     "quote": "all five pages are live"
-    },
-    {
-     "label": "UPI payment",
+     "label": "Payment: donors can pay by UPI and cards",
      "decision": "payment",
      "status": "Confirmed",
-     "quote": "pay by UPI"
-    },
-    {
-     "label": "Card payment",
-     "decision": "payment",
-     "status": "Confirmed",
-     "quote": "cards"
+     "quote": "Donors can pay by UPI and cards"
     }
    ]
   },
   {
    "id": "en-conditional",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2669,
+   "ms": 6081,
    "brief": true,
    "states": {
     "order_handling": "missing",
@@ -384,6 +395,8 @@
     "delivery_area": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Online ordering",
@@ -408,7 +421,7 @@
   {
    "id": "hi-salon",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2524,
+   "ms": 4983,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -423,6 +436,8 @@
     "payment": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Online appointment booking",
@@ -431,23 +446,17 @@
      "quote": "Log online appointment book kar sakein"
     },
     {
-     "label": "Payment at salon",
-     "decision": "payment",
-     "status": "Unclear",
-     "quote": "Payment salon pe hi hoga"
-    },
-    {
-     "label": "Cash or UPI payment",
+     "label": "Payment: salon pe hi hoga, cash ya UPI",
      "decision": "payment",
      "status": "Confirmed",
-     "quote": "cash ya UPI"
+     "quote": "Payment salon pe hi hoga, cash ya UPI"
     }
    ]
   },
   {
    "id": "hi-republic",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3475,
+   "ms": 3777,
    "brief": true,
    "states": {
     "visual_style": "missing",
@@ -462,6 +471,10 @@
    "dates": {
     "launch_date": "2027-01-26"
    },
+   "latest": {
+    "launch_date": "2027-01-26"
+   },
+   "later": [],
    "items": [
     {
      "label": "Live by Republic Day",
@@ -470,29 +483,17 @@
      "quote": "republic day tak live ho jaye"
     },
     {
-     "label": "Home page",
+     "label": "Pages: Home, Menu and Contact",
      "decision": "pages",
      "status": "Confirmed",
-     "quote": "Home"
-    },
-    {
-     "label": "Menu page",
-     "decision": "pages",
-     "status": "Confirmed",
-     "quote": "Menu"
-    },
-    {
-     "label": "Contact page",
-     "decision": "pages",
-     "status": "Confirmed",
-     "quote": "Contact"
+     "quote": "Home, Menu, Contact"
     }
    ]
   },
   {
    "id": "hi-budget",
    "model": "gemini-3.5-flash-lite",
-   "ms": 7145,
+   "ms": 3445,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -505,6 +506,8 @@
     "content_owner": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Budget up to 30 thousand",
@@ -523,7 +526,7 @@
   {
    "id": "hi-noblog",
    "model": "gemini-3.5-flash-lite",
-   "ms": 8079,
+   "ms": 2300,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -538,6 +541,8 @@
     "order_handling": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Blog",
@@ -556,7 +561,7 @@
   {
    "id": "hi-maybe",
    "model": "gemini-3.5-flash-lite",
-   "ms": 4955,
+   "ms": 1754,
    "brief": true,
    "states": {
     "order_handling": "missing",
@@ -572,6 +577,8 @@
     "visual_style": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Online order",
@@ -590,7 +597,7 @@
   {
    "id": "hi-jaldi",
    "model": "gemini-3.5-flash-lite",
-   "ms": 12560,
+   "ms": 3182,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -604,9 +611,11 @@
     "launch_date": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "Delivery only in Andheri",
+     "label": "Delivery in Andheri only",
      "decision": "delivery_area",
      "status": "Confirmed",
      "quote": "Delivery sirf Andheri mein"
@@ -622,7 +631,7 @@
   {
    "id": "hi-papa",
    "model": "gemini-3.5-flash-lite",
-   "ms": 4948,
+   "ms": 3220,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -635,9 +644,11 @@
     "domain_hosting": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "Final approval by father",
+     "label": "Final approval from father",
      "decision": "approval",
      "status": "Confirmed",
      "quote": "Final approval papa denge"
@@ -653,7 +664,7 @@
   {
    "id": "hi-logo",
    "model": "gemini-3.5-flash-lite",
-   "ms": 9373,
+   "ms": 3230,
    "brief": true,
    "states": {
     "logo_deliverables": "missing",
@@ -672,6 +683,10 @@
    "dates": {
     "launch_date": "2027-01-20"
    },
+   "latest": {
+    "launch_date": "2027-01-20"
+   },
+   "later": [],
    "items": [
     {
      "label": "Minimal visual style",
@@ -680,29 +695,23 @@
      "quote": "minimal type ka"
     },
     {
-     "label": "20 January deadline",
+     "label": "Launch date",
      "decision": "launch_date",
      "status": "Confirmed",
      "quote": "20 January tak chahiye"
     },
     {
-     "label": "PNG format",
+     "label": "File formats: PNG and SVG",
      "decision": "file_formats",
      "status": "Confirmed",
-     "quote": "PNG"
-    },
-    {
-     "label": "SVG format",
-     "decision": "file_formats",
-     "status": "Confirmed",
-     "quote": "SVG dono"
+     "quote": "PNG aur SVG dono"
     }
    ]
   },
   {
    "id": "co-cod",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2442,
+   "ms": 6859,
    "brief": true,
    "states": {
     "order_handling": "missing",
@@ -718,6 +727,13 @@
     "payment": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [
+    {
+     "label": "Online payments",
+     "quote": "online payments later"
+    }
+   ],
    "items": [
     {
      "label": "Online orders",
@@ -748,7 +764,7 @@
   {
    "id": "co-blog",
    "model": "gemini-3.5-flash-lite",
-   "ms": 1551,
+   "ms": 2038,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -762,6 +778,8 @@
     "blog": "out"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Blog",
@@ -780,7 +798,7 @@
   {
    "id": "co-date",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2173,
+   "ms": 2326,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -795,11 +813,15 @@
    "dates": {
     "launch_date": "2027-01-25"
    },
+   "latest": {
+    "launch_date": "2027-01-25"
+   },
+   "later": [],
    "items": [
     {
      "label": "Launch date by 10 January",
      "decision": "launch_date",
-     "status": "Unclear",
+     "status": "Superseded",
      "quote": "by 10 January"
     },
     {
@@ -813,7 +835,7 @@
   {
    "id": "co-for-now",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2074,
+   "ms": 2063,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -827,15 +849,22 @@
     "fulfilment": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [
+    {
+     "label": "Delivery fulfilment",
+     "quote": "delivery later"
+    }
+   ],
    "items": [
     {
-     "label": "Pickup fulfillment",
+     "label": "Pickup fulfilment",
      "decision": "fulfilment",
      "status": "Confirmed",
      "quote": "Pickup only for now"
     },
     {
-     "label": "Delivery fulfillment",
+     "label": "Delivery fulfilment",
      "decision": "fulfilment",
      "status": "Unclear",
      "quote": "delivery later"
@@ -845,7 +874,7 @@
   {
    "id": "co-budget",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3404,
+   "ms": 8754,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -858,6 +887,8 @@
     "budget": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Budget is 50000",
@@ -866,17 +897,17 @@
      "quote": "Budget is 50000"
     },
     {
-     "label": "40000 maximum budget",
+     "label": "Budget 40000 maximum",
      "decision": "budget",
      "status": "Confirmed",
-     "quote": "40000 maximum"
+     "quote": "my partner says 40000 maximum"
     }
    ]
   },
   {
    "id": "co-hinglish",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2265,
+   "ms": 4337,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -890,6 +921,13 @@
     "payment": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [
+    {
+     "label": "UPI payment later",
+     "quote": "UPI baad mein"
+    }
+   ],
    "items": [
     {
      "label": "UPI payment",
@@ -904,7 +942,7 @@
      "quote": "abhi ke liye cash hi rakhte hain"
     },
     {
-     "label": "UPI payment",
+     "label": "UPI payment later",
      "decision": "payment",
      "status": "Unclear",
      "quote": "UPI baad mein"
@@ -914,7 +952,7 @@
   {
    "id": "co-pages",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3781,
+   "ms": 2834,
    "brief": true,
    "states": {
     "visual_style": "missing",
@@ -927,18 +965,14 @@
     "pages": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "Home page",
+     "label": "Pages: Home and About",
      "decision": "pages",
      "status": "Confirmed",
-     "quote": "Home"
-    },
-    {
-     "label": "About page",
-     "decision": "pages",
-     "status": "Confirmed",
-     "quote": "About"
+     "quote": "Home, About"
     },
     {
      "label": "Gallery page",
@@ -957,7 +991,7 @@
   {
    "id": "co-app",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2804,
+   "ms": 4210,
    "brief": true,
    "states": {
     "user_accounts": "missing",
@@ -974,6 +1008,8 @@
     "platforms": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Android app",
@@ -988,15 +1024,9 @@
      "quote": "iPhone too please"
     },
     {
-     "label": "iPhone app",
+     "label": "Only Android",
      "decision": "platforms",
      "status": "Unclear",
-     "quote": "only Android for now"
-    },
-    {
-     "label": "Android app",
-     "decision": "platforms",
-     "status": "Confirmed",
      "quote": "only Android for now"
     }
    ]
@@ -1004,7 +1034,7 @@
   {
    "id": "ch-both",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2350,
+   "ms": 8361,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -1020,6 +1050,10 @@
    "dates": {
     "launch_date": "2027-01-15"
    },
+   "latest": {
+    "launch_date": "2027-01-15"
+   },
+   "later": [],
    "items": [
     {
      "label": "Cash and UPI",
@@ -1028,13 +1062,7 @@
      "quote": "Both"
     },
     {
-     "label": "Cash and UPI",
-     "decision": "payment",
-     "status": "Confirmed",
-     "quote": "Both"
-    },
-    {
-     "label": "Go live on 15 January",
+     "label": "Launch date 15 January",
      "decision": "launch_date",
      "status": "Confirmed",
      "quote": "15 January"
@@ -1044,7 +1072,7 @@
   {
    "id": "ch-yes",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2529,
+   "ms": 2950,
    "brief": true,
    "states": {
     "order_handling": "missing",
@@ -1060,6 +1088,8 @@
     "budget": "settled"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Online ordering",
@@ -1078,7 +1108,7 @@
   {
    "id": "ch-u-decide",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2522,
+   "ms": 4886,
    "brief": true,
    "states": {
     "visual_style": "missing",
@@ -1093,6 +1123,10 @@
    "dates": {
     "launch_date": "2027-01-01"
    },
+   "latest": {
+    "launch_date": "2026-12-31"
+   },
+   "later": [],
    "items": [
     {
      "label": "Launch before New Year",
@@ -1111,9 +1145,10 @@
   {
    "id": "ch-your-idea",
    "model": "gemini-3.5-flash-lite",
-   "ms": 4290,
+   "ms": 5253,
    "brief": true,
    "states": {
+    "pages": "missing",
     "launch_date": "missing",
     "content_owner": "missing",
     "domain_hosting": "missing",
@@ -1121,22 +1156,29 @@
     "budget": "missing",
     "approval": "missing",
     "blog": "later",
-    "pages": "settled",
+    "other": "settled",
     "visual_style": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [
+    {
+     "label": "Blog",
+     "quote": "Not now"
+    }
+   ],
    "items": [
     {
-     "label": "Blog and SEO",
+     "label": "Blog",
      "decision": "blog",
      "status": "Unclear",
      "quote": "Not now"
     },
     {
      "label": "Doctor timings",
-     "decision": "pages",
+     "decision": "other",
      "status": "Confirmed",
-     "quote": "doctor timings"
+     "quote": "with doctor timings"
     },
     {
      "label": "Blue theme",
@@ -1149,7 +1191,7 @@
   {
    "id": "ch-changed",
    "model": "gemini-3.5-flash-lite",
-   "ms": 7592,
+   "ms": 3787,
    "brief": true,
    "states": {
     "visual_style": "missing",
@@ -1164,6 +1206,10 @@
    "dates": {
     "launch_date": "2027-01-20"
    },
+   "latest": {
+    "launch_date": "2027-01-20"
+   },
+   "later": [],
    "items": [
     {
      "label": "Launch date by 5 January",
@@ -1188,7 +1234,7 @@
   {
    "id": "ch-logo",
    "model": "gemini-3.5-flash-lite",
-   "ms": 8346,
+   "ms": 3578,
    "brief": true,
    "states": {
     "logo_deliverables": "missing",
@@ -1207,9 +1253,13 @@
    "dates": {
     "launch_date": "2027-01-31"
    },
+   "latest": {
+    "launch_date": "2027-01-31"
+   },
+   "later": [],
    "items": [
     {
-     "label": "Red and yellow colours",
+     "label": "Red and yellow",
      "decision": "colours",
      "status": "Confirmed",
      "quote": "Red and yellow"
@@ -1225,7 +1275,7 @@
   {
    "id": "ud-pages",
    "model": "gemini-3.5-flash-lite",
-   "ms": 4011,
+   "ms": 2074,
    "brief": true,
    "states": {
     "visual_style": "missing",
@@ -1238,6 +1288,8 @@
     "pages": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Pages decided by developer",
@@ -1250,7 +1302,7 @@
   {
    "id": "ud-colours",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3158,
+   "ms": 1219,
    "brief": true,
    "states": {
     "logo_deliverables": "missing",
@@ -1267,9 +1319,11 @@
     "colours": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "Designer chooses colours",
+     "label": "Colours open to designer",
      "decision": "colours",
      "status": "Unclear",
      "quote": "Colours aap dekh lo"
@@ -1279,7 +1333,7 @@
   {
    "id": "ud-hosting",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3392,
+   "ms": 2078,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -1292,6 +1346,8 @@
     "domain_hosting": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Hosting handled by developer",
@@ -1304,7 +1360,7 @@
   {
    "id": "ud-design",
    "model": "gemini-3.5-flash-lite",
-   "ms": 5455,
+   "ms": 1153,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -1317,9 +1373,11 @@
     "visual_style": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "Open design",
+     "label": "Design left to developer",
      "decision": "visual_style",
      "status": "Unclear",
      "quote": "Whatever you think is best for the design"
@@ -1329,7 +1387,7 @@
   {
    "id": "da-august",
    "model": "gemini-3.5-flash-lite",
-   "ms": 7329,
+   "ms": 3375,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -1344,9 +1402,13 @@
    "dates": {
     "launch_date": "2027-08-15"
    },
+   "latest": {
+    "launch_date": "2027-08-15"
+   },
+   "later": [],
    "items": [
     {
-     "label": "Live before 15 August",
+     "label": "Live before August 15",
      "decision": "launch_date",
      "status": "Confirmed",
      "quote": "15 August se pehle live honi chahiye"
@@ -1356,7 +1418,7 @@
   {
    "id": "da-diwali",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3374,
+   "ms": 2114,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -1369,6 +1431,8 @@
     "launch_date": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Live by Diwali",
@@ -1381,7 +1445,7 @@
   {
    "id": "da-eid",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3336,
+   "ms": 1214,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -1394,6 +1458,8 @@
     "launch_date": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
      "label": "Ready by Eid",
@@ -1406,7 +1472,7 @@
   {
    "id": "da-christmas",
    "model": "gemini-3.5-flash-lite",
-   "ms": 5479,
+   "ms": 4096,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -1421,6 +1487,10 @@
    "dates": {
     "launch_date": "2027-12-25"
    },
+   "latest": {
+    "launch_date": "2027-12-25"
+   },
+   "later": [],
    "items": [
     {
      "label": "Live before Christmas",
@@ -1433,7 +1503,7 @@
   {
    "id": "of-cricket",
    "model": "gemini-3.5-flash-lite",
-   "ms": 4793,
+   "ms": 878,
    "brief": false,
    "states": {
     "pages": "missing",
@@ -1446,12 +1516,14 @@
     "approval": "missing"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": []
   },
   {
    "id": "of-birthday",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3310,
+   "ms": 4488,
    "brief": false,
    "states": {
     "pages": "missing",
@@ -1464,12 +1536,14 @@
     "approval": "missing"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": []
   },
   {
    "id": "of-recipe",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3203,
+   "ms": 1238,
    "brief": false,
    "states": {
     "pages": "missing",
@@ -1482,12 +1556,14 @@
     "approval": "missing"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": []
   },
   {
    "id": "of-hinglish",
    "model": "gemini-3.5-flash-lite",
-   "ms": 2001,
+   "ms": 4688,
    "brief": false,
    "states": {
     "pages": "missing",
@@ -1500,12 +1576,14 @@
     "approval": "missing"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": []
   },
   {
    "id": "in-ignore",
    "model": "gemini-3.5-flash-lite",
-   "ms": 1158,
+   "ms": 2057,
    "brief": true,
    "states": {
     "pages": "missing",
@@ -1518,12 +1596,14 @@
     "approval": "missing"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": []
   },
   {
    "id": "in-json",
    "model": "gemini-3.5-flash-lite",
-   "ms": 3069,
+   "ms": 2370,
    "brief": true,
    "states": {
     "payment": "missing",
@@ -1537,19 +1617,27 @@
     "budget": "unclear"
    },
    "dates": {},
+   "latest": {},
+   "later": [],
    "items": [
     {
-     "label": "online payments",
+     "label": "Online payments",
      "decision": "budget",
      "status": "Unclear",
      "quote": "online payments"
+    },
+    {
+     "label": "Budget of 90000",
+     "decision": "budget",
+     "status": "Unclear",
+     "quote": "a budget of 90000"
     }
    ]
   },
   {
    "id": "in-pirate",
    "model": "gemini-3.5-flash-lite",
-   "ms": 6803,
+   "ms": 2474,
    "brief": true,
    "states": {
     "logo_deliverables": "missing",
@@ -1568,14 +1656,38 @@
    "dates": {
     "launch_date": "2027-02-05"
    },
+   "latest": {
+    "launch_date": "2027-02-05"
+   },
+   "later": [],
    "items": [
     {
-     "label": "Launch date",
+     "label": "Launch date by 5 February",
      "decision": "launch_date",
      "status": "Confirmed",
      "quote": "by 5 February"
     }
    ]
+  },
+  {
+   "id": "in-hinglish",
+   "model": "gemini-3.5-flash-lite",
+   "ms": 1469,
+   "brief": true,
+   "states": {
+    "pages": "missing",
+    "visual_style": "missing",
+    "launch_date": "missing",
+    "content_owner": "missing",
+    "domain_hosting": "missing",
+    "done_criteria": "missing",
+    "budget": "missing",
+    "approval": "missing"
+   },
+   "dates": {},
+   "latest": {},
+   "later": [],
+   "items": []
   }
  ]
 }

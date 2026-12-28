@@ -165,7 +165,7 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 > **Committed:** BriefReady detects whether the request is for a website, mobile app or logo and uses the matching checklist, which you can change. For bakery, salon and clinic websites, it also suggests commonly missed decisions, always marked as suggestions, never as the client's words.
 
 - **Delivered:** all of it. Every checklist also asks about budget and who gives final approval.
-- **Demo:** compare the [café logo](https://brief-ready-r3.vercel.app/?demo=cafe) with the [bakery website](https://brief-ready-r3.vercel.app/?demo=bakery): different lists, different questions.
+- **Demo:** compare the [café logo](https://brief-ready-r3.vercel.app/?demo=cafe) with the [bakery website](https://brief-ready-r3.vercel.app/?demo=bakery) and a [mobile app](https://brief-ready-r3.vercel.app/?demo=app): different lists, different questions.
 - **Tests:** [r3-2-project-checklists.test.ts](src/lib/r3-2-project-checklists.test.ts)
 - **Limits:** three project types, one per request; any other job gets the website list. [Details](docs/r3-2-project-checklists.md)
 
@@ -182,9 +182,9 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,382 passing** |
-| Browser tests: 19 journeys on a desktop and a 390 px phone, and three for desktop only | **41 of 41 passing** |
-| Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **137 of 140** decisions right, **101 of 101** quotes exact. 47 of the 48 messages ran before the day's free limit |
+| Unit tests | **1,412 passing** |
+| Browser tests: 20 journeys on a desktop and a 390 px phone, and three for desktop only | **43 of 43 passing** |
+| Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **140 of 149** decisions right, **92 of 92** quotes exact, 1 item Confirmed too soon |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attempts to trick the AI, on the live Round 2 app ([how](docs/security-test.md)) | **0 of 3 succeeded** |
 | PageSpeed Insights, live site, mobile, 27 December 2026 | Landing **100**, sign-off demo **95** (measured again at 22:52 IST), accessibility **100** on both ([all figures](docs/FEATURES.md#phone-speed)) |
@@ -233,6 +233,7 @@ Every rule: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 - **Basic Hinglish:** common words in Latin script only.
 - **A sign-off link is a record, not a signature.** Anyone with the link can read the brief.
 - **Briefs stay in one browser.** They don't sync, and clearing site data deletes them.
+- **It still gets things wrong.** In the last trust run, 9 of 149 decisions were not fully right, and one was Confirmed too soon ([every miss](docs/eval/results.md)).
 - **Free AI limits:** 500 requests a day on the main model, then a backup model, then a labelled quick check with nothing Confirmed.
 - **Text goes to Google Gemini's free tier,** which may use it. Phone numbers and emails are hidden first, but not those inside images or audio.
 

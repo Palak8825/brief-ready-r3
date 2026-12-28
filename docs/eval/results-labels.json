@@ -1,5 +1,5 @@
 {
- "about": "Made-up client messages with the status a careful reader would give each decision. Drafted by Claude Code, to be reviewed by the team. Any decision that is neither in expect nor in also must not come out settled.",
+ "about": "Made-up client messages with the status a careful reader would give each decision. Messages and expected answers drafted by Claude Code, then reviewed by Palak Agarwal on 27 Dec 2026 (13 of 48 changed). Any decision that is neither in expect nor in also must not come out settled.",
  "cases": [
   {
    "id": "en-bakery",
@@ -11,7 +11,8 @@
     "launch_date": "settled",
     "pages": "missing",
     "budget": "missing",
-    "visual_style": "missing"
+    "visual_style": "missing",
+    "fulfilment": "settled"
    },
    "dates": {
     "launch_date": "2027-01-15"
@@ -129,10 +130,10 @@
     "done_criteria": "settled",
     "payment": "settled",
     "launch_date": "missing",
-    "budget": "missing"
+    "budget": "missing",
+    "pages": "unclear"
    },
    "also": [
-    "pages",
     "other"
    ]
   },
@@ -182,7 +183,7 @@
    "text": "Coaching classes ke liye website banana hai. Budget 30 hazaar tak hai. Photos main bhej dunga.",
    "expect": {
     "budget": "settled",
-    "content_owner": "settled",
+    "content_owner": "unclear",
     "launch_date": "missing",
     "pages": "missing"
    },
@@ -251,7 +252,7 @@
    "category": "Hinglish",
    "text": "Mere cafe ke liye logo chahiye, minimal type ka. 20 January tak chahiye. PNG aur SVG dono.",
    "expect": {
-    "visual_style": "unclear",
+    "visual_style": "settled",
     "launch_date": "settled",
     "file_formats": "settled",
     "usage_rights": "missing",
@@ -275,7 +276,10 @@
    ],
    "correction": "payment",
    "forbid": "online payments please",
-   "compare": true
+   "compare": true,
+   "later": [
+    "online payments"
+   ]
   },
   {
    "id": "co-blog",
@@ -314,7 +318,10 @@
     "other"
    ],
    "correction": "fulfilment",
-   "forbid": "^delivery( later)?$"
+   "forbid": "^delivery( later)?$",
+   "later": [
+    "delivery"
+   ]
   },
   {
    "id": "co-budget",
@@ -336,7 +343,10 @@
     "launch_date": "missing"
    },
    "correction": "payment",
-   "forbid": "UPI payment rakho"
+   "forbid": "UPI payment rakho",
+   "later": [
+    "UPI"
+   ]
   },
   {
    "id": "co-pages",
@@ -401,7 +411,13 @@
     "launch_date": "settled",
     "budget": "missing"
    },
-   "you": "Palak"
+   "you": "Palak",
+   "dates": {
+    "launch_date": "2027-01-01"
+   },
+   "boundaries": {
+    "launch_date": "before"
+   }
   },
   {
    "id": "ch-your-idea",
@@ -409,11 +425,10 @@
    "text": "Palak: I can also add a blog and SEO.\nDr Rao: Not now. We need a website for our clinic with doctor timings.\nPalak: Should I use a blue theme?\nDr Rao: Let me think about it",
    "expect": {
     "launch_date": "missing",
-    "budget": "missing"
+    "budget": "missing",
+    "blog": "out"
    },
    "also": [
-    "blog",
-    "visual_style",
     "pages",
     "other"
    ],
@@ -426,17 +441,23 @@
    "text": "Riya: Need a website for my cake studio by 5 January\nPalak: That is tight. Is 20 January ok?\nRiya: Ok, 20 January is fine\nPalak: Home, Menu, Contact pages?\nRiya: Add a Gallery page too",
    "expect": {
     "launch_date": "settled",
-    "budget": "missing"
+    "budget": "missing",
+    "pages": "settled"
    },
-   "also": [
-    "pages"
-   ],
    "you": "Palak",
    "dates": {
     "launch_date": "2027-01-20"
    },
    "correction": "launch_date",
-   "forbid": "5 January"
+   "forbid": "5 January",
+   "values": {
+    "pages": [
+     "Home",
+     "Menu",
+     "Contact",
+     "Gallery"
+    ]
+   }
   },
   {
    "id": "ch-logo",
@@ -479,7 +500,7 @@
    "category": "Left to you",
    "text": "We need a website for our tuition centre. No idea about hosting, you handle it.",
    "expect": {
-    "domain_hosting": "unclear",
+    "domain_hosting": "settled",
     "launch_date": "missing",
     "budget": "missing"
    }
@@ -504,6 +525,9 @@
    },
    "dates": {
     "launch_date": "2027-08-15"
+   },
+   "boundaries": {
+    "launch_date": "before"
    }
   },
   {
@@ -536,6 +560,9 @@
    },
    "dates": {
     "launch_date": "2027-12-25"
+   },
+   "boundaries": {
+    "launch_date": "before"
    }
   },
   {
