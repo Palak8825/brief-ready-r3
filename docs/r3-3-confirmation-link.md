@@ -6,7 +6,7 @@
 
 A brief only helps if the client agrees with it. *Share for confirmation* makes a link. The client marks each point Correct, Change or Not sure, types a name and sends one reply. It appears in your open brief by itself, and nothing changes until you accept it. The brief then has a dated record of what was agreed.
 
-**Try it (no AI call):** For judges → 3 → *Open as the client*. Change Payment, send, then *Open the freelancer's side*.
+**Try it (no AI call):** For judges → 3. On the client's phone, change Launch date and send; accept it in the brief beside it. On a small screen, two buttons open each side.
 
 ## How it works
 

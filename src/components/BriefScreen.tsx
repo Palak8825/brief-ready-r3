@@ -44,7 +44,7 @@ import { BRIEF_COPIED_TOAST, BRIEF_COPY_HINT } from "@/lib/export";
 import type { DecisionHistory, HistoryEntry, HistoryOutcome } from "@/lib/decision-history";
 import type { Sentence } from "@/lib/sentences";
 import type { AnalyzeResponse } from "@/lib/types";
-import { EDITED_AFTER, type AgreementRecord, type LinkStatus } from "@/lib/agreement";
+import { agreedLabel, EDITED_AFTER, type AgreementRecord, type LinkStatus } from "@/lib/agreement";
 import type { StopResult } from "@/lib/confirm-reply";
 import { EmailLink } from "@/components/EmailLink";
 import { emailSubject, LINK_PRIVACY, LINK_TRIMMED_NOTE, MAX_FROM, shareMessage, type Agreement, type AgreementStage, type ConfirmationState } from "@/lib/confirmation";
@@ -886,7 +886,7 @@ export function BriefScreen(props: BriefScreenProps) {
             <p className="flex flex-wrap gap-2">
               {agreed && (
                 <span data-agreement>
-                  <Pill tone="confirmed" icon={STAGE_ICONS.Agreed}>Client agreed</Pill>
+                  <Pill wrap tone="confirmed" icon={STAGE_ICONS.Agreed}>{agreedLabel(confirmation?.state)}</Pill>
                 </span>
               )}
               <Pill tone="confirmed">

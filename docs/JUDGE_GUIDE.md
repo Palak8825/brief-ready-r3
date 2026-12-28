@@ -7,13 +7,14 @@ No account, no key, nothing to install. The demos below open saved results, mark
 | Time | Open | Do | What to notice |
 |---|---|---|---|
 | 0:00 | Landing page | **Watch the 60-second story** | The whole path, with no live AI |
-| 1:00 | **For judges** → 1 | **Run the mixed example**, then **Analyze** | A Hinglish voice note and three screenshots become one conversation. On the Brief tab, **History** on Payment shows the later message replacing the earlier one |
-| 1:45 | **For judges** → 3 | **Open as the client**. Change Payment, mark the rest correct, type a name, send | No account. The page says it isn't a legal signature |
-| 2:15 | **Open the freelancer's side** | Accept the change, open the Brief tab | The reply arrived by itself and changed nothing until you accepted it. The brief now has a dated record |
-| or both | On a computer: **For judges** → 3 → **See both sides at once** | The same three steps on one screen | The client's page and the brief side by side. The reply crosses over by itself |
+| 1:00 | **For judges** → 1 | **Open Meera's conversation**, then **Analyze** | A Hinglish voice note and three screenshots become one conversation. Payment is cash on delivery, because the later message replaced the earlier one |
+| 1:40 | **Back to chapter 1**, then **Next chapter** → **Open Meera's brief** | Look at the checklist, the questions and the Suggestions | It knows this is a bakery website. Suggestions are marked as not from the client, and nothing already settled is asked again |
+| 2:00 | **Next chapter** (3): Meera's phone beside your brief | Change Launch date, mark the rest correct, type a name, send. Then accept it and open Brief | No account. The reply arrives by itself and changes nothing until you accept it. The brief then reads "Agreed", with the name and the date |
 | 2:45 | **Trust report** (`/trust`) | Look at the misses | 48 labelled messages on the live AI, beside a plain AI prompt |
 
-Two more minutes? **For judges** → 2 compares the bakery and logo checklists. The **Proof** tab runs the app's rules live in your browser.
+It is one brief all the way through. On a phone, chapter 3 has two buttons instead, one for each side. **Start again** makes a new link.
+
+Two more minutes? In chapter 2, **Compare with a café logo** shows a different checklist. The **Proof** tab runs the app's rules live in your browser.
 
 ## Questions you may have
 

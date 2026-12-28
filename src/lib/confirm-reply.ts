@@ -14,6 +14,8 @@ export * from "./confirm-send";
 
 /** How often a shared brief looks for its reply while its tab is visible. */
 export const POLL_MS = 20_000;
+/** The same on the judges' split screen, where the client's page is right beside the brief. */
+export const BESIDE_POLL_MS = 3_000;
 
 export type Answer = z.infer<typeof answerSchema>;
 export type ConfirmReplyRequest = z.infer<typeof confirmReplySchema>;

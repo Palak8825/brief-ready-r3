@@ -12,11 +12,11 @@ export const TAB_PARTS = {
 
 // The landing page's own top is on screen (LandingTop.tsx hides it when a brief is opening): ask for the rest of
 // that page now, before the app's rules have even started. FreshBriefApp imports this file first for that reason.
-// The sign-off demo opens on Client reply: its code is asked for just as early.
+// A sign-off demo opens on Client reply: its code is asked for just as early.
 // So is the stage a brief's address names.
 if (typeof location !== "undefined") {
   const params = new URLSearchParams(location.search);
-  const view = params.get("demo") === "confirmation" ? "reply" : (readAddress(params)?.view ?? "review");
+  const view = ["confirmation", "signoff"].includes(params.get("demo") ?? "") ? "reply" : (readAddress(params)?.view ?? "review");
   if (view !== "review") TAB_PARTS[view].load().catch(() => {});
 }
 if (typeof document !== "undefined" && document.getElementById("landing-shell")?.style.display === "") inputPart.load().catch(() => {});

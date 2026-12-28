@@ -30,7 +30,7 @@ export function dismissExampleBanner(storage: DraftStorage | null, briefId: stri
   }
 }
 
-/** "Example · saved AI result · Website · Bakery": closed for one brief, whichever it is. */
+/** "Example · saved AI result · Website · Business: Bakery": closed for one brief, whichever it is. */
 export function briefNoteDismissed(storage: DraftStorage | null, briefId: string): boolean {
   try {
     return storage?.getItem(bannerKey(briefId)) === "1";

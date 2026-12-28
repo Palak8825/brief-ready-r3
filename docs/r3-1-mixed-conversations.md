@@ -6,7 +6,7 @@
 
 A client rarely says everything in one message. Add a voice note, up to three screenshots, a WhatsApp chat export and typed text together. BriefReady puts them in one ordered conversation, you check the words, and it writes one brief from all of it.
 
-**Try it (no AI call):** For judges → 1 → *Run the mixed example*. The voice note asks for online payments; a later screenshot says "let's start with COD, online payments later". The brief ends with cash on delivery Settled, online payments under Later, and the voice note's request struck through.
+**Try it (no AI call):** For judges → 1 → *Open Meera's conversation*. The voice note asks for online payments; a later screenshot says "let's start with COD, online payments later". The brief ends with cash on delivery Settled, online payments under Later, and the voice note's request struck through.
 
 ## How it works
 

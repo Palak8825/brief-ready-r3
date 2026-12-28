@@ -95,13 +95,15 @@ Everything here works in the [live app](https://brief-ready-r3.vercel.app). **[R
 
 ## Try it in 60 seconds
 
-Open the [sign-off demo](https://brief-ready-r3.vercel.app/?demo=confirmation). It is a saved example, so it works even when the AI is busy. Opened it before in this browser? A private window starts it fresh.
+Open [the sign-off, chapter 3 of the judges' story](https://brief-ready-r3.vercel.app/judges#chapter-3). On a computer, Meera's phone is beside your brief. It is a saved example, so it works even when the AI is busy, and every visit starts fresh.
 
-1. Click **Try a sample reply**: the client answered your link, and wants one change.
-2. Click **Match client reply**: the change appears beside what they said before.
-3. Click **Use the reply**: open **Brief**, and it reads "Agreed (1 change accepted)".
+1. On her phone, change **Launch date** to "15 January please", then **Mark the rest correct**.
+2. Type a name and press **Send reply**: it arrives in the brief by itself, and changes nothing yet.
+3. In the brief, press **Use the reply** and open **Brief**: it reads "Agreed", with the name and today's date.
 
-More time? [Three minutes through the product](docs/JUDGE_GUIDE.md).
+On a phone, two buttons open each side. In more of a hurry? [The brief alone](https://brief-ready-r3.vercel.app/?demo=signoff) has **Try a sample reply**.
+
+More time? The [whole story](https://brief-ready-r3.vercel.app/judges) starts with Meera's voice note, or read [three minutes through the product](docs/JUDGE_GUIDE.md).
 
 ## Run it locally
 
@@ -172,7 +174,7 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 > **Committed:** The client opens a link, sees each item beside their own words, marks it correct or to be changed, and sends one reply back. You accept or reject each change. No account needed.
 
 - **Delivered:** all of it. The reply arrives in your open brief by itself, and the brief then carries a dated record with the client's name.
-- **Demo:** [For judges](https://brief-ready-r3.vercel.app/judges) → 3 → *See both sides at once*: change Payment as the client, send, and accept it in the brief beside it.
+- **Demo:** [For judges](https://brief-ready-r3.vercel.app/judges) → 3: change the launch date on the client's phone, send, and accept it in the brief beside it.
 - **Tests:** [r3-3-confirmation-link.test.ts](src/lib/r3-3-confirmation-link.test.ts)
 - **Limits:** anyone with the link can read the brief, and it is a record, not a legal signature. [Details](docs/r3-3-confirmation-link.md)
 
@@ -180,8 +182,8 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,280 passing** |
-| Browser tests: 16 journeys on a desktop and a 390 px phone, and three for desktop only | **35 of 35 passing** |
+| Unit tests | **1,289 passing** |
+| Browser tests: 17 journeys on a desktop and a 390 px phone, and three for desktop only | **37 of 37 passing** |
 | Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **137 of 140** decisions right, **101 of 101** quotes exact. 47 of the 48 messages ran before the day's free limit |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attempts to trick the AI, on the live Round 2 app ([how](docs/security-test.md)) | **0 of 3 succeeded** |
