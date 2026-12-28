@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,277 tests pass** (71 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,280 tests pass** (72 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -19,9 +19,10 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 64 |
 | Stages and header, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 16 |
 | Compact Review: one bar, the panel, the info line | `src/components/compact-review.test.ts` | 5 |
+| The brief in the address, and "Continue" | `src/lib/brief-address.test.ts` | 3 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **33 of 33 pass**. 15 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **35 of 35 pass**. 16 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
@@ -40,6 +41,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Sign-off demo, first visit | Client reply is open with the sample reply in view, the tour starts only when asked, and a refresh stays there |
 | Demo links | The bakery and logo demos open on Review, the mixed one on its conversation |
 | The stages | The current one is marked, the next one opens, a refresh stays there, and the main button is there once: in the header on a desktop, along the bottom on a phone |
+| Your place in the address | A refresh, Back and Forward keep the brief and its stage. "/" is the landing page, and "Continue" leads back to the same stage. "Try your own" starts afresh, and typed text survives a refresh |
 | Refresh and Back | The tab and the brief are kept |
 | Pages that don't exist, a brief that isn't here, a cut link | Each says so |
 | Judges' page and trust report | Every live check on the Proof tab passes |

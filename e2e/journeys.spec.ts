@@ -65,7 +65,8 @@ test("Conversation Builder: the mixed example, and the later message wins", asyn
   await expect(page.locator("[data-check-conversation]")).toContainText("SS3·L2");
   await expect(page.locator("[data-check-conversation]")).toContainText("V1");
   await page.locator("[data-analyze-conversation]").click();
-  await expect(page.locator("[data-readiness]")).toBeVisible();
+  // It opens at its top, wherever the conversation was scrolled to.
+  await expect(page.locator("[data-readiness]")).toBeInViewport();
   // The voice note's request is struck through; COD is what the brief says.
   await expect(page.locator("[data-tone]", { hasText: "replaced by SS3·L2" }).first()).toBeVisible();
   await tab(page, /^Brief/).click();
@@ -136,6 +137,60 @@ test("a refresh keeps the tab and the brief; Back leaves nothing broken", async 
   await expect(page.locator("[data-brief]")).toHaveCount(1);
   await page.goBack();
   await expect(page.locator("[data-print-brief]")).toBeVisible();
+});
+
+test("the address keeps your place: refresh, Back and Forward, and “Continue” on the landing page", async ({ page }) => {
+  const at = (name: RegExp) => expect(tab(page, name)).toHaveAttribute("aria-current", "step");
+  await page.goto("/?demo=cafe&notour");
+  await expect(page.locator("[data-readiness]")).toBeVisible();
+  await expect(page).toHaveURL(/\/\?brief=[^&]+$/);
+  await tab(page, /^Client reply/).click();
+  await expect(page).toHaveURL(/\/\?brief=[^&]+&view=reply$/);
+  await page.reload();
+  await at(/^Client reply/);
+  await expect(page.locator("#reply")).toBeVisible();
+  await expect(page).toHaveTitle(/Logo for café/);
+
+  // Each stage is a step for Back and Forward.
+  await tab(page, /^Brief/).click();
+  await expect(page.locator("[data-print-brief]")).toBeVisible();
+  await page.goBack();
+  await at(/^Client reply/);
+  await page.goForward();
+  await expect(page.locator("[data-print-brief]")).toBeVisible();
+
+  // "/" is always the landing page, with one line that leads back to the same place.
+  await page.goto("/");
+  await expect(page.locator("#hero-heading")).toBeVisible();
+  const line = page.locator("[data-continue]");
+  await expect(line).toContainText(/Continue: Logo for café/);
+  await expect(line).toContainText("My briefs (1)");
+  expect(await fits(page)).toBe(true);
+  await line.getByRole("link", { name: /Continue/ }).click();
+  await expect(page.locator("[data-print-brief]")).toBeVisible();
+  await expect(page).toHaveURL(/&view=brief$/);
+
+  // Back is the landing page again; New brief is a step of its own. Dismissed, the line is gone.
+  await page.goBack();
+  await expect(page.locator("#hero-heading")).toBeVisible();
+  await page.goForward();
+  await expect(page.locator("[data-print-brief]")).toBeVisible();
+  await page.goBack();
+  await line.getByRole("button", { name: "Dismiss" }).click();
+  await expect(line).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("#request")).toBeEnabled();
+  await expect(line).toHaveCount(0);
+
+  // "Try your own" on an example starts afresh; what is typed there survives a refresh, and Back is the example.
+  await page.goto("/?example&notour");
+  await page.getByRole("link", { name: /Try your own/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.locator("#request").fill(REQUEST);
+  await page.reload();
+  await expect(page.locator("#request")).toHaveValue(REQUEST);
+  await page.goBack();
+  await expect(page.locator("[data-readiness]")).toBeVisible();
 });
 
 test("the stages: the current one is marked, the next one opens, and a refresh stays there", async ({ page }) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { AskBrief, openAsk, type AskState } from "@/components/AskBrief";
@@ -38,7 +38,8 @@ import { applyEdit, buildBriefDoc, EMPTY_EDITS, type BriefEdits, type EditAction
 import { browserStorage } from "@/lib/draft";
 import { readName, writeName } from "@/lib/my-name";
 import { SAMPLE_ANSWERED_KEY } from "@/lib/sample-link";
-import { briefIdFor, capVictim, createBrief, defaultTitle, headerTitle, renameBrief, openingState, startNewRequest, readStore, SAVE_ERROR, updateBrief, updateStore, type SaveResult } from "@/lib/briefs";
+import { addressOf, forgetLast, lastBrief, readAddress, rememberLast, type BriefView } from "@/lib/brief-address";
+import { briefIdFor, capVictim, createBrief, defaultTitle, headerTitle, renameBrief, openingState, startNewRequest, readStore, SAVE_ERROR, updateBrief, updateStore, type SavedBrief, type SaveResult } from "@/lib/briefs";
 import { EXAMPLE_REQUEST, isExampleRequest, SAMPLE_REPLY } from "@/lib/example";
 import { conversationText, labelSentences, type ConversationMessage } from "@/lib/conversation";
 import { useScreenTitle } from "@/lib/screen-title";
@@ -138,26 +139,6 @@ const timesOf = (b: HistoryBrief): HistoryBrief => ({
 const ANALYZING_KEY = "briefready:analyzing";
 export const INTERRUPTED = "The analysis was interrupted before it finished. Your text is still here: press Analyze to run it again.";
 
-const TAB_KEY = "briefready:tab";
-const VIEWS: readonly View[] = ["review", "suggestions", "reply", "brief"];
-
-/** The tab this brief was last on, in this browser tab only. */
-function readTab(briefId: string): View {
-  try {
-    const saved = JSON.parse(window.sessionStorage.getItem(TAB_KEY) ?? "null") as { id?: string; view?: View } | null;
-    return (saved?.id === briefId && VIEWS.find((v) => v === saved.view)) || "review";
-  } catch {
-    return "review";
-  }
-}
-function saveTab(id: string, view: View) {
-  try {
-    window.sessionStorage.setItem(TAB_KEY, JSON.stringify({ id, view }));
-  } catch {
-    // Storage blocked: a refresh opens Review.
-  }
-}
-
 /** A yes/no for this tab only: read without `on`, set or cleared with it. */
 function sessionFlag(key: string, on?: boolean): boolean {
   try {
@@ -182,12 +163,11 @@ export default function BriefApp() {
 
   // From My briefs: /?brief=<id> opens a brief, /?new starts a new request, /?example runs the example.
   const params = useSearchParams();
-  // The saved briefs (v4; a v3 draft is migrated on first read). The open brief is restored.
+  // The saved briefs (v4; a v3 draft is migrated on first read).
   // A fresh navigation remounts this component (keyed on bfcacheId in FreshBriefApp), so this runs each time.
   const [store] = useState(() => readStore(browserStorage()));
   const [opening] = useState(() => openingState(store, params));
   const { intent, brief: initial } = opening;
-  const fromLink = Boolean(intent.open || intent.fresh);
   const [currentId, setCurrentId] = useState<string | null>(initial?.id ?? null);
   // The open brief's stored title (the header shows it for the example brief).
   const [briefTitle, setBriefTitle] = useState<string | null>(initial?.title ?? null);
@@ -237,11 +217,8 @@ export default function BriefApp() {
   // Refreshed while an analysis ran: say so, with the text still in the box.
   const [error, setError] = useState<string | null>(() => (!initial && opening.text.trim() && sessionFlag(ANALYZING_KEY) ? INTERRUPTED : null));
   useEffect(() => void sessionFlag(ANALYZING_KEY, false), []);
-  // A refresh reopens the brief on the tab it was on; opening another brief starts on Review.
-  const [view, setShownView] = useState<View>(() => (initial && !fromLink ? readTab(initial.id) : "review"));
-  useEffect(() => {
-    if (currentId) saveTab(currentId, view);
-  }, [currentId, view]);
+  // The address names the stage too: a refresh reopens the brief where it was.
+  const [view, setShownView] = useState<View>(() => (initial && readAddress(params)?.view) || "review");
   const [replyOpen, setReplyOpen] = useState(false);
   const [tabFailed, setTabFailed] = useState(false);
   // A tab was switched: only then does the page fade in, never on the first load.
@@ -267,13 +244,21 @@ export default function BriefApp() {
   const hasBrief = result !== null;
   useEffect(() => whenIdle([askPart.load, loadTour, TAB_PARTS.reply.load, TAB_PARTS.brief.load, TAB_PARTS.suggestions.load, inputPart.load], hasBrief ? SETTLE_MS : null), [hasBrief]);
 
+  // A brief that opens on this page (from the conversation or the request box) starts at its top, with the client's message in sight.
+  const openBrief = result ? currentId : null;
+  const wasOpen = useRef(openBrief);
+  useLayoutEffect(() => {
+    if (openBrief && openBrief !== wasOpen.current) window.scrollTo(0, 0);
+    wasOpen.current = openBrief;
+  }, [openBrief]);
+
   // One guided tour across the tabs: Review → Client reply → Brief. It starts by itself once per browser,
   // the first time a brief's Review tab is on screen; "How it works" runs it again from the current tab.
   // ?notour (screenshots) stops it starting by itself. Skipping on any step ends the whole tour.
   // Nor on a link that names what it opens: a saved brief, or the sign-off demo, which is about its Client reply tab.
   const [notour] = useState(() => params.has(NOTOUR_PARAM) || intent.open !== null);
   // The sign-off demo offers the tour in a link instead, also after a refresh of this tab.
-  const [offerTour, setOfferTour] = useState(() => sessionFlag(OFFER_TOUR_KEY, fromLink ? intent.demo === "confirmation" : undefined) || intent.demo === "confirmation");
+  const [offerTour, setOfferTour] = useState(() => sessionFlag(OFFER_TOUR_KEY, intent.fresh ? intent.demo === "confirmation" : undefined) || intent.demo === "confirmation");
   const [tour, setTourState] = useState<TourState | null>(null);
   // driver.js buttons call back long after their render: they read the tour from here.
   const tourRef = useRef<TourState | null>(null);
@@ -448,15 +433,64 @@ export default function BriefApp() {
   // A second click before React re-renders the disabled button must not send a second request.
   const analyzing = useRef(false);
 
-  // The link's intent is read once; the address bar goes back to "/" and "Try the example" runs.
+  // The link's intent is read once. /?new and the mixed demo are the landing page; the others become their brief's address.
   const intentHandled = useRef(false);
   useEffect(() => {
-    if (intentHandled.current || !fromLink) return;
+    if (intentHandled.current || !intent.fresh) return;
     intentHandled.current = true;
-    window.history.replaceState(null, "", "/");
+    if (!intent.example && (!intent.demo || intent.demo === "mixed")) window.history.replaceState(null, "", "/");
     if (intent.example) openExample();
     else if (intent.demo) runJudgeDemo(intent.demo);
   });
+
+  /** Back, Forward or a link: the brief and stage that address names, from the saved briefs, or the landing page. */
+  const adopt = useEffectEvent(() => {
+    const asked = window.location.search;
+    const query = new URLSearchParams(asked);
+    if (query.has("new")) return startOver();
+    const at = readAddress(query);
+    if (at && at.id === currentId && result) return setView(at.view);
+    const saved = readStore(browserStorage());
+    const brief = at && saved.briefs.find((b) => b.id === at.id);
+    if (at && !brief) setMissing(true);
+    const next = brief ? at!.view : "review";
+    const show = () => window.location.search === asked && showBrief(brief || null, next, saved.pendingRequest);
+    // Its stage's code first: brief and stage change together, so the address isn't written for a stage on the way.
+    if (next === "review" || TAB_PARTS[next].ready()) show();
+    else TAB_PARTS[next].load().then(show, show);
+  });
+
+  // The open brief and its stage are in the address. Opening one or changing the stage is a step Back can undo;
+  // the first one after a link takes the link's place. Beside the client's page (an iframe) nothing is added to Back.
+  const address = result && currentId ? addressOf({ id: currentId, view }) : "/";
+  const written = useRef<string | null>(null);
+  const fromLink = useRef(intent.fresh);
+  const syncAddress = useEffectEvent(() => {
+    if (window.location.pathname !== "/" || (missing && !result)) return;
+    const query = new URLSearchParams(window.location.search);
+    const here = addressOf(readAddress(query));
+    const first = written.current === null;
+    if (here !== address) {
+      // Nothing changed here, so the address did: this page is back on screen.
+      if (written.current === address) return adopt();
+      const step = !first && !fromLink.current && window.parent === window;
+      window.history[step ? "pushState" : "replaceState"](null, "", address);
+      fromLink.current = false;
+    }
+    // "/?new" has done its work: a refresh must not clear what is typed next.
+    if (address === "/" && query.has("new")) window.history.replaceState(null, "", "/");
+    written.current = address;
+    if (result && currentId) rememberLast(browserStorage(), { id: currentId, view });
+  });
+  // `params` too: a link to another brief, or to /?new, may keep this page and change only its address.
+  useEffect(() => syncAddress(), [address, params]);
+  useEffect(() => {
+    const onBack = () => {
+      if (window.location.pathname === "/") adopt();
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
 
   /** `input`: the example passes its text, because the state isn't updated until the next render. */
   // The judges' page demos (/?demo=…): the mixed example's start signal, and the confirmation demo's sample reply.
@@ -831,29 +865,42 @@ export default function BriefApp() {
     if (currentId) persist((s) => updateBrief(s, currentId, { messageCopiedAt: new Date().toISOString() }));
   }
 
-  /** New request: a new brief. The open one stays on My briefs, so nothing is lost (and nothing to confirm). */
-  function startOver() {
-    persist(startNewRequest);
+  /** Puts a saved brief on screen as it was saved, or none: the landing page with the request being typed. */
+  function showBrief(brief: SavedBrief | null, next: BriefView, typed = "") {
     setDemoOpening(false);
     setUndo(null);
-    setCurrentId(null);
-    setText("");
-    setResult(null);
-    setEdits(EMPTY_EDITS);
-    setReplies(EMPTY_REPLIES);
-    setConfirmation(EMPTY_CONFIRMATION);
+    setCurrentId(brief?.id ?? null);
+    setBriefTitle(brief?.title ?? null);
+    setText(brief?.request ?? typed);
+    setResult(brief?.analysis ?? null);
+    setEdits(brief?.edits ?? EMPTY_EDITS);
+    setReplies(brief?.replies ?? EMPTY_REPLIES);
+    setConfirmation(brief?.confirmation ?? EMPTY_CONFIRMATION);
+    setReplySample(null);
     setReplyOpen(false);
     setError(null);
     setRestored(false);
+    if (brief) setMissing(false);
+    setView(next);
+  }
+
+  /** New request: a new brief. The open one stays on My briefs, so nothing is lost (and nothing to confirm). */
+  function startOver() {
+    persist(startNewRequest);
+    showBrief(null, "review");
     setMissing(false);
   }
 
   // Each tab names itself in the browser tab; the landing page keeps the page's own title.
   useScreenTitle(result && doc ? viewTitle(view, headerTitle(currentId, briefTitle, doc)) : null);
 
+  // On the landing page: the brief this browser had open last.
+  const [dismissed, setDismissed] = useState(false);
+  const last = !result && !dismissed ? lastBrief(browserStorage(), readStore(browserStorage()).briefs) : null;
+
   const restoredNotice = restored && (
     <p role="status" className="mt-6 flex flex-wrap items-center gap-3 self-start rounded-xl print:hidden border border-line bg-white px-4 py-2 text-body">
-      {result ? "Restored your brief from this browser." : "Restored your last draft from this browser."}
+      Restored your last draft from this browser.
       <button type="button" className="min-h-11 px-2 font-medium text-ink underline-offset-4 hover:underline" onClick={() => setRestored(false)}>
         Dismiss
       </button>
@@ -887,6 +934,11 @@ export default function BriefApp() {
         onExample={runExample}
         openingExample={openingExample}
         savedBriefs={briefCount}
+        last={last}
+        onDismissLast={() => {
+          forgetLast(browserStorage());
+          setDismissed(true);
+        }}
         onAnalyze={() => void analyze()}
         onAnalyzeConversation={analyzeConversation}
         onLeaveConversation={() => setError(null)}

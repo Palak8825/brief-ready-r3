@@ -423,8 +423,8 @@ export const isJudgeDemo = (v: string | null): v is JudgeDemo => !!v && (JUDGE_D
 /**
  * What the main page opens with. /?new (My briefs' "New request") and
  * /?example (and the judges' /?demo=…) start blank, exactly like the header's New request, whatever
- * brief was open; /?brief=<id> opens that brief; a plain visit restores the
- * open brief or the request being typed.
+ * brief was open; /?brief=<id> opens that brief; "/" is the landing page, with
+ * the request being typed.
  */
 export function openingState(
   store: BriefStore,
@@ -445,10 +445,10 @@ export function openingState(
     demo: isJudgeDemo(demo) ? demo : null,
   };
   if (intent.fresh) return { intent, brief: null, text: "", restored: false, missing: false };
-  const brief = store.briefs.find((b) => b.id === (intent.open ?? store.currentId)) ?? null;
+  const brief = store.briefs.find((b) => b.id === intent.open) ?? null;
   // An unknown brief: the page says so, and a request being typed is kept.
   if (intent.open) return { intent, brief, text: brief?.request ?? store.pendingRequest, restored: false, missing: !brief };
-  return { intent, brief, text: brief?.request ?? store.pendingRequest, restored: Boolean(brief || store.pendingRequest), missing: false };
+  return { intent, brief: null, text: store.pendingRequest, restored: Boolean(store.pendingRequest), missing: false };
 }
 
 /**

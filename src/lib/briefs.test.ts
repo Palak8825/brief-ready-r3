@@ -282,11 +282,12 @@ describe("opening the main page (/?new, /?brief=<id>, /?example)", () => {
     expect(openingState(startNewRequest(store), params(""))).toMatchObject({ brief: null, text: "" });
   });
 
-  it("/?example starts blank and runs the example; /?brief=<id> opens that brief; a plain visit restores the open one", () => {
+  it("/?example starts blank and runs the example; /?brief=<id> opens that brief; \"/\" is the landing page, whatever was open", () => {
     const store = open();
     expect(openingState(store, params("example"))).toMatchObject({ brief: null, text: "", intent: { example: true } });
     expect(openingState(store, params("brief=b1"))).toMatchObject({ brief: { id: "b1" }, text: "edited", restored: false });
-    expect(openingState(store, params(""))).toMatchObject({ brief: { id: "b2" }, restored: true });
+    expect(openingState(store, params(""))).toMatchObject({ brief: null, restored: false });
+    expect(openingState({ ...store, currentId: null, pendingRequest: "half typed" }, params(""))).toMatchObject({ brief: null, text: "half typed", restored: true });
   });
 });
 
