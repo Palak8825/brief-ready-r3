@@ -49,6 +49,7 @@ import {
   shiftSpans,
 } from "./status";
 import { isOptionWord, styleChoice, type StyleChoice } from "./style";
+import { onlyContactDetails } from "./contact-mask";
 import { datedPart, partDateReason } from "./topics";
 import { verifyQuote } from "./verifyQuote";
 
@@ -349,7 +350,8 @@ export function verifyMatches(
     const dated = part ?? (asked.decision === "other" && !asked.isNew ? datedPart(/^You said “(.+)”\. Which exact date/.exec(asked.text)?.[1] ?? "") : null);
     const readAs = dated ? "launch_date" : question.decision;
     // Context or small talk: verified, never a proposal, and not listed as unmatched.
-    if (m.kind === "none") {
+    // The same for "mail me at riya@example.com" filed as something new: the client's own contact.
+    if (m.kind === "none" || (question.decision === "other" && onlyContactDetails(c.matchedText))) {
       none.add(c.sentenceId);
       continue;
     }

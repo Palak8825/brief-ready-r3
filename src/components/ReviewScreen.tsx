@@ -1129,6 +1129,7 @@ export function ReviewScreen({
       proposals={proposals}
       onOpenProposal={onOpenProposal}
       follow={!wide}
+      footer={!result.meta.precomputed && <HiddenContacts text={result.sentences.map((s) => s.text).join("\n")} className="border-t border-line-soft px-5 py-1.5 text-[13px] text-muted lg:px-4" />}
     />
   );
   const conflicts = <Conflicts result={result} proposals={proposals ?? []} dispatch={dispatch} onReplyAction={onReplyAction} />;
@@ -1218,7 +1219,6 @@ export function ReviewScreen({
           <footer className="text-[11px] text-muted">
             <details data-technical>
               <summary className="inline-flex min-h-11 cursor-pointer items-center underline-offset-4 hover:underline pointer-fine:min-h-7">Details</summary>
-            {!result.meta.precomputed && <HiddenContacts text={result.sentences.map((s) => s.text).join("\n")} />}
             {result.meta.quick ? (
               <>Quick check: keyword and date rules in this browser, no AI.</>
             ) : result.meta.precomputed ? (

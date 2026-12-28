@@ -209,10 +209,9 @@ export function InputScreen({
               id="request"
               className="block field-sizing-content max-h-[60vh] min-h-32 w-full resize-none rounded-lg bg-transparent px-2 py-1.5 text-[16px] leading-relaxed text-ink outline-none! placeholder:text-muted disabled:opacity-60"
               value={text}
-              maxLength={MAX_REQUEST_CHARS}
               disabled={loading}
               aria-describedby="request-count request-privacy"
-              onChange={(e) => onTextChange(e.target.value)}
+              onChange={(e) => paste.onChange(e.target.value)}
               onPaste={paste.onPaste}
               placeholder="Paste the client’s WhatsApp message, email or call notes…"
             />

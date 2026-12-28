@@ -7,6 +7,7 @@ import { projectDecision } from "./project-decisions";
 import { suggestedValue } from "./suggestions";
 import type { ModelOutput, VagueTerm } from "./schema";
 import { lowerAimedAtAi, withMissed } from "./missed";
+import { onlyContactDetails } from "./contact-mask";
 import { isFiller } from "./filler";
 import { isFreelancerLine, type Sentence } from "./sentences";
 import { isBareAnswer, precedingQuestion } from "./speakers";
@@ -45,6 +46,7 @@ export interface NotUsedSentence {
 }
 
 export const NOT_USED_NOTE = "No requirement was extracted from this sentence — check it manually";
+export const CONTACT_NOTE = "How to reach the client; it is not a requirement for the site";
 export const ASKED_YOU_NOTE = "The client asked you to do this; it is not a requirement for the site";
 
 /**
@@ -63,7 +65,7 @@ export function findNotUsed(
     sentences.some((o) => o.message === s.message && o.id !== s.id && usedSentenceIds.has(o.id));
   return sentences
     .filter((s) => !usedSentenceIds.has(s.id) && !isFiller(s.text) && !isFreelancerLine(s) && !answerCovered(s))
-    .map((s) => (asksYou(s.text) ? { sentenceId: s.id, text: s.text, note: ASKED_YOU_NOTE, askedYou: true } : { sentenceId: s.id, text: s.text, note: NOT_USED_NOTE }));
+    .map((s) => (onlyContactDetails(s.text) ? { sentenceId: s.id, text: s.text, note: CONTACT_NOTE } : asksYou(s.text) ? { sentenceId: s.id, text: s.text, note: ASKED_YOU_NOTE, askedYou: true } : { sentenceId: s.id, text: s.text, note: NOT_USED_NOTE }));
 }
 
 /** Keep only vague terms that really occur (case-insensitively) in the cited sentence, never in the freelancer's lines. */
@@ -120,6 +122,8 @@ export function assessItems(
 ): Assessed {
   const candidates = withMissed(output, sentences)
     .map((c) => projectDecision(c, sentences))
+    // "Mail rao.clinic@gmail.com": the client's own contact, not a requirement.
+    .filter((c) => c.decision === "project" || !onlyContactDetails(c.quote))
     .filter((c) => !((c.decision === "other" || c.decision === "order_handling") && betweenYou(c.quote)));
   const { verified, rejected } = verifyCandidates(candidates, sentences, request);
   const projectType = detectProjectType(output, sentences);

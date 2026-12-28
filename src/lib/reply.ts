@@ -473,6 +473,12 @@ export function replyLabel(p: Pick<ProposalDraft, "label" | "decision"> & { quot
   return own?.label ?? decisionName(p.decision);
 }
 
+/** Where an answer starts from, in the brief as it is: "Later" for something the client had put off, not "To be confirmed". */
+export function openStateBefore(p: Pick<ProposalDraft, "decision" | "label" | "quote">, items: readonly BriefItem[]): "Later" | "To be confirmed" {
+  const about = items.filter((i) => i.status === "Unclear" && inRow(i, p.decision) && (p.decision !== "other" || sameTopic(i, p)));
+  return about.length > 0 && about.every((i) => parkedKind(i) === "deferred") ? "Later" : "To be confirmed";
+}
+
 const inRow = (item: BriefItem, decision: ChecklistDecision) =>
   item.decision === decision || (decision === "online_ordering" && item.decision === "fulfilment");
 

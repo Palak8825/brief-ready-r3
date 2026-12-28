@@ -118,6 +118,11 @@ test("nothing disappears without a word: a deleted message can come back, and a 
   expect(await fits(page)).toBe(true);
   await box.fill("");
   await expect(page.locator("[data-cut]")).toHaveCount(0);
+  // Not pasted: dropped, dictated or filled in by a tool. The same line, and never a silent cut.
+  await box.fill("salon website ".repeat(400));
+  await expect(page.locator("[data-cut]")).toContainText("the end was cut off");
+  expect((await box.inputValue()).length).toBeLessThanOrEqual(4000);
+  await expect(box).toHaveValue(/ (?:salon|website)$/);
 });
 
 test("Project Checklists: a café logo, then another checklist without a new AI call", async ({ page, calls }) => {
