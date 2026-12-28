@@ -63,7 +63,7 @@ Everything here works in the [live app](https://brief-ready-r3.vercel.app). **[R
 - Every item sorted: Confirmed, Unclear, Later, Missing or Out of scope, with the client's exact words and their source (S2, V1, SS2·L3, WA·L12)
 - Quotes checked word for word in code; one that isn't in the message is rejected
 - Website, mobile app or logo checklist, detected and changeable [R3]
-- Suggestions for bakery, salon and clinic websites, always marked as suggestions [R3]
+- Ideas for nine kinds of business (bakery, salon, clinic, gym, restaurant, coaching class, boutique, photographer, real estate), always marked "not client requirements" [R3]
 - A "Ready to quote?" verdict [R3], and one count: decisions settled
 - Named days understood: "before New Year", "by Republic Day", "15 August tak" [R3]
 
@@ -182,7 +182,7 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,342 passing** |
+| Unit tests | **1,372 passing** |
 | Browser tests: 19 journeys on a desktop and a 390 px phone, and three for desktop only | **41 of 41 passing** |
 | Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **137 of 140** decisions right, **101 of 101** quotes exact. 47 of the 48 messages ran before the day's free limit |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |

@@ -18,7 +18,8 @@ import {
 import { OFFLINE } from "@/lib/api-client";
 import { CHAT_ACCEPT, EXPORT_ERRORS, exportedMessages, MAX_EXPORT_BYTES, parseWhatsAppExport, sentAt, type WhatsAppExport } from "@/lib/whatsapp-export";
 import { audioSeconds, readScreenshotBubbles, transcribeVoiceNote } from "@/lib/conversation-client";
-import { CONTACTS_HIDDEN } from "@/lib/contact-mask";
+import { HiddenContacts } from "@/components/HiddenContacts";
+import { CONTACTS_HIDDEN, hiddenContacts } from "@/lib/contact-mask";
 import { demoConversation } from "@/lib/demo-precomputed";
 import { useScreenTitle } from "@/lib/screen-title";
 import { SCREENSHOT_TYPES } from "@/lib/screenshot-limits";
@@ -412,6 +413,9 @@ export function CheckConversation({
 }) {
   const [showRepeated, setShowRepeated] = useState(false);
   useScreenTitle("Check the conversation");
+  const words = messages.map((m) => m.text).join("\n");
+  // Not on the saved example: nothing of it is sent.
+  const contacts = precomputed ? "" : hiddenContacts(words);
   const devanagari = messages.some((m) => hasDevanagari(m.text));
   const clientLines = messages.filter((m) => m.speaker === "client").length;
   const typed = messages.filter((m) => m.kind === "text").length;
@@ -600,7 +604,11 @@ export function CheckConversation({
                     />
                   </label>
                 )}
-                <p className="order-last basis-full text-[13px] text-muted">{CONTACTS_HIDDEN} in this text.</p>
+                {contacts ? (
+                  <HiddenContacts text={words} className="order-last basis-full text-[13px] font-medium text-ink" />
+                ) : (
+                  <p className="order-last basis-full text-[13px] text-muted">{CONTACTS_HIDDEN} in this text.</p>
+                )}
                 {clientLines === 0 && !busy && (
                   <p id="needs-client" role="status" className="w-full text-sm font-medium text-unclear-fg">
                     Mark at least one line as Client to analyze it.

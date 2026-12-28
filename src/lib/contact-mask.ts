@@ -12,6 +12,8 @@
 export const CONTACTS_HIDDEN = "Phone numbers and emails are hidden before analysis";
 export const CONTACTS_HIDDEN_LIMIT = "not inside screenshots or voice notes";
 
+export const CONTACTS_NOT_IN_MEDIA = "Inside screenshots and voice notes they are not hidden: the AI reads those files as they are.";
+
 /** An email address, or a UPI id ("palak@okaxis"). */
 const EMAIL = /(?<![\w.%+-])[a-z0-9][\w.%+-]*@[a-z][a-z0-9-]*(?:\.[a-z0-9-]*[a-z0-9])*/gi;
 /** A run of digits that could be a phone number: single separators only, so lists and ranges stay apart. */
@@ -43,6 +45,8 @@ export interface ContactMask {
   hide: <T>(value: T) => T;
   /** The originals put back, in every string inside the value. */
   restore: <T>(value: T) => T;
+  /** How many different ones have been hidden so far. */
+  counts: () => { phones: number; emails: number; upis: number };
 }
 
 function everyString<T>(value: T, change: (text: string) => string): T {
@@ -79,6 +83,23 @@ export function contactMask(source: unknown): ContactMask {
 
   return {
     hide: (value) => everyString(value, hideText),
+    counts: () => {
+      const found = [...standIns].map(([original, word]) => (word.startsWith("Phone") ? "phones" : /@[^@]*\./.test(original) ? "emails" : "upis"));
+      return { phones: found.filter((k) => k === "phones").length, emails: found.filter((k) => k === "emails").length, upis: found.filter((k) => k === "upis").length };
+    },
     restore: (value) => (originals.size === 0 ? value : everyString(value, restoreText)),
   };
+}
+
+/** "2 phone numbers and 1 email" in this text, counted by the same code that hides them; "" when there are none. */
+export function hiddenContacts(text: string): string {
+  const mask = contactMask(text);
+  mask.hide(text);
+  const { phones, emails, upis } = mask.counts();
+  const parts = [
+    phones && `${phones} phone number${phones === 1 ? "" : "s"}`,
+    emails && `${emails} email${emails === 1 ? "" : "s"}`,
+    upis && `${upis} UPI ID${upis === 1 ? "" : "s"}`,
+  ].filter(Boolean);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] || "");
 }

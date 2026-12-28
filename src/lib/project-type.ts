@@ -15,18 +15,19 @@ import { normalise } from "./verifyQuote";
  * website checklist is used. The freelancer can change it: that re-runs the
  * code steps (checklist and questions) only, never the AI.
  *
- * For bakery, salon and clinic websites, code adds commonly missed decisions
+ * For the websites of nine common kinds of business (bakery, salon, clinic,
+ * gym…), code adds commonly missed decisions
  * as suggestions: never the client's words, never Confirmed, and they change
  * no score until you use one.
  */
 
 export const PROJECT_TYPES = ["website", "mobile_app", "logo"] as const;
 export type ProjectType = (typeof PROJECT_TYPES)[number];
-export const BUSINESS_TYPES = ["bakery", "salon", "clinic"] as const;
+export const BUSINESS_TYPES = ["bakery", "salon", "clinic", "gym", "restaurant", "coaching", "boutique", "photographer", "real_estate"] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export const PROJECT_TYPE_NAMES: Record<ProjectType, string> = { website: "Website", mobile_app: "Mobile app", logo: "Logo" };
-export const BUSINESS_NAMES: Record<BusinessType, string> = { bakery: "Bakery", salon: "Salon", clinic: "Clinic" };
+export const BUSINESS_NAMES: Record<BusinessType, string> = { bakery: "Bakery", salon: "Salon", clinic: "Clinic", gym: "Gym", restaurant: "Restaurant", coaching: "Coaching class", boutique: "Boutique", photographer: "Photography", real_estate: "Real estate" };
 
 /** How the type was decided: a verified quote, a keyword rule, the default, or you. */
 export type DetectionSource = "quote" | "keywords" | "default" | "you";
@@ -67,6 +68,13 @@ const BUSINESS_KEYWORDS: Record<BusinessType, RegExp> = {
   bakery: /\b(?:bakery|bakeries|bake\s*shop|cake\s*shop|patisserie|home\s*baker|bakers?)\b/i,
   salon: /\b(?:salons?|parlou?rs?|beauty\s+studio|barber(?:shop|s)?|hair\s*dressers?|nail\s+studio|spa)\b/i,
   clinic: /\b(?:clinics?|polyclinic|dental|dentists?|doctors?|physio(?:therapy)?|diagnostic\s+cent(?:re|er)|hospital)\b/i,
+  gym: /\b(?:gyms?|fitness\s+(?:studio|cent(?:re|er)|club)|cross\s?fit)\b/i,
+  restaurant: /\b(?:restaurants?|dhaba|bistro|cloud\s+kitchen|caf[eé]s?(?![\p{L}]))/iu,
+  coaching: /\b(?:coaching\s+(?:class(?:es)?|cent(?:re|er)|institute|business)|tuitions?|tutors?|tutoring|tutorials?\s+cent(?:re|er))\b/i,
+  boutique: /\b(?:boutiques?|clothing\s+(?:store|shop|brand|line)|(?:saree|sari|garments?|fashion)\s+(?:store|shop|brand))\b/i,
+  // Their own trade, not "a photographer will send the photos".
+  photographer: /\bphotography\s+(?:business|studio|web\s?site|site|portfolio)\b|\b(?:web\s?site|site|portfolio)\s+for\s+(?:(?:a|an|my|our)\s+)?(?:\w+\s+)?photograph(?:er|y)\b|\b(?:i['’]?m|i\s+am|main)\s+(?:an?\s+)?(?:\w+\s+)?photographer\b/i,
+  real_estate: /\b(?:real[\s-]?estate|property\s+dealers?|realtors?|estate\s+agen(?:t|ts|cy)|builders?\s+and\s+developers?)\b/i,
 };
 
 /** The client's own lines: the freelancer's chat lines are never evidence. */
@@ -116,7 +124,7 @@ export function detectProjectType(output: Pick<ModelOutput, "projectType">, sent
   );
 }
 
-/** Websites only: a bakery, salon or clinic, from a verified quote or a keyword. Never guessed from nothing. */
+/** Websites only: one of BUSINESS_TYPES, from a verified quote or a keyword. Never guessed from nothing. */
 export function detectBusiness(output: Pick<ModelOutput, "businessType">, sentences: readonly Sentence[], project: ProjectType): BusinessInfo | null {
   if (project !== "website") return null;
   return verified(output.businessType, BUSINESS_TYPES, sentences) ?? keywordHit(BUSINESS_KEYWORDS, BUSINESS_TYPES, sentences);
@@ -206,6 +214,8 @@ export interface Suggestion {
   label: string;
   /** What you would settle it as when you use it: your words, never the client's. */
   value: string;
+  /** The client already spoke about this: it is theirs, so it is no longer an idea of ours. */
+  covers?: RegExp;
   /** The question to ask instead, if you prefer. */
   question: string;
   /** "pages": the suggested pages; settles the Pages decision when used. "style": a design direction; settles the style row. */
@@ -217,22 +227,64 @@ export interface Suggestion {
 export const BUSINESS_SUGGESTIONS: Record<BusinessType, Suggestion[]> = {
   bakery: [
     { id: "bakery:menu", kind: "decision", label: "Menu and price updates", value: "You update the menu and prices yourself from a simple admin page", question: "Who will update the menu and prices on the site, and how often?" },
-    { id: "bakery:cutoff", kind: "decision", label: "Order cut-off time", value: "Orders close 24 hours before pickup", question: "What is the latest time customers can order for the next day?" },
-    { id: "bakery:fulfilment", kind: "decision", label: "Delivery or pickup only", value: "Pickup only to start", question: "Will you offer delivery, or pickup only?" },
-    { id: "bakery:custom", kind: "decision", label: "Custom cake orders", value: "Custom cakes through an enquiry form", question: "Do you take custom cake orders through the site?" },
+    { id: "bakery:cutoff", covers: /\bcut[\s-]?off\b|\bhours?\s+(?:before|in\s+advance)\b|\bone\s+day\s+before\b/i, kind: "decision", label: "Order cut-off time", value: "Orders close 24 hours before pickup", question: "What is the latest time customers can order for the next day?" },
+    { id: "bakery:fulfilment", covers: /\bpick[\s-]?up\b|\bdeliver/i, kind: "decision", label: "Delivery or pickup only", value: "Pickup only to start", question: "Will you offer delivery, or pickup only?" },
+    { id: "bakery:custom", covers: /\bcustom/i, kind: "decision", label: "Custom cake orders", value: "Custom cakes through an enquiry form", question: "Do you take custom cake orders through the site?" },
     { id: "bakery:pages", kind: "pages", label: "Suggested pages", value: "Home, Menu, Order, Contact", question: "Which pages should the site have?" },
   ],
   salon: [
-    { id: "salon:slots", kind: "decision", label: "Booking slots and staff", value: "Customers pick a service, a stylist and a free time slot", question: "Should customers book a specific stylist and time slot online?" },
-    { id: "salon:cancellation", kind: "decision", label: "Cancellation policy", value: "Free cancellation up to 24 hours before the appointment", question: "What is your cancellation policy for bookings?" },
-    { id: "salon:prices", kind: "decision", label: "Service price list", value: "The full service list with prices on the site", question: "Should the site show your full list of services with prices?" },
+    { id: "salon:slots", covers: /\bstylists?\b|\bstaff\b|\bslots?\b/i, kind: "decision", label: "Booking slots and staff", value: "Customers pick a service, a stylist and a free time slot", question: "Should customers book a specific stylist and time slot online?" },
+    { id: "salon:cancellation", covers: /\bcancel/i, kind: "decision", label: "Cancellation policy", value: "Free cancellation up to 24 hours before the appointment", question: "What is your cancellation policy for bookings?" },
+    { id: "salon:prices", covers: /\bprices?\b|\bprice\s+list\b|\brates\b/i, kind: "decision", label: "Service price list", value: "The full service list with prices on the site", question: "Should the site show your full list of services with prices?" },
     { id: "salon:pages", kind: "pages", label: "Suggested pages", value: "Home, Services and prices, Book an appointment, Team, Contact", question: "Which pages should the site have?" },
   ],
   clinic: [
     { id: "clinic:appointments", kind: "decision", label: "Appointment booking rules", value: "Patients request a slot online; the clinic confirms by phone", question: "Should patients book appointments online, and who confirms them?" },
-    { id: "clinic:doctors", kind: "decision", label: "Doctor profiles", value: "A profile for each doctor with qualifications and timings", question: "Should the site show each doctor’s profile and timings?" },
-    { id: "clinic:patient-data", kind: "decision", label: "Patient data handling", value: "No medical records collected through the site", question: "Will the site collect any patient details? If so, who can see them?" },
+    { id: "clinic:doctors", covers: /\bdoctors?\W+(?:\w+\s+)?(?:profiles?|pages?|details?|list|timings?)\b/i, kind: "decision", label: "Doctor profiles", value: "A profile for each doctor with qualifications and timings", question: "Should the site show each doctor’s profile and timings?" },
+    { id: "clinic:patient-data", covers: /\b(?:patient|medical)\s+(?:data|records?|details)\b/i, kind: "decision", label: "Patient data handling", value: "No medical records collected through the site", question: "Will the site collect any patient details? If so, who can see them?" },
     { id: "clinic:pages", kind: "pages", label: "Suggested pages", value: "Home, Doctors, Services, Book an appointment, Contact", question: "Which pages should the site have?" },
+  ],
+  gym: [
+    { id: "gym:plans", covers: /\bmembership|\bplans?\b|\bprices?\b|\bfees?\b/i, kind: "decision", label: "Membership plans and prices", value: "All membership plans with prices on the site", question: "Should the site show your membership plans with prices?" },
+    { id: "gym:timetable", covers: /\btime\s?table\b|\bschedule\b/i, kind: "decision", label: "Class timetable", value: "A weekly class timetable you update yourself", question: "Do you run classes? Who will keep the timetable up to date?" },
+    { id: "gym:trial", covers: /\btrial\b/i, kind: "decision", label: "Free trial", value: "A form to ask for a free trial day", question: "Do you offer a free trial? Should people ask for it on the site?" },
+    { id: "gym:trainers", covers: /\btrainers?\b/i, kind: "decision", label: "Trainer profiles", value: "A photo and short profile for each trainer", question: "Should the site introduce your trainers?" },
+    { id: "gym:pages", kind: "pages", label: "Suggested pages", value: "Home, Membership, Classes, Trainers, Contact", question: "Which pages should the site have?" },
+  ],
+  restaurant: [
+    { id: "restaurant:menu", covers: /\bupdates?\b.*\bmenu\b|\bmenu\b.*\bupdate/i, kind: "decision", label: "Menu and price updates", value: "You update the menu and prices yourself from a simple admin page", question: "Who will update the menu and prices, and how often?" },
+    { id: "restaurant:tables", covers: /\btables?\b|\breserv/i, kind: "decision", label: "Table booking", value: "A table request form; the restaurant confirms by phone", question: "Should guests book a table on the site, and who confirms it?" },
+    { id: "restaurant:delivery", covers: /\bdeliver|\bswiggy\b|\bzomato\b/i, kind: "decision", label: "Home delivery", value: "Links to your Swiggy and Zomato pages", question: "Do you deliver yourself, or through Swiggy or Zomato?" },
+    { id: "restaurant:hours", covers: /\b(?:opening\s+)?(?:hours|timings?)\b/i, kind: "decision", label: "Opening hours and holidays", value: "Opening hours on every page, with a line for holidays", question: "What are your opening hours, and which days are you closed?" },
+    { id: "restaurant:pages", kind: "pages", label: "Suggested pages", value: "Home, Menu, Gallery, Contact", question: "Which pages should the site have?" },
+  ],
+  coaching: [
+    { id: "coaching:batches", covers: /\bbatch|\btimings?\b/i, kind: "decision", label: "Batches and timings", value: "A list of batches with subject, timing and seats left", question: "Should the site list your batches with their timings?" },
+    { id: "coaching:demo", covers: /\b(?:demo|trial)\b/i, kind: "decision", label: "Demo class", value: "A form to book a free demo class", question: "Do you offer a demo class? Should students book it on the site?" },
+    { id: "coaching:fees", covers: /\bfees?\b/i, kind: "decision", label: "Fees on the site", value: "Fees shared after an enquiry, not shown on the site", question: "Should fees be shown on the site, or shared after an enquiry?" },
+    { id: "coaching:results", covers: /\bresults?\b|\btoppers?\b/i, kind: "decision", label: "Student results", value: "Results and photos only with the student’s or parent’s permission", question: "Do you want to show past results? Do you have the students’ permission?" },
+    { id: "coaching:pages", kind: "pages", label: "Suggested pages", value: "Home, Courses, Teachers, Results, Contact", question: "Which pages should the site have?" },
+  ],
+  boutique: [
+    { id: "boutique:selling", covers: /\bsell\b|\bbuy\b|\border|\bonline\s+(?:store|shop)\b|\bcatalogue?\b/i, kind: "decision", label: "Sell online or show a catalogue", value: "A catalogue to start; customers order on WhatsApp", question: "Should customers buy on the site, or see the collection and message you?" },
+    { id: "boutique:sizes", covers: /\bsiz(?:e|es|ing)\b/i, kind: "decision", label: "Size guide", value: "One size chart, linked from every item", question: "Do you have a size chart to show with your clothes?" },
+    { id: "boutique:returns", covers: /\breturns?\b|\bexchange|\brefund/i, kind: "decision", label: "Returns and exchanges", value: "Exchange within 7 days, no refunds on sale items", question: "What is your return and exchange policy?" },
+    { id: "boutique:stock", covers: /\bstock\b|\bnew\s+arrivals?\b/i, kind: "decision", label: "New stock updates", value: "You add new items yourself from a simple admin page", question: "How often does new stock arrive, and who will add it to the site?" },
+    { id: "boutique:pages", kind: "pages", label: "Suggested pages", value: "Home, Collection, About, Contact", question: "Which pages should the site have?" },
+  ],
+  photographer: [
+    { id: "photographer:albums", covers: /\b(?:wedding|portrait|product|event)s?\b|\bcategor|\balbums?\b/i, kind: "decision", label: "Portfolio by type of work", value: "Separate albums for each kind of shoot, 15 to 20 best photos in each", question: "Which kinds of shoots should the portfolio show?" },
+    { id: "photographer:packages", covers: /\bpackages?\b|\bprices?\b|\brates?\b/i, kind: "decision", label: "Packages and prices", value: "Starting prices for each package", question: "Should the site show your packages with starting prices?" },
+    { id: "photographer:enquiry", covers: /\benquir|\binquir|\bbook/i, kind: "decision", label: "Date enquiry form", value: "A form asking for the date, place and type of shoot", question: "What should people tell you when they ask for a date?" },
+    { id: "photographer:permission", covers: /\bpermission\b|\bconsent\b/i, kind: "decision", label: "Permission to show photos", value: "Only photos the people in them have agreed to share", question: "Do your clients agree to their photos being shown on the site?" },
+    { id: "photographer:pages", kind: "pages", label: "Suggested pages", value: "Home, Portfolio, Packages, About, Contact", question: "Which pages should the site have?" },
+  ],
+  real_estate: [
+    { id: "real_estate:listings", covers: /\badd\b.*\b(?:propert|listing)|\bupdate/i, kind: "decision", label: "Who updates the listings", value: "You add and remove properties yourself from a simple admin page", question: "Who will add new properties and take down the sold ones?" },
+    { id: "real_estate:filters", covers: /\bfilters?\b|\bsearch\b/i, kind: "decision", label: "Search and filters", value: "Filter by area, budget and number of rooms", question: "How should buyers search: by area, budget, number of rooms?" },
+    { id: "real_estate:visits", covers: /\bvisits?\b|\benquir|\binquir/i, kind: "decision", label: "Site visit requests", value: "A form on each property to ask for a visit", question: "Should buyers ask for a site visit from the property’s page? Who gets the request?" },
+    { id: "real_estate:rera", covers: /\brera\b/i, kind: "decision", label: "RERA numbers", value: "The RERA registration number on every project that has one", question: "Do your projects have RERA registration numbers to show?" },
+    { id: "real_estate:pages", kind: "pages", label: "Suggested pages", value: "Home, Properties, About, Contact", question: "Which pages should the site have?" },
   ],
 };
 
@@ -253,7 +305,7 @@ export const APP_SUGGESTIONS: Suggestion[] = [
   { id: "app:updates", kind: "decision", label: "Who publishes updates", value: "You publish updates; the client sends changes once a month", question: "After launch, who will ask for and approve updates?" },
 ];
 
-/** Suggestions for the brief: a website's business (bakery, salon, clinic), or a logo's or app's commonly missed decisions. */
+/** Suggestions for the brief: those for a website's kind of business, or a logo's or app's commonly missed decisions. */
 export function suggestionsFor(project: ProjectType, business: BusinessInfo | null | undefined): Suggestion[] {
   if (project === "logo") return LOGO_SUGGESTIONS;
   if (project === "mobile_app") return APP_SUGGESTIONS;

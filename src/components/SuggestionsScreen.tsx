@@ -5,7 +5,7 @@ import { btnMuted, btnQuiet, btnSecondary, card, pageTitle, Pill } from "@/compo
 import type { BriefEdits, EditAction } from "@/lib/brief-doc";
 import type { DesignDirection } from "@/lib/design-directions";
 import { BUSINESS_NAMES, typeOf, type ProjectType, type Suggestion } from "@/lib/project-type";
-import { allSuggestions, openSuggestions, SUGGESTION_DETAIL, usedSuggestions } from "@/lib/suggestions";
+import { allSuggestions, coveredByClient, openSuggestions, SUGGESTION_DETAIL, usedSuggestions } from "@/lib/suggestions";
 import type { AnalyzeResponse } from "@/lib/types";
 
 /** "Commonly missed for a bakery website" / "… in logo jobs" / "… in app projects". */
@@ -36,7 +36,7 @@ export function SuggestionsScreen({
   const open = new Set(openSuggestions(result, edits).map((s) => s.id));
   const used = usedSuggestions(result, edits);
   const directions = all.filter((s): s is Suggestion & { design: DesignDirection } => s.kind === "style" && !!s.design);
-  const common = all.filter((s) => s.kind !== "style");
+  const common = all.filter((s) => s.kind !== "style" && (edits.suggestions?.[s.id] || !coveredByClient(s, result.items)));
   const styleRow = result.checklist.find((r) => r.decision === "visual_style");
   const clientStyle = styleRow?.state === "Settled" ? result.items.find((i) => styleRow.itemIds.includes(i.id))?.quote : undefined;
   const type = typeOf(result);

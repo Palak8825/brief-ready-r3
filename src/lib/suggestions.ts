@@ -1,7 +1,7 @@
 import { buildChecklist, type ChecklistDecision } from "./checklist";
 import type { BriefEdits } from "./brief-doc";
 import { designDirectionsFor, directionValue } from "./design-directions";
-import { detectionReason, suggestionsFor, typeOf, type ProjectType, type Suggestion } from "./project-type";
+import { BUSINESS_NAMES, detectionReason, suggestionsFor, typeOf, type ProjectType, type Suggestion } from "./project-type";
 import { buildQuestions } from "./questions";
 import type { AnalyzeResponse } from "./types";
 
@@ -14,8 +14,15 @@ import type { AnalyzeResponse } from "./types";
 /** Shown wherever a used suggestion appears: it is yours, suggested by code. */
 export const SUGGESTION_DETAIL = "suggested by BriefReady, not the client’s words";
 
+/** "Ideas for a clinic website · not client requirements": over the few shown on Review. */
+export function ideasHeading(analysis: Pick<AnalyzeResponse, "projectType" | "business">): string {
+  const type = typeOf(analysis);
+  const what = type === "logo" ? "logo" : type === "mobile_app" ? "mobile app" : analysis.business ? `${BUSINESS_NAMES[analysis.business.type].toLowerCase()} website` : "website";
+  return `Ideas for a ${what} · not client requirements`;
+}
+
 /** What allSuggestions reads: the client's lines (for the design direction), the type, the business and the checklist. */
-type SuggestionSource = Pick<AnalyzeResponse, "checklist" | "projectType" | "business"> & { sentences: readonly AnalyzeResponse["sentences"][number][] };
+type SuggestionSource = Pick<AnalyzeResponse, "checklist" | "projectType" | "business"> & { sentences: readonly AnalyzeResponse["sentences"][number][]; items?: AnalyzeResponse["items"] };
 
 /** Design directions as suggestions: palette, fonts and layout to propose; settles the style row when used. */
 function designSuggestions(analysis: SuggestionSource): Suggestion[] {
@@ -60,6 +67,10 @@ export function usedSuggestions(analysis: SuggestionSource, edits: Pick<BriefEdi
 
 const settledRow = (analysis: SuggestionSource, decision: string) => analysis.checklist.some((r) => r.decision === decision && r.state === "Settled");
 
+/** The client already asked for it, or ruled it out, in a line of their own: then it is theirs, not our idea. */
+export const coveredByClient = (s: Suggestion, items: AnalyzeResponse["items"] = []): boolean =>
+  !!s.covers && items.some((i) => i.status !== "Rejected" && i.status !== "Superseded" && s.covers!.test(`${i.label} ${i.quote}`));
+
 /**
  * Still offered: neither used nor dismissed. A pages suggestion only while
  * Pages is unsettled; design directions only while the style is unsettled
@@ -69,7 +80,7 @@ export function openSuggestions(analysis: SuggestionSource, edits: Pick<BriefEdi
   const all = allSuggestions(analysis);
   const styleUsed = all.some((s) => s.kind === "style" && edits.suggestions?.[s.id] === "used");
   return all.filter((s) => {
-    if (edits.suggestions?.[s.id]) return false;
+    if (edits.suggestions?.[s.id] || coveredByClient(s, analysis.items)) return false;
     if (s.kind === "pages") return !settledRow(analysis, "pages");
     if (s.kind === "style") return !styleUsed && !settledRow(analysis, "visual_style");
     return true;

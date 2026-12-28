@@ -146,10 +146,10 @@ export function splitRequest(text: string, you: string | null = null): { sentenc
 
 /** Answer words that mean nothing without the question before them. */
 const ANSWER =
-  /^(?:yes(?: please)?|yeah|yep|no(?: thanks)?|nope|ok|okay|sure|both|neither|none|either|(?:the )?(?:first|second|third|last|other) one|that one|this one|both (?:are )?(?:fine|ok|okay)|either (?:is )?(?:fine|ok|okay)|either one|dono|dono (?:chalega|chahiye|theek hai|thik hai|chalenge))$/;
+  /^(?:yes(?: please)?|yeah|yep|no(?: thanks)?|nope|ok|okay|sure|(?:yes |haan )?both|both (?:please|chahiye)|neither|none|either|(?:the )?(?:first|second|third|last|other) one|that one|this one|both (?:are )?(?:fine|ok|okay)|either (?:is )?(?:fine|ok|okay)|either one|(?:yes |haan |ji )?dono|dono (?:please|chalega|chahiye|theek hai|thik hai|chalenge))$/;
 
 /** "Both", "dono", "either (is fine)": every option the question offered. */
-const BOTH = /^(?:both|either|both (?:are )?(?:fine|ok|okay)|either (?:is )?(?:fine|ok|okay)|either one|dono|dono (?:chalega|chahiye|theek hai|thik hai|chalenge))$/;
+const BOTH = /^(?:(?:yes |haan )?both|both (?:please|chahiye)|either|both (?:are )?(?:fine|ok|okay)|either (?:is )?(?:fine|ok|okay)|either one|(?:yes |haan |ji )?dono|dono (?:please|chalega|chahiye|theek hai|thik hai|chalenge))$/;
 
 const plainWords = (text: string) =>
   text

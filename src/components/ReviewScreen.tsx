@@ -23,6 +23,7 @@ import { evidenceCheck, type CheckPart } from "@/lib/evidence-check";
 import { wordsOf } from "@/lib/one-item";
 import { readiness, type Readiness } from "@/lib/readiness";
 import { emailSubject } from "@/lib/confirmation";
+import { HiddenContacts } from "@/components/HiddenContacts";
 import { PRECOMPUTED_LABEL } from "@/lib/precomputed-label";
 import { typeDecisionName, typeOf } from "@/lib/project-type";
 import { findContradictions, passagesOf, type Proposal, type ReplyAction } from "@/lib/reply";
@@ -31,7 +32,7 @@ import { limitWord } from "@/lib/launch-range";
 import { itemSources, NAMED_DAY_REASON, parkedKind, type BriefItem } from "@/lib/status";
 import { DecideForm } from "@/components/DecideForm";
 import { isLeftToYou } from "@/lib/decide";
-import { openSuggestions, suggestedValue, suggestionCount } from "@/lib/suggestions";
+import { openSuggestions, suggestedValue, ideasHeading, suggestionCount } from "@/lib/suggestions";
 import type { AnalyzeResponse } from "@/lib/types";
 
 type Dispatch = (action: EditAction) => void;
@@ -974,12 +975,12 @@ function SuggestedBlock({ result, edits, dispatch, onOpen }: { result: AnalyzeRe
   if (count === 0) return null;
   const shown = openSuggestions(result, edits)
     .filter((s) => s.kind !== "style")
-    .slice(0, 2);
+    .slice(0, 3);
   return (
     <section data-suggested aria-labelledby="suggested-heading" className="flex flex-col gap-1 rounded-xl border border-dashed border-line-strong px-4 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="suggested-heading" className="text-[15px] font-semibold text-ink">
-          Suggested by BriefReady · not client requirements <span className="font-normal text-muted">{count}</span>
+          {ideasHeading(result)} <span className="font-normal text-muted">{count}</span>
         </h2>
       </div>
       {shown.map((s) => (
@@ -1160,8 +1161,8 @@ export function ReviewScreen({
                 {message}
                 {conflicts}
                 <SortedList result={result} />
-                <SendToClient doc={doc} result={result} dispatch={dispatch} ways={next} />
                 {suggested}
+                <SendToClient doc={doc} result={result} dispatch={dispatch} ways={next} />
               </WithPanel>
             </>
           ) : (
@@ -1201,6 +1202,7 @@ export function ReviewScreen({
               {notices}
               {message}
               <SortedList result={result} />
+              {suggested}
             </div>
             <div className="flex min-w-0 flex-col gap-4 roomy:col-start-2 roomy:row-span-2 roomy:row-start-1">
               {conflicts}
@@ -1208,7 +1210,6 @@ export function ReviewScreen({
               {next}
               <SendToClient doc={doc} result={result} dispatch={dispatch} />
             </div>
-            {suggested}
           </div>
             </>
           )}
@@ -1217,6 +1218,7 @@ export function ReviewScreen({
           <footer className="text-[11px] text-muted">
             <details data-technical>
               <summary className="inline-flex min-h-11 cursor-pointer items-center underline-offset-4 hover:underline pointer-fine:min-h-7">Details</summary>
+            {!result.meta.precomputed && <HiddenContacts text={result.sentences.map((s) => s.text).join("\n")} />}
             {result.meta.quick ? (
               <>Quick check: keyword and date rules in this browser, no AI.</>
             ) : result.meta.precomputed ? (

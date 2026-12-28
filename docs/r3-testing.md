@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,342 tests pass** (75 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,372 tests pass** (76 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -17,7 +17,8 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | New screens | `src/lib/r3-ui.test.ts` | 22 |
 | First fixes | `src/lib/r3-0-basics.test.ts` | 12 |
 | Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 64 |
-| Corrections by topic, "Both" after a greeting, one page's own date | `src/lib/r3-corrections.test.ts` | 35 |
+| Corrections by topic, "Both" after a greeting, one page's own date | `src/lib/r3-corrections.test.ts` | 38 |
+| Ideas for nine kinds of business, what is hidden, "later" in the quick check | `src/lib/r3-ideas.test.ts` | 27 |
 | Stages and header, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 16 |
 | Compact Review: one bar, the panel, the info line | `src/components/compact-review.test.ts` | 5 |
 | The brief in the address, and "Continue" | `src/lib/brief-address.test.ts` | 3 |
