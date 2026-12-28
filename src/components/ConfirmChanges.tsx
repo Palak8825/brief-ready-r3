@@ -3,6 +3,7 @@
 import { Check, Clock, Pencil, type Icon } from "@/components/icons";
 import { Pill, type Tone } from "@/components/ui";
 import { dayOf, extraDays, rupees, type ChangeKind, type ConfirmPayload, type LinkChange, type Mark } from "@/lib/confirm-link";
+import { shownValue } from "@/lib/shown-value";
 
 /** The client's page after the agreement: what is new, beside what they agreed to, and the brief under it. */
 
@@ -17,7 +18,6 @@ type Marks = Record<string, Mark | undefined>;
 
 function ChangeCard({ c, mark, onMark }: { c: LinkChange; mark: Mark | undefined; onMark: (m: Mark | undefined) => void }) {
   const what = WHAT[c.kind] ?? WHAT.new;
-  const n = c.id.slice(1);
   const choice = (kind: "confirm" | "unsure", Icon: typeof Check, label: string, on: string) => (
     <button
       type="button"
@@ -33,7 +33,7 @@ function ChangeCard({ c, mark, onMark }: { c: LinkChange; mark: Mark | undefined
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <Pill tone={what.tone} icon={what.icon}>{what.pill}</Pill>
         <h3 className="min-w-0 text-[17px] font-semibold text-ink">
-          Change {n} · {c.label}
+          {c.label}
         </h3>
       </div>
       {/* New: there is nothing of theirs to put beside it. */}
@@ -63,7 +63,7 @@ function ChangeCard({ c, mark, onMark }: { c: LinkChange; mark: Mark | undefined
         </div>
       </dl>
       {c.note && <p className="text-[15px] text-body">{c.note}</p>}
-      <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={`Change ${n}: ${c.label}`}>
+      <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={`Your answer: ${c.label}`}>
         {choice("confirm", Check, "Approve", "border-ok-dot bg-ok-dot text-white")}
         {choice("unsure", Clock, "Not now", "border-missing-fg bg-missing-fg text-white")}
       </div>
@@ -104,7 +104,7 @@ export function AgreedBrief({ payload }: { payload: ConfirmPayload }) {
               {i.status === "OutOfScope" ? "Not included: " : ""}
               {i.label}
             </span>
-            {i.value && i.value !== i.label && i.value !== i.quote && <span className="text-body">{i.value}</span>}
+            {i.value && i.value !== i.label && i.value !== i.quote && <span className="text-body">{i.status === "Added" ? i.value : shownValue(i.label, i.value)}</span>}
             {i.quote && <span className="text-sm text-muted">You said: “{i.quote}”</span>}
           </li>
         ))}

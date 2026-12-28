@@ -41,7 +41,7 @@ export function recordLine(r: ConfirmReplyRecord, replies: Pick<ReplyState, "pro
   return `${verb} v${r.version} on ${formatDayTime(r.receivedAt)} · ${parts.join(", ")}`;
 }
 
-/** What follows "Agreed" in the stamp: "Meera", "28 Dec 2026", "6 of 6 confirmed". The name only when the client typed one. */
+/** What follows "Agreed" in the stamp: "Meera", "28 Dec 2026", "6 of 6 points agreed". The name only when the client typed one. */
 export function agreedParts(state: ConfirmationState | undefined): string[] {
   const last = state?.replies.at(-1);
   if (!last) return ["by the client"];

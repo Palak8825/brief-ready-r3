@@ -1,7 +1,7 @@
 /** The Agreed stamp. No imports: the client's page, which opens on a phone, uses it too. */
 
-/** "6 of 6 confirmed", and what they changed: "5 of 6 confirmed, 1 changed". */
-export const confirmedCount = (confirmed: number, total: number, changed = 0) => `${confirmed} of ${total} confirmed${changed ? `, ${changed} changed` : ""}`;
+/** The same words as the agreement record: "6 of 6 points agreed", "5 of 6 points agreed, 1 changed". */
+export const confirmedCount = (confirmed: number, total: number, changed = 0) => `${confirmed} of ${total} points agreed${changed ? `, ${changed} changed` : ""}`;
 
 /** Briefs whose stamp has already landed once: it is animated only the first time. */
 export const STAMPED_KEY = "briefready:stamped";

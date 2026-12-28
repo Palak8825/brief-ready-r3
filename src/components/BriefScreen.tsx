@@ -18,6 +18,7 @@ import {
   HOW_DECIDED,
   lineEvidence,
   NO_VALUE,
+  rowValueShown,
   noAdditions,
   preparedBy,
   OPEN_TOPICS,
@@ -473,7 +474,7 @@ function LineRow({ l, dispatch, checkable = false, strike = false }: { l: Docume
         {(evidence || line.sources.length > 0) && (
           <p className="text-sm text-muted">
             {evidence} <Sources sources={line.sources} replaces={line.replaces} />
-            {line.clarified && <span className="ml-2 text-xs text-ink">Clarified in reply</span>}
+            {(l.change || line.clarified) && <span className="ml-2 text-xs text-ink">{l.change ?? "Clarified in reply"}</span>}
           </p>
         )}
       </div>
@@ -498,10 +499,10 @@ const rowDetail = (r: DecisionRow) => decisionDetail(r).slice(r.status.length).r
 function DecisionValue({ r, dispatch }: { r: DecisionRow; dispatch: Dispatch }) {
   const className = `text-[15px] ${r.value ? "text-ink" : "text-muted"}`;
   return r.yours ? (
-    <span className={className}>{r.value ?? NO_VALUE}</span>
+    <span className={className}>{rowValueShown(r) ?? NO_VALUE}</span>
   ) : (
     <EditableText
-      value={r.value ?? NO_VALUE}
+      value={rowValueShown(r) ?? NO_VALUE}
       editValue={r.value ?? ""}
       label={`Set ${r.name}`}
       onSave={(text) => dispatch({ type: "setDecision", decision: r.key, text, original: r.original })}
@@ -821,7 +822,7 @@ function ChangesSection({ table }: { table: ChangeTable }) {
             <tr key={r.n} role="row" className="max-sm:block max-sm:border-b max-sm:border-line-soft max-sm:py-3 print:break-inside-avoid">
               <th role="rowheader" scope="row" className={`${td} text-left font-normal text-body`}>
                 <span className="font-medium text-ink">
-                  {r.n}. {r.label}
+                  {r.label}
                 </span>
                 <span className="block text-sm text-muted">
                   “{r.words}” <span className="text-xs">({r.source})</span>

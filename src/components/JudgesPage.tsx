@@ -318,7 +318,7 @@ function ChapterSection({ n, act, heading, ticked, onTick, children }: ChapterPr
   return (
     <section id={`chapter-${n}`} data-chapter={n} aria-labelledby="chapter-heading" className="flex scroll-mt-[74px] lg:scroll-mt-[62px] flex-col gap-3">
       <div className={`${both ? `${wideColumn} flex-wrap items-baseline gap-x-4` : `${column} flex-col gap-1`} flex`}>
-        <h2 id="chapter-heading" ref={heading} tabIndex={-1} className="flex items-baseline gap-3 text-[22px] font-semibold text-ink outline-none">
+        <h2 id="chapter-heading" ref={heading} tabIndex={-1} className="flex items-baseline gap-3 text-[22px] font-semibold text-ink outline-none!">
           <span className="font-serif text-[34px] leading-none font-normal">{n}</span>
           {act.title}
         </h2>

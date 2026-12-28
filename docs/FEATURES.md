@@ -165,7 +165,7 @@ The tests and the trust run were made on this repository. The attack test was ru
 
 | Check | What it measures | Result |
 |---|---|---|
-| Automated tests | Status rules, quote checks, checklists, questions, reply matching, conversations, brief document, sign-off link, screens, model fallback | **1,200+ tests passing** |
+| Automated tests | Status rules, quote checks, checklists, questions, reply matching, conversations, brief document, sign-off link, screens, model fallback | **1,400+ tests passing** |
 | Browser tests | 26 journeys in a real browser, each on desktop and on a 390 px phone, and three for desktop only, with scripted AI answers | **55 of 55 passing** |
 | Trust run | 48 labelled client messages through the real pipeline with the live AI ([results](eval/results.md), and `/trust` in the app) | **140 of 149 decisions right, 92 of 92 quotes exact**, 1 item Confirmed too soon (fixed afterwards, not yet rerun) |
 | Invented confirmations | Items marked Confirmed that the client never settled, across those 48 messages | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
@@ -182,16 +182,17 @@ It holds by design, not by luck: quotes are checked in code, statuses are set by
 
 ### Phone speed
 
-PageSpeed Insights on the live site, 27 December 2026, mobile (emulated Moto G Power, slow 4G), middle of the runs:
+PageSpeed Insights on the live site, 28 December 2026, mobile (emulated phone, slow 4G), one run each:
 
-| Page | Performance | Accessibility | Best practices | SEO | First paint | Largest paint | Blocking time | Layout shift |
-|---|---|---|---|---|---|---|---|---|
-| Landing (`/`) | **100** (100, 96, 100) | 100 | 100 | 100 | 0.9 s | 0.9 s | 0 ms | 0 |
-| Sign-off demo (`/?demo=confirmation`) | **95** (95, 95) | 100 | 100 | 100 | 0.9 s | 2.9 s | 0 ms | 0 |
+| Page | Performance | Accessibility | Best practices | SEO |
+|---|---|---|---|---|
+| Landing (`/`) | **100** | 100 | 100 | 100 |
+| Sign-off demo (`/?demo=confirmation`) | **93** | 100 | 100 | 100 |
+| Client's page (`/confirm#sample`) | **100** | 100 | 100 | 60: not indexed on purpose; client pages are private |
 
-The sign-off demo's row is from 22:51 to 22:52 IST that day; the landing page's is from earlier the same day.
+The sign-off demo was measured at 16:21 IST; its largest paint took 3.1 s. The client's page was measured before that day's last features (chat bubbles, "Not included in this agreement") went live, the other two after.
 
-On 28 December, after more features went live, PageSpeed Insights could not open any site we tried, so we ran Lighthouse from our own busy PC against the live site (phone, middle of three runs): landing **92** (91 to 94), sign-off demo **76** (72 to 83), and 100 for accessibility, best practices and SEO on both. A busy PC scores lower than PageSpeed, so the two sets can't be compared directly.
+The day before, 27 December: landing **100** (100, 96, 100) and sign-off demo **95** (95, 95), with a largest paint of 0.9 s and 2.9 s, no blocking time and no layout shift.
 
 ## Tech stack
 
@@ -205,7 +206,7 @@ On 28 December, after more features went live, PageSpeed Insights could not open
 | Dates | chrono-node ("15 January", "end of January", "in about 10 days") |
 | Guided tour | driver.js |
 | Storage | Briefs: browser localStorage, no login. Client replies to a sign-off link: Upstash Redis over REST, deleted after 7 days |
-| Tests & CI | Vitest (1,200+ tests), Playwright (26 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
+| Tests & CI | Vitest (1,400+ tests), Playwright (26 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
 | Hosting | Vercel |
 
 ## Features in more detail

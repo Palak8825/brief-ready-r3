@@ -1,3 +1,4 @@
+import { lowerFirst } from "./shown-value";
 import type { DecisionKey, DecisionRow } from "./brief-document";
 import { formatDay } from "./briefs";
 import type { ConfirmationState } from "./confirmation";
@@ -51,7 +52,6 @@ export interface TimelineInput {
 
 const decisionOf = (key: DecisionKey) => (key === "fulfilment" ? "fulfilment" : key);
 const inRow = (decision: string, key: DecisionKey) => decision === decisionOf(key) || (key === "online_ordering" && decision === "fulfilment") || (key === "fulfilment" && decision === "online_ordering");
-const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 const isDate = (r: string) => r.startsWith(`${NAMED_DAY_REASON}: `) || r.startsWith(`${NEW_YEAR_REASON}: `);
 
 /** Why the words were not enough on their own ("vague", "tentative"), without the bookkeeping codes. */

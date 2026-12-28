@@ -138,7 +138,7 @@ const REASON_RULES: ReasonRule[] = [
   { match: /^corrected by the client in ([SR]\d+)$/, label: (m) => `Corrected by the client in ${m[1]}` },
   { match: /^clarified by the client in (R\d+)$/, label: (m) => `Clarified by the client in ${m[1]}` },
   { match: /^updated by the client in (R\d+)$/, label: (m) => `Updated by the client in ${m[1]}` },
-  { match: /^agreed as change(?: (\d+))?$/, label: (m) => (m[1] ? `Agreed as change ${m[1]}` : "Agreed as a change") },
+  { match: /^agreed as change(?: (\d+))?$/, label: () => "Agreed as a change" },
   { match: "settled by you", label: "Settled by you" },
   { match: /^you chose ([SR]\d+)$/, label: (m) => `You chose ${m[1]}` },
   { match: "decided by you", label: "Decided by you" },

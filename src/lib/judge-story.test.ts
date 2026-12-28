@@ -105,7 +105,7 @@ describe("“Agreed · name · date · n of n confirmed”", () => {
   const reply = { round: 1, version: "abc", receivedAt: "2027-01-02T06:00:00.000Z", confirmed: ["C1"], changes: [], total: 1, mismatch: false };
   it("names who agreed, when, and how much; without a name it says only what is known", () => {
     const state = (name?: string) => ({ ...EMPTY_CONFIRMATION, replies: [{ ...reply, ...(name && { name }) }] }) as unknown as Parameters<typeof agreedParts>[0];
-    expect(agreedParts(state("Meera"))).toEqual(["Meera", "2 Jan 2027", "1 of 1 confirmed"]);
-    expect([agreedParts(state()), agreedParts(undefined)]).toEqual([["2 Jan 2027", "1 of 1 confirmed"], ["by the client"]]);
+    expect(agreedParts(state("Meera"))).toEqual(["Meera", "2 Jan 2027", "1 of 1 points agreed"]);
+    expect([agreedParts(state()), agreedParts(undefined)]).toEqual([["2 Jan 2027", "1 of 1 points agreed"], ["by the client"]]);
   });
 });
