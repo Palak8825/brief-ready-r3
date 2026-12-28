@@ -552,7 +552,7 @@ describe("corrections v1", () => {
       text: "How should customers pay?",
       itemIds: [later.id],
     });
-    expect(b.questions.some((q) => q.kind === "correction_confirm")).toBe(false);
+    expect(b.questions.some((q) => /just to confirm/i.test(q.text))).toBe(false);
     expect(b.questions.some((q) => q.kind === "conflict")).toBe(false);
   });
 

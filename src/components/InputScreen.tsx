@@ -10,6 +10,7 @@ import { X } from "@/components/icons";
 import { LoadingSteps } from "@/components/LoadingSteps";
 import { NO_DETAILS, NOT_A_REQUEST, soundsLikeWork } from "@/lib/is-request";
 import { StoryTour } from "@/components/StoryTour";
+import { useCutPaste } from "@/components/useCutPaste";
 import { useFileDrop } from "@/components/useFileDrop";
 import { btnPrimary, btnSecondary, pageTitle } from "@/components/ui";
 import type { ConversationMessage } from "@/lib/conversation";
@@ -89,6 +90,7 @@ export function InputScreen({
     const id = window.location.hash.slice(1);
     if (id) document.getElementById(id)?.scrollIntoView();
   }, [below]);
+  const paste = useCutPaste(text, MAX_REQUEST_CHARS, onTextChange);
   const mixed = useMixedConversation({ text, autoExample: mixedExample });
   // While the example opens or a file is read, the box and buttons wait like during an analysis.
   const loading = analyzing || openingExample || mixed.busy !== null;
@@ -129,6 +131,9 @@ export function InputScreen({
         disabled={analyzing}
         busy={mixed.busy}
         onEdit={mixed.edit}
+        deleted={mixed.deleted}
+        onUndoDelete={mixed.undoDelete}
+        onDeleteDone={mixed.forgetDeleted}
         onAdd={(files) => void mixed.add(files)}
         chatNames={mixed.chatNames}
         onChooseClient={mixed.chooseClient}
@@ -208,12 +213,19 @@ export function InputScreen({
               disabled={loading}
               aria-describedby="request-count request-privacy"
               onChange={(e) => onTextChange(e.target.value)}
+              onPaste={paste.onPaste}
               placeholder="Paste the client’s WhatsApp message, email or call notes…"
             />
             <p id="request-count" className={`px-2 pb-1 text-right text-xs text-muted ${text.length === 0 ? "sr-only" : ""}`}>
               {text.length} / {MAX_REQUEST_CHARS}
               {tooShort && ` · at least ${MIN_REQUEST_CHARS} needed`}
             </p>
+
+            {paste.cut && (
+              <p role="status" data-cut className="mx-1 mb-3 rounded-lg bg-unclear-bg px-3 py-2 text-sm leading-relaxed text-unclear-fg">
+                That was longer than {MAX_REQUEST_CHARS.toLocaleString("en-US")} characters, so the end was cut off. For a long chat, add the WhatsApp export below instead.
+              </p>
+            )}
 
             {attached && (
               <ul aria-label="Added" className="flex flex-wrap gap-2 px-1 pb-3">

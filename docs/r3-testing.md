@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,307 tests pass** (74 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,340 tests pass** (75 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -17,18 +17,20 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | New screens | `src/lib/r3-ui.test.ts` | 22 |
 | First fixes | `src/lib/r3-0-basics.test.ts` | 12 |
 | Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 64 |
+| Corrections by topic, "Both" after a greeting, one page's own date | `src/lib/r3-corrections.test.ts` | 33 |
 | Stages and header, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 16 |
 | Compact Review: one bar, the panel, the info line | `src/components/compact-review.test.ts` | 5 |
 | The brief in the address, and "Continue" | `src/lib/brief-address.test.ts` | 3 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **39 of 39 pass**. 18 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **41 of 41 pass**. 19 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
 | Paste → review → questions → link → client replies → accept → export | The client answers in a separate browser. The reply arrives by itself, changes nothing until accepted, and the client's name is in the record |
 | Conversation Builder | The mixed example opens with no AI call, and the later message wins |
 | Check the conversation | With no line marked as the client's, Analyze is off and says why |
+| Nothing disappears without a word | A message deleted in Check the conversation comes back in its place with Undo. A paste over 4,000 characters is cut at a word, and a line says so |
 | Project Checklists | Changing the checklist changes the questions, not the client's words, with no new AI call |
 | A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)". The filters on My briefs show the right ones |
 | The rail (wide screen) | Every item opens what it names. The name is kept, and a deleted brief comes back from the backup |

@@ -1,6 +1,7 @@
 import type { ReviewStatus } from "./review";
 import type { Decision } from "./schema";
 import type { ItemStatus } from "./status";
+import { languagesIn } from "./topics";
 
 /**
  * Plain-English labels for everything the analysis produces as a code.
@@ -76,7 +77,10 @@ const PHRASE_END = /^(?:is|are|was|were|should|would|could|can|will|so|that|whic
  * quote ("…if they could reserve tables online" → "Reserve tables online").
  */
 export function featureTitle(label: string | null | undefined, quote: string): string {
-  if (isHumanLabel(label) && !/^(?:other|something\s+else)$/i.test(label.trim())) return label.trim();
+  // "Hindi nahi chahiye", labelled "language": named after the language itself.
+  const languages = /^(?:(?:site|website|app)\s+)?languages?$/i.test(label?.trim() ?? "") ? languagesIn(quote) : [];
+  if (languages.length > 0) return languages.join(" and ");
+  if (isHumanLabel(label) && !/^(?:other|something\s+else)$/i.test(label.trim())) return label.trim().replace(/^\p{Ll}(?=\p{Ll}|\s|$)/u, (c) => c.toUpperCase());
   const words = quote.replace(/[.!?]+$/, "").split(/\s+/).filter(Boolean);
   let i = 0;
   while (i < words.length - 1 && LEAD_WORDS.has(words[i].toLowerCase().replace(/[’]/g, "'").replace(/[^a-z']/g, ""))) i++;
@@ -158,6 +162,7 @@ const REASON_RULES: ReasonRule[] = [
   { match: /^also activates: ([a-z_]+)(?: \((.+)\))?$/, label: (m) => `Also activates: ${DECISION_NAMES[m[1] as Decision] ?? m[1]}${m[2] ? ` (${m[2]})` : ""}` },
   { match: /^vague: "(.+)"$/, label: (m) => `Vague: “${m[1]}”` },
   { match: "no concrete date", label: "No concrete date" },
+  { match: /^date for one part: (.+)$/, label: (m) => `The date for the ${m[1]}, not the launch date` },
   { match: "relative deadline", label: "Relative deadline" },
   { match: /^relative deadline: "(.+)" → before (\d{4}-\d{2}-\d{2})$/, label: (m) => `“${m[1]}”: live before ${formatIsoDate(m[2])}` },
   { match: /^named day: (.+)$/, label: (m) => m[1] },

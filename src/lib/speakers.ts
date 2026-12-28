@@ -163,6 +163,26 @@ export function isBothAnswer(text: string): boolean {
   return BOTH.test(plainWords(text));
 }
 
+/** "Hello Dr. Rao, ", "Great, so ", "Asha, " before a question: no part of what it asks. */
+const QUESTION_VERB = String.raw`(?:should|shall|do|does|did|can|could|would|will|is|are|which|what|how|when|where|who|want|kya|kaun|kab|kitne|kaise)\b`;
+const NAME_WORD = String.raw`(?:(?!${QUESTION_VERB})[\p{L}][\p{L}.'’-]*)`;
+const OPENING = new RegExp(
+  "^(?:" +
+    String.raw`(?:hello|hi+|hey|namaste|namaskar|dear|good\s+(?:morning|afternoon|evening)|(?:dr|mr|mrs|ms|smt|shri)\.?(?=\s))(?:\s+${NAME_WORD}){0,4}\s*(?:[,.!–—-]+\s*|\s+(?=${QUESTION_VERB}))` +
+    String.raw`|(?:ok(?:ay)?|great|sure|perfect|nice|noted|got\s+it|thanks?(?:\s+you)?|thank\s+you|so|also|and|theek\s+hai|accha|acha)(?:\s+(?:ji|sir|ma['’]?am|madam|so|much))*\s*(?:[,.!–—-]+\s*|\s+(?=${QUESTION_VERB}))` +
+    String.raw`|(?:ok(?:ay)?\s+)?(?:so|also)\s+` +
+    String.raw`|${NAME_WORD}(?:\s+(?:ji|sir|ma['’]?am|madam))?,\s+(?=${QUESTION_VERB})` +
+    ")",
+  "iu",
+);
+
+/** The question without the greeting in front of it. */
+export function withoutOpening(question: string): string {
+  let q = question.trim();
+  for (let m = OPENING.exec(q); m && m[0].length < q.length; m = OPENING.exec(q)) q = q.slice(m[0].length).trimStart();
+  return q;
+}
+
 /** Words before the options: "Do you want", "Should customers pay by", "Should patients pay" (online or at the clinic), "Aapko … chahiye". */
 const LEAD_IN =
   /^(?:.*\b(?:want|like|prefer|offer|take|accept|have|be|use|need|choose|pick|go\s+with|pay(?:\s+(?:by|with|via|through)|(?=\s+(?:online|at|in|on)\b))|by|with|via|through|for)\s+)/i;
@@ -175,8 +195,8 @@ const OPTION_WORDS = /^[\p{L}\p{N}][\p{L}\p{N}&+'’-]*(?:\s[\p{L}\p{N}&+'’-]+
  * (no "or" / "ya", or an option longer than three words).
  */
 export function questionOptions(question: string): string[] | null {
-  const q = question
-    .trim()
+  const q = withoutOpening(question)
+    .replace(/^for\s+[^,]+,\s*/i, "")
     .replace(/[?？\s"')\]”’»\p{Extended_Pictographic}\u200d\ufe0f]+$/u, "")
     .replace(/\s+(?:chahiye|chaiye|chalega|hoga|karenge|lenge)$/i, "");
   const parts = q.split(/\s*,\s*(?:or\s+|ya\s+)?|\s+or\s+|\s+ya\s+|\s+\/\s+/i).map((p) => p.trim()).filter(Boolean);
@@ -217,7 +237,7 @@ export function nextInMessage(sentence: Sentence, sentences: readonly Sentence[]
 
 /** "Online payments and COD?" → "Just to confirm: online payments and COD?" */
 export function confirmQuestion(question: string): string {
-  const q = question.trim();
+  const q = withoutOpening(question);
   const lowered = /^\p{Lu}\p{Ll}/u.test(q) ? q[0].toLocaleLowerCase() + q.slice(1) : q;
   return `Just to confirm: ${lowered}`;
 }
