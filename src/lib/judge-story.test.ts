@@ -75,9 +75,9 @@ describe("the sample links", () => {
 });
 
 describe("the place in the story", () => {
-  it("the address names a chapter, and only 1 to 3", () => {
+  it("the address names a chapter, and only 1 to 4", () => {
     expect(chapterHref(2)).toBe("/judges#chapter-2");
-    expect(["#chapter-1", "#chapter-3", "#chapter-4", "#chapter-0", "", "#chapter-", "#proof"].map(chapterOf)).toEqual([1, 3, null, null, null, null, null]);
+    expect(["#chapter-1", "#chapter-3", "#chapter-5", "#chapter-0", "", "#chapter-", "#proof"].map(chapterOf)).toEqual([1, 3, null, null, null, null, null]);
   });
 
   it("the chapter and the ticks are kept; anything unreadable starts over", () => {
@@ -93,9 +93,11 @@ describe("the place in the story", () => {
     expect([keptChapter(null), keptTicks(null)]).toEqual([null, []]);
   });
 
-  it("three chapters, each with its promise and three things to look for", () => {
-    expect(JUDGE_CHAPTERS.map((c) => c.title)).toEqual(["Conversation Builder", "Project Checklists", "Client Sign-off Link"]);
-    for (const c of JUDGE_CHAPTERS) expect([c.promise.length > 0, c.lookFor.length]).toEqual([true, 3]);
+  it("a chapter for each promise, then what comes after the agreement, with three things to look for in each", () => {
+    expect(JUDGE_CHAPTERS.map((c) => c.title)).toEqual(["Conversation Builder", "Project Checklists", "Client Sign-off Link", "After the agreement"]);
+    // Chapter 4 was never promised in Round 2, so it doesn't say it was.
+    expect(JUDGE_CHAPTERS.map((c) => !!c.promise)).toEqual([true, true, true, false]);
+    for (const c of JUDGE_CHAPTERS) expect([(c.promise ?? c.about)!.length > 0, c.lookFor.length]).toEqual([true, 3]);
   });
 });
 

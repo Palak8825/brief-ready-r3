@@ -14,6 +14,7 @@ import {
   buildBriefDocument,
   decisionDetail,
   documentToMarkdown,
+  CHANGES_TITLE,
   HOW_DECIDED,
   lineEvidence,
   NO_VALUE,
@@ -32,6 +33,7 @@ import {
   type DocumentLine,
   type DocumentSection,
 } from "@/lib/brief-document";
+import type { ChangeTable } from "@/lib/changes";
 import { formatDay } from "@/lib/briefs";
 import { MessageToneToggle, useMessageTone } from "@/components/MessageTone";
 import { ReminderCard } from "@/components/ReminderCard";
@@ -112,6 +114,8 @@ export interface BriefScreenProps {
     /** Two days without an answer: a reminder to send yourself. */
     reminder?: Reminder | null;
     state?: ConfirmationState;
+    /** What changed after the agreement. */
+    changes?: ChangeTable | null;
   };
 }
 
@@ -396,7 +400,7 @@ function AgreementRecordLines({ lines, stage, detail, times, onShare, foot = fal
 export function briefDocumentOf(p: Pick<BriefScreenProps, "result" | "doc" | "edits" | "title" | "date" | "replies" | "confirmation" | "replyState" | "saved">): BriefDocument {
   return buildBriefDocument({
     history: { replies: p.replyState ?? { proposals: [] }, ...(p.confirmation?.state && { confirmation: p.confirmation.state }), ...p.saved },
-     title: p.title, date: p.date, analysis: p.result, doc: p.doc, edits: p.edits, replies: p.replies, by: p.confirmation?.by ?? p.confirmation?.from, agreement: p.confirmation?.record });
+     title: p.title, date: p.date, analysis: p.result, doc: p.doc, edits: p.edits, replies: p.replies, by: p.confirmation?.by ?? p.confirmation?.from, agreement: p.confirmation?.record, changes: p.confirmation?.changes });
 }
 
 const heading = "text-[17px] font-semibold text-ink";
@@ -783,6 +787,67 @@ function HistoryStep({ entry }: { entry: HistoryEntry }) {
   );
 }
 
+/** "Changes since agreement": on screen, and after the agreement record in the PDF. On a phone each row stacks. */
+function ChangesSection({ table }: { table: ChangeTable }) {
+  const th = "border-b border-line py-2 pr-4 text-left text-[13px] font-medium text-muted";
+  const td = "align-top max-sm:block sm:border-b sm:border-line-soft sm:py-2.5 sm:pr-4";
+  return (
+    <section data-changes-table aria-labelledby="changes-since" className="flex flex-col gap-2 border-t border-line pt-5">
+      <h2 id="changes-since" className={heading}>
+        {CHANGES_TITLE}
+      </h2>
+      <table role="table" className="w-full border-collapse text-[15px] max-sm:block">
+        <thead role="rowgroup" className="max-sm:sr-only">
+          <tr role="row">
+            <th role="columnheader" scope="col" className={`${th} w-[42%]`}>
+              Change
+            </th>
+            <th role="columnheader" scope="col" className={`${th} w-[22%]`}>
+              Agreed before
+            </th>
+            <th role="columnheader" scope="col" className={`${th} w-[14%]`}>
+              Terms
+            </th>
+            <th role="columnheader" scope="col" className={th}>
+              Outcome
+            </th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup" className="max-sm:block">
+          {table.rows.map((r) => (
+            <tr key={r.n} role="row" className="max-sm:block max-sm:border-b max-sm:border-line-soft max-sm:py-3 print:break-inside-avoid">
+              <th role="rowheader" scope="row" className={`${td} text-left font-normal text-body`}>
+                <span className="font-medium text-ink">
+                  {r.n}. {r.label}
+                </span>
+                <span className="block text-sm text-muted">
+                  “{r.words}” <span className="text-xs">({r.source})</span>
+                </span>
+                {r.note && <span className="block text-sm text-muted">{r.note}</span>}
+              </th>
+              <td role="cell" className={`${td} text-sm text-muted`}>
+                {r.was ? (
+                  <>
+                    <span className="sm:hidden">Agreed before: </span>“{r.was}”
+                  </>
+                ) : (
+                  <span className="max-sm:hidden">–</span>
+                )}
+              </td>
+              <td role="cell" className={`${td} text-ink`}>
+                {r.terms || <span className="text-muted max-sm:hidden">–</span>}
+              </td>
+              <td role="cell" className={`${td} text-body sm:pr-0`}>
+                {r.outcome}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 /** "Decision history · 4 changes": collapsed until opened; read-only. */
 function DecisionHistorySection({ history }: { history: DecisionHistory }) {
   return (
@@ -874,7 +939,7 @@ export function BriefScreen(props: BriefScreenProps) {
         {/* Printed alone (Download PDF): no buttons or inputs. */}
         <article data-print-brief data-tour="brief" className="flex min-w-0 flex-col gap-7 lg:gap-5 print:gap-6">
           <header data-doc-section="header" data-quiet-actions className="flex flex-col gap-2.5">
-            <p className={`${monoLabel} text-muted`}>Project brief · {formatIsoDate(d.date)}</p>
+            <p className={`${monoLabel} text-muted`}>Project brief · {formatIsoDate(d.date)}{d.changes && d.changes.version > 1 ? ` · Version ${d.changes.version}` : ""}</p>
             {onRename ? (
               <EditableText as="h1" value={d.title} label="Rename the brief" onSave={onRename} className={`${pageTitle} text-[34px] leading-[1.1] sm:text-[42px] lg:text-[32px]`} />
             ) : (
@@ -909,6 +974,20 @@ export function BriefScreen(props: BriefScreenProps) {
                 </span>
               )}
             </p>
+            {d.changes && (
+              <p data-change-tally className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] font-medium text-ink">
+                <span>
+                  {/* Never split inside "+₹4,000". */}
+                  {d.changes.line.split(" · ").map((part, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && " · "}
+                      <span className={i > 0 ? "whitespace-nowrap" : undefined}>{part}</span>
+                    </Fragment>
+                  ))}
+                </span>
+                {d.changes.waiting && <span className="font-normal text-unclear-fg">{d.changes.waiting}</span>}
+              </p>
+            )}
           </header>
 
           <Section
@@ -1052,6 +1131,7 @@ export function BriefScreen(props: BriefScreenProps) {
           )}
 
           <AgreementRecordLines lines={d.agreement} foot />
+          {d.changes && <ChangesSection table={d.changes} />}
         </article>
 
         {/* In the same card, but outside what Download PDF prints; Copy and .md never include it. */}

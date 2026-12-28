@@ -1,4 +1,5 @@
 import type { AskAnswer, AskRequest } from "./ask-answer";
+import { precomputedChange } from "./change-match";
 import { contactMask } from "./contact-mask";
 import { demoAnalysis } from "./demo-precomputed";
 import { precomputedAnalysis, precomputedMatch } from "./example-precomputed";
@@ -68,5 +69,6 @@ export async function matchText(
   firstSentence: number,
   fetcher: typeof fetch = fetch,
 ): Promise<MatchResult> {
-  return precomputedMatch(reply, questions, firstSentence) ?? postHidden<MatchResult>(fetcher, "/api/match-reply", { reply, questions, firstSentence });
+  const saved = precomputedMatch(reply, questions, firstSentence) ?? (await precomputedChange(reply, questions, firstSentence).catch(() => null));
+  return saved ?? postHidden<MatchResult>(fetcher, "/api/match-reply", { reply, questions, firstSentence });
 }

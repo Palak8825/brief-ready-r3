@@ -162,7 +162,7 @@ export interface ParsedReply {
 /** "BriefReady confirmation · v1a2b3c4d", tolerant of what chat apps do to "·" and spaces. */
 const HEADER = /BriefReady\s*confirmation\s*[·•∙.\-–—:|,]*\s*v\s*([0-9a-f]{8})\b/i;
 /** Optional "[27/12, 10:30] Name: " (a copied WhatsApp message), then the mark, then the id. */
-const LINE = /^(\[[^\]]{1,40}\]\s*[^:]{0,40}:\s*)?([^\p{L}\p{N}]*?)\s*\b([CUMXA]\d{1,3})\b[ \t]*(.*)$/u;
+const LINE = /^(\[[^\]]{1,40}\]\s*[^:]{0,40}:\s*)?([^\p{L}\p{N}]*?)\s*\b([CUMXAK]\d{1,3})\b[ \t]*(.*)$/u;
 const CONFIRM_MARKS = /[✓✔✅☑√]/u;
 const CHANGE_MARKS = /[✎✏✐✑✍📝✒]/u;
 const ANSWER_MARKS = /[?？❓❔]/u;
@@ -170,7 +170,7 @@ const ANSWER_MARKS = /[?？❓❔]/u;
 const NOTE = /:\s*["“”]([\s\S]*?)["“”]?\s*$/u;
 
 /** `: not sure`, never in quotes: the client pressed "Not sure". */
-const UNSURE = /:\s*not sure\s*$/i;
+const UNSURE = /:\s*not (?:sure|now)\s*$/i;
 
 /** Whether a pasted text is a confirmation-link reply (header with a version id). */
 export function isConfirmationReply(text: string): boolean {

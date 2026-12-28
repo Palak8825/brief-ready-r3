@@ -92,9 +92,14 @@ import {
   readConfirmationReply,
   replaceEarlierReply,
   replySummary,
+  type ChangeLink,
   type ConfirmShare,
   type ConfirmationState,
 } from "@/lib/confirmation";
+import { asRequest, changeEvents, changeMessage, changesOf, changeTable, dropRecord, isLaterRequest, keepAgreed, linkChange, onNextLink, putRecord, readChangeAnswers, restamp, settleSame, applyView, waitingForYou, withdrawLink, type ChangeTerms, type ChangeView } from "@/lib/changes";
+import { formatDay } from "@/lib/briefs";
+import { LATER_MESSAGE } from "@/lib/change-match";
+import { STORY_CHANGE_KEY } from "@/lib/sample-link";
 import { agreementRecord, linkStatus, stampReply } from "@/lib/agreement";
 import { fetchLink, isNewReply, linksToCheck, BESIDE_POLL_MS, POLL_MS, replyTextOf, stopSharing, type StopResult, type StoredReply } from "@/lib/confirm-reply";
 
@@ -551,6 +556,19 @@ export default function BriefApp() {
     showBrief(brief, "review");
   }
 
+  /** Chapter 4: Meera's brief as chapter 3 leaves it, agreed; her next message is ready in the box. */
+  async function runChanges() {
+    const [{ meeraBrief }, { agreedMeera }] = await Promise.all([import("@/lib/demo-precomputed"), import("@/lib/change-demo"), TAB_PARTS.reply.load()]);
+    const meera = await meeraBrief();
+    if (!meera) throw new Error("No saved brief");
+    const { request, analysis, title } = meera;
+    const { store, brief } = createBrief(readStore(browserStorage()), { request, analysis }, new Date(), DEMO_IDS.changes);
+    persist(() => store);
+    showBrief({ ...brief, ...agreedMeera(analysis, title, new Date().toISOString()) }, "reply");
+    setReplyOpen(!beside());
+    setMoved(false);
+  }
+
   function runJudgeDemo(demo: JudgeDemo) {
     setReplySample(null);
     if (demo === "mixed") {
@@ -565,8 +583,8 @@ export default function BriefApp() {
     } else if (demo === "app" || demo === "logo") {
       setText(TYPE_EXAMPLES[demo].request);
       void analyze(TYPE_EXAMPLES[demo].request);
-    } else if (demo === "meera" || demo === "signoff") {
-      runMeera(demo === "signoff").catch(() => {
+    } else if (demo === "meera" || demo === "signoff" || demo === "changes") {
+      (demo === "changes" ? runChanges() : runMeera(demo === "signoff")).catch(() => {
         setDemoOpening(false);
         setError("Couldn’t open this example. Check your connection and reload the page.");
       });
@@ -657,16 +675,17 @@ export default function BriefApp() {
   }
 
   // "Accepted · Undo": the edits and replies as they were before the last decision.
-  const [undo, setUndo] = useState<(UndoStep & { n: number }) | null>(null);
+  const [undo, setUndo] = useState<(UndoStep & { n: number; confirmation?: ConfirmationState }) | null>(null);
   const undoCount = useRef(0);
-  function offerUndo(label: string | null, about?: string) {
-    setUndo(label ? { label, ...(about && { about }), edits, replies, n: ++undoCount.current } : null);
+  function offerUndo(label: string | null, about?: string, before?: ConfirmationState) {
+    setUndo(label ? { label, ...(about && { about }), edits, replies, n: ++undoCount.current, ...(before && { confirmation: before }) } : null);
   }
   function undoLast() {
     if (!undo) return;
     const back = takeBack(undo, new Date().toISOString());
     setEdits(back.edits);
     setReplies(back.replies);
+    if (undo.confirmation) setConfirmation(undo.confirmation);
     setUndo(null);
   }
 
@@ -742,6 +761,12 @@ export default function BriefApp() {
     const off = new Set(out.filter((_, i) => results[i] === "ok").map((s) => s.linkId));
     const at = new Date().toISOString();
     if (off.size) setConfirmation((prev) => ({ ...prev, shares: prev.shares.map((s) => (off.has(s.linkId) ? { ...s, revokedAt: at } : s)) }));
+    // Links with changes to approve are this brief's links too.
+    for (const l of liveChangeLinks()) {
+      const result = await stopSharing(l.key!);
+      results.push(result);
+      if (result === "ok") setConfirmation((prev) => withdrawLink(prev, l.linkId, at));
+    }
     return results.find((r) => r !== "ok") ?? "ok";
   }
 
@@ -750,12 +775,115 @@ export default function BriefApp() {
     () => (effective && doc ? currentSnapshot({ title: headerTitle(currentId, briefTitle, doc), analysis: effective, doc, edits, replies }).version : ""),
     [effective, doc, currentId, briefTitle, edits, replies],
   );
-  const stamped = versionNow ? stampReply(confirmation, replies, versionNow) : confirmation;
+  const stamped = versionNow ? keepAgreed(stampReply(confirmation, replies, versionNow), replies, versionNow, () => snapshotNow()!, effective!) : confirmation;
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (stamped !== confirmation) setConfirmation(stamped);
   }, [stamped, confirmation]);
   const record = agreementRecord(stamped, replies, versionNow);
+
+  // What the client asked for after they agreed: each request beside their signed words (changes.ts).
+  const requests: ChangeView[] = effective ? changesOf(stamped, replies, effective) : [];
+  const [changeNews, setChangeNews] = useState<string | null>(null);
+  // A shared example went out in the invented freelancer's name, as the client's page says. Your own link: your own name.
+  const sampleBy = result?.meta.precomputed && confirmation.shares.length > 0 && !confirmation.shares.at(-1)!.key ? DEMO_FROM : undefined;
+
+  /** The change is in the brief, and the agreement record stays true: both sides said yes to it. */
+  function commitChange(next: ReplyState, state: ConfirmationState) {
+    if (!result || !base) return;
+    const after = withSuggestions(withReplies(base, next), edits);
+    const afterDoc = buildBriefDoc(after, edits);
+    const { version } = currentSnapshot({ title: headerTitle(currentId, briefTitle, afterDoc), analysis: after, doc: afterDoc, edits, replies: next });
+    setReplies(next);
+    setConfirmation(restamp(state, versionNow, version));
+  }
+
+  /** Links with changes that still work. */
+  function liveChangeLinks(): ChangeLink[] {
+    return (confirmation.changeLinks ?? []).filter((l) => l.key && !l.revokedAt && Date.now() < linkExpiry(l.sentAt));
+  }
+
+  /** "Send for approval": a link of its own, with this change and any other still waiting. */
+  async function sendChange(id: string, terms: ChangeTerms) {
+    const now = snapshotNow();
+    const view = requests.find((v) => v.proposal.id === id);
+    if (!now || !doc || !view || !stamped.agreed) throw new Error("No change to send");
+    const on = onNextLink(requests, id).map((v) => ({ view: v, terms: v === view ? terms : (v.record ?? {}) }));
+    const changes = on.map((c) => linkChange(c.view, c.terms));
+    const { name, at } = stamped.agreed;
+    const { payload, fragment } = await buildLinkPayload(headerTitle(currentId, briefTitle, doc), now.items, sampleBy ?? myName ?? "", undefined, { changes, agreed: { at, ...(name && { name }) } });
+    const key = newLinkKey();
+    const linkId = linkIdOf(key);
+    const sentAt = new Date().toISOString();
+    const link: ChangeLink = { linkId, key, version: payload.h, sentAt, fragment, terms: changes.map((c, i) => ({ id: c.id, proposalId: on[i].view.proposal.id, ...(c.fee !== undefined && { fee: c.fee }), ...(c.days !== undefined && { days: c.days }), ...(c.note && { note: c.note }) })) };
+    setUndo(null);
+    setChangeNews(null);
+    setConfirmation((prev) => {
+      const next = putRecord({ ...prev, agreed: prev.agreed ?? stamped.agreed }, view, { ...terms, state: "sent", sentAt });
+      return { ...next, changeLinks: [...(next.changeLinks ?? []), link] };
+    });
+    // Meera's example: the phone beside this screen opens her link by itself.
+    if (currentId === DEMO_IDS.changes) {
+      try {
+        localStorage.setItem(STORY_CHANGE_KEY, confirmUrl(window.location.origin, fragment, linkId));
+      } catch {
+        // Storage blocked: "Open as client" is under the message.
+      }
+    }
+  }
+
+  /** The client's answers to a change link: approved changes go into the brief at once, on the terms they approved. */
+  function readChangeReply(link: ChangeLink, answers: StoredReply["answers"], who: { name?: string; at: string }): boolean {
+    if (!base) return false;
+    const read = readChangeAnswers(link, answers, who, { confirmation: stamped, replies, base, views: requests });
+    if (read.approved + read.notNow === 0) return false;
+    const by = who.name ?? stamped.agreed?.name ?? "The client";
+    const said = [read.approved > 0 && `approved ${read.approved} ${read.approved === 1 ? "change" : "changes"}`, read.notNow > 0 && `said “not now” to ${read.notNow}`].filter(Boolean).join(" and ");
+    setUndo(null);
+    setChangeNews(`${by} ${said}.${read.approved > 0 ? " The brief is updated." : ""}`);
+    commitChange(read.replies, read.confirmation);
+    return true;
+  }
+
+  const changeActions = {
+    onSend: sendChange,
+    onDraft: (id: string, terms: ChangeTerms) => {
+      const view = requests.find((v) => v.proposal.id === id);
+      if (view && stamped.agreed) setConfirmation((prev) => (prev.changes?.some((c) => c.proposalId === id && c.state !== "draft") ? prev : putRecord({ ...prev, agreed: prev.agreed ?? stamped.agreed }, view, { ...terms, state: "draft" })));
+    },
+    onFree: (id: string) => {
+      const view = requests.find((v) => v.proposal.id === id);
+      if (!view || !base) return;
+      const next = applyView(replies, base, view);
+      if (next === replies) return;
+      offerUndo("Accepted without charge", view.label, stamped);
+      commitChange(next, putRecord(stamped, view, { state: "free", at: new Date().toISOString() }));
+    },
+    onDecline: (id: string) => {
+      const view = requests.find((v) => v.proposal.id === id);
+      if (!view || !base) return;
+      const { fee, days, note, sentAt } = view.record ?? {};
+      offerUndo("Not doing this", view.label, stamped);
+      setReplies(applyReplyAction(replies, base, { type: "reject", id }));
+      setConfirmation(putRecord(stamped, view, { ...(fee !== undefined && { fee }), ...(days !== undefined && { days }), ...(note && { note }), ...(sentAt && { sentAt }), state: "declined", at: new Date().toISOString() }));
+    },
+    onBringBack: (id: string) => {
+      if (!base) return;
+      setUndo(null);
+      setReplies(applyReplyAction(replies, base, { type: "undo", id }));
+      setConfirmation(dropRecord(stamped, id));
+    },
+    onWithdraw: async (id: string): Promise<string | void> => {
+      const view = requests.find((v) => v.proposal.id === id);
+      if (!view?.record) return;
+      const { fee, days, note } = view.record;
+      const out = liveChangeLinks().filter((l) => l.terms.some((t) => t.proposalId === id));
+      for (const l of out) if ((await stopSharing(l.key!)) === "failed") return "Couldn’t turn the link off. Check your connection and try again.";
+      const at = new Date().toISOString();
+      setUndo(null);
+      setConfirmation((prev) => putRecord(out.reduce((s, l) => withdrawLink(s, l.linkId, at), prev), view, { ...(fee !== undefined && { fee }), ...(days !== undefined && { days }), ...(note && { note }), state: "draft" }));
+    },
+  };
 
   /** The client pressed Send: their answers, read exactly like the same reply pasted by hand. */
   const receiveLinkReply = useEffectEvent((share: ConfirmShare, stored: StoredReply) => {
@@ -764,12 +892,21 @@ export default function BriefApp() {
     setConfirmation((prev) => ({ ...prev, shares: prev.shares.map((s) => (s.linkId === share.linkId ? { ...s, receivedAt: stored.at } : s)) }));
   });
 
+  const receiveChangeReply = useEffectEvent((link: ChangeLink, stored: StoredReply) => {
+    if (stored.version !== link.version || !confirmation.changeLinks?.some((l) => l.linkId === link.linkId && isNewReply(stored, l))) return;
+    readChangeReply(link, stored.answers, { at: stored.at, ...(stored.name && { name: stored.name }) });
+    setConfirmation((prev) => ({ ...prev, changeLinks: prev.changeLinks?.map((l) => (l.linkId === link.linkId ? { ...l, receivedAt: stored.at } : l)) }));
+  });
+
   // A shared brief looks for its reply: when it opens, when its tab is shown again (a client can edit
   // their reply), and every 20 s while the tab is visible until the reply is here (3 s beside the client's page).
   const links = linksToCheck(confirmation.shares);
-  const linkKey = links.map((s) => s.linkId).join(" ");
+  const changeLinks = linksToCheck(confirmation.changeLinks ?? []);
+  const linkKey = [...links, ...changeLinks].map((s) => s.linkId).join(" ");
   const waitingForReply = links.some((s) => !s.receivedAt);
+  const waitingForLink = waitingForReply || changeLinks.some((l) => !l.receivedAt);
   const currentLinks = useEffectEvent(() => linksToCheck(confirmation.shares));
+  const currentChangeLinks = useEffectEvent(() => linksToCheck(confirmation.changeLinks ?? []));
   useEffect(() => {
     if (!currentId || !linkKey) return;
     let cancelled = false;
@@ -783,10 +920,16 @@ export default function BriefApp() {
         if (seenAt && share.seenAt !== seenAt) setConfirmation((prev) => ({ ...prev, shares: prev.shares.map((s) => (s.linkId === share.linkId ? { ...s, seenAt } : s)) }));
         if (stored) receiveLinkReply(share, stored);
       }
+      for (const link of currentChangeLinks()) {
+        const { reply: stored, seenAt } = await fetchLink(link.linkId);
+        if (cancelled) return;
+        if (seenAt && link.seenAt !== seenAt) setConfirmation((prev) => ({ ...prev, changeLinks: prev.changeLinks?.map((l) => (l.linkId === link.linkId ? { ...l, seenAt } : l)) }));
+        if (stored) receiveChangeReply(link, stored);
+      }
       asking = false;
     };
     void check();
-    const timer = waitingForReply ? setInterval(() => void check(), beside() ? BESIDE_POLL_MS : POLL_MS) : null;
+    const timer = waitingForLink ? setInterval(() => void check(), beside() ? BESIDE_POLL_MS : POLL_MS) : null;
     const onVisible = () => void check();
     document.addEventListener("visibilitychange", onVisible);
     // The sample client, in another tab or beside this one, just sent their reply: no need to wait for the next look.
@@ -800,7 +943,7 @@ export default function BriefApp() {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("storage", onSample);
     };
-  }, [currentId, linkKey, waitingForReply]);
+  }, [currentId, linkKey, waitingForLink]);
 
   // The Client reply tab is open: its new reply has been seen, and the "Client replied" chip goes.
   const lastReply = confirmation.replies.at(-1);
@@ -819,6 +962,12 @@ export default function BriefApp() {
     const parsed = parseConfirmationReply(reply);
     const now = snapshotNow();
     if (!parsed || !now || !effective || !doc) return null;
+    // Copied from a link with changes: their answers, not a new sign-off.
+    const changeLink = confirmation.changeLinks?.find((l) => l.version === parsed.version && !l.revokedAt);
+    if (changeLink) {
+      const answers = parsed.lines.flatMap((l): StoredReply["answers"] => (l.kind === "confirm" || l.kind === "unsure" ? [{ id: l.id, kind: l.kind }] : []));
+      return readChangeReply(changeLink, answers, { at: new Date().toISOString(), ...(parsed.name && { name: parsed.name }) }) ? "read" : "already";
+    }
     if (isAlreadyApplied(parsed, replies.texts)) return "already";
     const shown = new Map(doc.questions.map((q) => [q.id, q.text]));
     // Edited and sent again: it takes the place of what is still undecided from the earlier copy.
@@ -868,19 +1017,33 @@ export default function BriefApp() {
     if (questions.length === 0) throw new Error("There are no open questions to match this reply against.");
     const matched = await matchText(reply, questions, replies.sentences.length + 1);
     setUndo(null);
-    setReplies((prev) => timed(prev, addMatchResult(prev, effective, reply, { ...matched, sentences: labelReply(matched.sentences, sources) }), new Date().toISOString()));
+    setChangeNews(null);
+    setReplies((prev) => {
+      const next = timed(prev, addMatchResult(prev, effective, reply, { ...matched, sentences: labelReply(matched.sentences, sources) }, undefined, !!stamped.agreed), new Date().toISOString());
+      // "15 January, right?" after the agreement says nothing new: nothing waits for you.
+      return base ? settleSame(next, changesOf(stamped, next, effective)) : next;
+    });
   }
 
   function replyAction(action: ReplyAction) {
     if (!base) return;
-    const next = applyReplyAction(replies, base, action);
+    const act = (from: ReplyState): ReplyState => {
+      const later = action.type === "acceptClear" ? from.proposals.filter((p) => isLaterRequest(p, stamped.agreed)) : [];
+      if (!later.length) return applyReplyAction(from, base, action);
+      // Requests after the agreement wait for the client's approval: "Accept all clear" leaves them alone.
+      const kept = new Map(later.map((p) => [p.id, p]));
+      const done = applyReplyAction({ ...from, proposals: from.proposals.filter((p) => !kept.has(p.id)) }, base, action);
+      const by = new Map(done.proposals.map((p) => [p.id, p]));
+      return { ...done, proposals: from.proposals.map((p) => kept.get(p.id) ?? by.get(p.id) ?? p) };
+    };
+    const next = act(replies);
     const changed = next !== replies;
     if (changed) {
       const p = "id" in action ? replies.proposals.find((x) => x.id === action.id) : undefined;
       const accepted = (s: ReplyState) => s.proposals.filter((x) => x.state === "accepted").length;
       offerUndo(undoLabel(action, accepted(next) - accepted(replies)), p && decisionName(p.decision, p.label));
     }
-    setReplies((prev) => applyReplyAction(prev, base, action));
+    setReplies(act);
     // The guided tour waits on these two (clicked by the visitor, or by its own button).
     if (!changed) return;
     if (action.type === "acceptClear") sendTourEvent({ type: "acceptedClear" });
@@ -912,6 +1075,7 @@ export default function BriefApp() {
     setReplies(brief?.replies ?? EMPTY_REPLIES);
     setConfirmation(brief?.confirmation ?? EMPTY_CONFIRMATION);
     setReplySample(null);
+    setChangeNews(null);
     setReplyOpen(false);
     setError(null);
     setRestored(false);
@@ -997,12 +1161,17 @@ export default function BriefApp() {
   // Meera's brief, once it is shared: her reply to that link.
   const shared = currentId === DEMO_IDS.mixed ? confirmation.shares.at(-1) : undefined;
   const meeraReply = shared && sampleClientReply({ h: shared.version, items: shared.refs }, MEERA);
-  // A shared example went out in the invented freelancer's name, as the client's page says. Your own link: your own name.
-  const sampleBy = result.meta.precomputed && confirmation.shares.length > 0 && !confirmation.shares.at(-1)!.key ? DEMO_FROM : undefined;
   // Opened from the judges' page: the way back to the chapter.
   const chapter = result.meta.precomputed && !beside() ? keptChapter() : null;
 
-  const pending = replies.proposals.filter((p) => p.state === "pending").length;
+  // Waiting for you: ordinary updates, and requests after the agreement you haven't answered. One out with the client isn't.
+  const asked = new Set(requests.map((v) => v.proposal.id));
+  const yours = new Set(waitingForYou(requests).map((v) => v.proposal.id));
+  const forYou = replies.proposals.filter((p) => p.state === "pending" && (!asked.has(p.id) || yours.has(p.id)));
+  const pending = forYou.length;
+  const outLink = confirmation.changeLinks?.findLast((l) => !l.revokedAt && !l.receivedAt && Date.now() < linkExpiry(l.sentAt));
+  const onLink = outLink ? requests.filter((v) => v.record?.state === "sent" && outLink.terms.some((t) => t.proposalId === v.proposal.id)) : [];
+  const outUrl = outLink?.fragment && onLink.length > 0 ? confirmUrl(window.location.origin, outLink.fragment, outLink.linkId) : null;
   const agreement = agreementOf(confirmation, replies);
   const questions = doc.questions.filter((q) => q.included).length;
   const messageCopied = Boolean(times?.messageCopiedAt);
@@ -1029,7 +1198,7 @@ export default function BriefApp() {
   /** The main action where the screen has no button of its own for it. Review and the Brief bring theirs. */
   function mainAction(): [label: string, go: () => void] | null {
     if (view === "review" || view === "brief") return null;
-    const firstPending = replies.proposals.find((p) => p.state === "pending");
+    const firstPending = forYou[0];
     if (firstPending) return [`Review ${pending} update${pending === 1 ? "" : "s"}`, () => openProposal(firstPending.id)];
     if (view === "reply") {
       if (replies.texts.length > 0) return ["Open the final brief", () => setView("brief")];
@@ -1195,6 +1364,7 @@ export default function BriefApp() {
               onMessageCopied={messageWasCopied}
               onChooseYou={chooseYou}
               proposals={replies.proposals}
+              requests={asked}
               onOpenProposal={openProposal}
               edits={edits}
               onOpenSuggestions={() => setView("suggestions")}
@@ -1220,7 +1390,26 @@ export default function BriefApp() {
                 onMatchReply: matchClientReply,
                 onReplyAction: replyAction,
                 onOpenBrief: () => setView("brief"),
-                sampleReply: meeraReply ?? replySample ?? (isExampleRequest(text) ? SAMPLE_REPLY : undefined),
+                ...(stamped.agreed && {
+                  changes: {
+                    views: requests,
+                    agreed: stamped.agreed,
+                    news: changeNews,
+                    message: outUrl
+                      ? {
+                          url: outUrl,
+                          message: changeMessage(onLink.map((v) => ({ view: v, terms: v.record! })), stamped.agreed, outUrl),
+                          subject: `${headerTitle(currentId, briefTitle, doc).replace(/[.\s]+$/, "")} · please approve`,
+                          numbers: `${onLink.length > 1 ? "Changes" : "Change"} ${onLink.map((v) => v.n).join(" and ")}`,
+                          until: formatDay(new Date(linkExpiry(outLink!.sentAt)).toISOString()),
+                          seen: !!outLink!.seenAt,
+                        }
+                      : null,
+                    ...changeActions,
+                    onRequest: (sentenceId: string) => (setUndo(null), setReplies((prev) => asRequest(prev, sentenceId))),
+                  },
+                }),
+                sampleReply: (currentId === DEMO_IDS.changes && !isRepeatedReply(LATER_MESSAGE, replies.texts) ? LATER_MESSAGE : undefined) ?? meeraReply ?? replySample ?? (isExampleRequest(text) ? SAMPLE_REPLY : undefined),
                 onSampleFilled: () => sendTourEvent({ type: "sampleFilled" }),
                 tourCommand: replyCommand,
               }}
@@ -1253,6 +1442,7 @@ export default function BriefApp() {
                       replies,
                       stamped.replies,
                       choicesMade(effective.items, edits).map((c) => ({ title: `Chose ${sourceLabel([...effective.sentences, ...replies.sentences], c.kept.sentenceId)} over ${c.over.map((o) => sourceLabel([...effective.sentences, ...replies.sentences], o.sentenceId)).join(", ")} · ${decisionName(c.kept.decision, c.kept.label)} · by you`, at: c.at })),
+                      changeEvents(stamped),
                     )
                   : undefined
               }
@@ -1266,6 +1456,7 @@ export default function BriefApp() {
                 link: linkStatus(confirmation.shares),
                 reminder: reminderFor(confirmation.shares),
                 state: stamped,
+                changes: changeTable(stamped, requests),
                 onStop: stopLinks,
                 record,
               }}

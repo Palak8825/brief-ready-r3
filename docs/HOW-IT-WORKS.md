@@ -49,7 +49,7 @@ On Client reply, with a mouse and a keyboard: J and K move between the waiting u
 
 On the landing page, a screenshot, voice note or WhatsApp export can be dropped anywhere on the page; the box says "Drop to add".
 
-`/judges` tells one story in three chapters, each with its own address (`/judges#chapter-2`): Meera's conversation (`/?demo=mixed`), the same brief with its checklist (`/?demo=meera`), and its sign-off (`/?demo=signoff`). From 1100 px, chapter 3 shows both sides at once: the brief and the client's page, two ordinary pages in frames. The reply goes through the server as usual; there the brief looks for it every 3 seconds, and at once when the other frame says it was sent. `/judges/both` leads there.
+`/judges` tells one story in four chapters, each with its own address (`/judges#chapter-2`): Meera's conversation (`/?demo=mixed`), the same brief with its checklist (`/?demo=meera`), its sign-off (`/?demo=signoff`), and what she asks for afterwards (`/?demo=changes`). From 1100 px, chapters 3 and 4 show both sides at once: the brief and the client's page, two ordinary pages in frames. The reply goes through the server as usual; there the brief looks for it every 3 seconds, and at once when the other frame says it was sent. `/judges/both` leads there.
 
 ## How decisions and questions are chosen
 
@@ -198,6 +198,15 @@ A panel over the open brief. It reads the brief and never changes it. Search ([s
 - **In the brief.** "Correct" changes no status: agreeing with a vague word doesn't make it clear. Changes and answers become proposals and go through the same quote and wording checks, and the same accept or reject, as any reply. An id the brief doesn't have is listed as not matched, and a reply to an older version says so. The same reply twice is added once; an edited reply replaces only what you haven't decided yet.
 - **The record** ([src/lib/agreement.ts](../src/lib/agreement.ts)) appears once every change is decided, on the Brief and at the foot of Copy, PDF and .md. If the brief changes later it says "Edited after the client confirmed". It is a record, not a legal signature.
 - **Stop sharing.** The link id is made from a secret key that stays in your browser; only that key turns the link off. The waiting reply is deleted, and the client's page says the link was turned off.
+
+## Change requests after the agreement
+
+- **The agreed version.** When a brief is agreed, its lines are kept as they were then: what is in, what was left out, and what was put off, each with the client's words ([src/lib/changes.ts](../src/lib/changes.ts)). A later sign-off replaces it.
+- **Where a request stands.** A later message goes through the usual reply matching. The AI says which decision it is about; code decides the rest: already agreed (nothing to do), a change to something agreed, new, left out, or put off for later. "You decide" and "maybe later" ask for nothing, so they stay ordinary updates. A line the AI couldn't place is shown, and you can make it a request.
+- **Your terms.** Fee, extra days and note are empty until you type them. The message is a fixed sentence filled with them, with no AI.
+- **The link** is the same client page with "Changes to approve" on top and the agreed brief under it. It is a new link each time, because the brief travels inside the link and never reaches our server. It carries every change still waiting. Only the answers are stored, for 7 days, like any reply.
+- **An approval** counts only for the exact fee, days and note that link showed. *Change the terms* turns the link off first. An approved change goes into the brief at once, since both sides said yes, and what it replaces stays as evidence. "Not now" changes nothing.
+- **The count.** Only approved changes add to the fee and the days. The table is on the Brief and after the agreement record in Copy, .md and the PDF.
 
 ## My briefs (browser-only, no accounts by design)
 

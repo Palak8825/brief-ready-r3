@@ -40,11 +40,11 @@ export function replyTextOf(reply: StoredReply, share: Pick<ConfirmShare, "refs"
 }
 
 /** The links of a brief still worth asking about: with an id, and made or answered within the storage time. */
-export function linksToCheck(shares: readonly ConfirmShare[], now: number = Date.now()): ConfirmShare[] {
+export function linksToCheck<T extends Pick<ConfirmShare, "linkId" | "sentAt" | "receivedAt" | "revokedAt">>(shares: readonly T[], now: number = Date.now()): T[] {
   return shares.filter((s) => s.linkId && !s.revokedAt && now - Date.parse(s.receivedAt ?? s.sentAt) < REPLY_TTL_SECONDS * 1000).slice(-3);
 }
 
-export const isNewReply = (reply: StoredReply, share: ConfirmShare) => !share.receivedAt || reply.at > share.receivedAt;
+export const isNewReply = (reply: StoredReply, share: Pick<ConfirmShare, "sentAt" | "receivedAt">) => !share.receivedAt || reply.at > share.receivedAt;
 
 /** The reply waiting for a link; null when there is none yet, or it can't be read now (the next check tries again). */
 export async function fetchReply(linkId: string, fetcher: typeof fetch = fetch): Promise<StoredReply | null> {

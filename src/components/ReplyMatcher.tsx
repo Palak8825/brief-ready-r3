@@ -494,6 +494,9 @@ export function ReplyMatcher({
   waitingForReply = false,
   replyLines,
   originalRequest,
+  agreed = false,
+  onRequest,
+  changes,
 }: {
   effective: AnalyzeResponse;
   replies: ReplyState;
@@ -515,6 +518,12 @@ export function ReplyMatcher({
   /** The left column: the reply's lines (once there is a reply) and the original request. */
   replyLines?: ReactNode;
   originalRequest?: ReactNode;
+  /** The client agreed: what comes next is measured against that. */
+  agreed?: boolean;
+  /** After the agreement: a line nothing was matched to can still become a change request. */
+  onRequest?: (sentenceId: string) => void;
+  /** The requests since the agreement, above everything else. `replies` then holds the other updates only. */
+  changes?: ReactNode;
 }) {
   const source = useSourceLabel();
   const [text, setText] = useState("");
@@ -603,6 +612,8 @@ export function ReplyMatcher({
     }
   }
 
+  // Agreed: what the client wrote since, and nobody could place. You say whether it asks for something.
+  const unplaced = agreed && onRequest && !last?.confirmation ? (last?.unused ?? []) : [];
   const quoted = (ids: readonly string[]) => ids.map((id) => `${source(id)} “${replies.sentences.find((s) => s.id === id)?.text}”`).join(" · ");
 
   const sampleButton = sampleReply && (
@@ -622,16 +633,18 @@ export function ReplyMatcher({
   // In a demo waiting for its first reply, the sample is the thing to do: above the box, not under it.
   const sampleFirst = waitingForReply && !last;
 
+  // Agreed, and nothing new yet: the next message is the thing to do.
+  const boxFirst = agreed && !changes && pending === 0 && !last?.unused?.length;
   const pasteBox = (
     <section aria-labelledby={last ? "paste-heading" : "reply-heading"} className={`${card} flex flex-col gap-3 px-5 py-4 lg:p-4`}>
       <div className="flex flex-col gap-1">
         <h2 id={last ? "paste-heading" : "reply-heading"} className={last ? `${monoLabel} text-muted` : "flex items-center gap-2 text-lg font-semibold text-ink"}>
           {!last && <Inbox aria-hidden className="size-5 shrink-0 text-muted" />}
-          {last ? "Paste another reply" : "Client reply"}
+          {agreed ? AFTER_AGREEMENT : last ? "Paste another reply" : "Client reply"}
         </h2>
         <div className="flex items-start gap-1">
           <p className="text-sm leading-relaxed text-body">
-            {last ? "Paste their reply, or add a voice note or a screenshot." : "Sent your questions? When the client answers, paste the reply here, or add their voice note or a screenshot."} Nothing changes in the brief until you accept each one.
+            {agreed ? "Paste what they sent, or add a voice note or a screenshot. Each request is checked against what they agreed to." : last ? "Paste their reply, or add a voice note or a screenshot." : "Sent your questions? When the client answers, paste the reply here, or add their voice note or a screenshot."}{agreed ? " Nothing changes in the brief until they approve it." : " Nothing changes in the brief until you accept each one."}
           </p>
           <InfoTip label="What happens to the reply">BriefReady matches it against the open questions and proposes updates.</InfoTip>
         </div>
@@ -717,10 +730,32 @@ export function ReplyMatcher({
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:gap-3 roomy:grid-cols-[320px_minmax(0,1fr)] roomy:grid-rows-[auto_1fr]">
       {replyLines && <div className="min-w-0 roomy:col-start-1 roomy:row-start-1">{replyLines}</div>}
-      <div id="client-reply" className="min-w-0 scroll-mt-4 lg:scroll-mt-20 roomy:col-start-2 roomy:row-span-2 roomy:row-start-1">
+      <div id="client-reply" className={`${boxFirst ? "order-first roomy:order-none " : ""}min-w-0 scroll-mt-4 lg:scroll-mt-20 roomy:col-start-2 roomy:row-span-2 roomy:row-start-1`}>
         {last ? (
-          <section aria-labelledby="reply-heading" data-tour="reply-updates" className="flex flex-col gap-3.5 lg:gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <section aria-labelledby={pending === 0 && changes ? "changes-heading" : pending === 0 && unplaced.length > 0 ? "unplaced-heading" : "reply-heading"} data-tour="reply-updates" className="flex flex-col gap-3.5 lg:gap-3">
+            {boxFirst && pasteBox}
+            {unplaced.length > 0 && (
+              <section data-unplaced aria-labelledby="unplaced-heading" className="flex flex-col gap-2.5 rounded-xl border border-line bg-white px-[18px] py-4">
+                <h2 id="unplaced-heading" className="text-[15px] font-semibold text-ink">
+                  BriefReady couldn’t place {unplaced.length === 1 ? "this line" : "these lines"}
+                </h2>
+                <p className="text-[15px] text-body">Compare {unplaced.length === 1 ? "it" : "them"} with the agreement yourself. If it asks for something, make it a change request.</p>
+                <ul className="flex flex-col gap-2">
+                  {unplaced.map((id) => (
+                    <li key={id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <span className="text-[15px] text-ink">
+                        “{replies.sentences.find((s) => s.id === id)?.text}” <span className="text-xs text-muted">({source(id)})</span>
+                      </span>
+                      <button type="button" className={btnSecondary} aria-label={`Make it a change request: ${replies.sentences.find((s) => s.id === id)?.text}`} onClick={() => onRequest!(id)}>
+                        Make it a change request
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {changes}
+            {((!changes && unplaced.length === 0) || pending > 0) && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex flex-wrap items-baseline gap-x-3">
                 <h2 id="reply-heading" className="text-lg font-semibold text-ink">
                   {pending === 0 ? "No updates waiting" : `${pending} proposed ${pending === 1 ? "update" : "updates"}`}
@@ -738,7 +773,7 @@ export function ReplyMatcher({
                   Accept all clear ({clearCount})
                 </button>
               )}
-            </div>
+            </div>}
             {last.confirmation && (
               <div data-confirmation-reply className="flex flex-col gap-2 rounded-xl border border-line bg-white px-[18px] py-3 text-sm">
                 <p className="text-body">
@@ -768,7 +803,7 @@ export function ReplyMatcher({
                 )}
               </div>
             )}
-            {allHandled && (
+            {allHandled && !changes && unplaced.length === 0 && (
               <p role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ok-bg px-[18px] py-3 text-[15px] text-ok-fg">
                 <span>All updates reviewed.</span>
                 {onOpenBrief && (
@@ -778,7 +813,7 @@ export function ReplyMatcher({
                 )}
               </p>
             )}
-            {lastRound.length === 0 && <p className="text-[15px] text-body">No answers to open questions were found in this reply.</p>}
+            {lastRound.length === 0 && !changes && unplaced.length === 0 && <p className="text-[15px] text-body">No answers to open questions were found in this reply.</p>}
             {updates.length > 0 && (
               <ul className="flex flex-col gap-3.5 lg:gap-3">
                 {updates.map((p) => (
@@ -837,7 +872,7 @@ export function ReplyMatcher({
                   <span className="font-medium text-body">Already decided by you:</span> {link!.already!.map((a) => a.label).join(", ")} · the client sent the same change again, nothing was added twice
                 </p>
               )}
-              {(last.unused ?? []).length > 0 && (
+              {(last.unused ?? []).length > 0 && unplaced.length === 0 && (
                 <p data-unused>
                   <span className="font-medium text-body">Not matched:</span> {quoted(last.unused)} · check {last.unused.length === 1 ? "it" : "these"} yourself; nothing was changed
                 </p>
@@ -884,11 +919,14 @@ export function ReplyMatcher({
       </div>
       <div className="flex min-w-0 flex-col gap-4 lg:gap-3 roomy:col-start-1">
         {originalRequest}
-        {last && pasteBox}
+        {last && !boxFirst && pasteBox}
       </div>
     </div>
   );
 }
+
+/** The box's heading once the client has agreed. */
+export const AFTER_AGREEMENT = "New message from the client (after agreement)";
 
 /** "Republic Day = 26 January", "live before 1 Jan 2027": explains a date, so it isn't a doubt. */
 const isDayReason = (r: string) => r.startsWith(`${NAMED_DAY_REASON}: `) || r.startsWith(`${NEW_YEAR_REASON}: `);

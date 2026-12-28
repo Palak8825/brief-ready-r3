@@ -45,7 +45,36 @@ export interface ConfirmItem {
 /** "Palak · freelance designer": the longest name a link carries. */
 export const MAX_FROM = 60;
 
+/** Where a later request stands against what the client agreed: decided by code (changes.ts), never by the AI. */
+export type ChangeKind = "change" | "new" | "out" | "later";
+
+/** One change to approve, as the link carries it. The fee, days and note are what the freelancer typed, or absent. */
+export interface LinkChange {
+  /** "K1": "Change 1". */
+  id: string;
+  kind: ChangeKind;
+  /** What it is about: "Online payments", "Launch date". */
+  label: string;
+  /** The client's new words, and where they are. */
+  words: string;
+  source?: string;
+  /** What they agreed to before, in their own words. */
+  was?: string;
+  fee?: number;
+  days?: number;
+  note?: string;
+}
+
+/** The agreement those changes are measured against. */
+export interface LinkAgreement {
+  name?: string;
+  at: string;
+}
+
 export interface ConfirmPayload {
+  /** Changes to approve since the agreement. Absent: an ordinary sign-off link. */
+  changes?: LinkChange[];
+  agreed?: LinkAgreement;
   v: number;
   title: string;
   items: ConfirmItem[];
@@ -118,8 +147,70 @@ export interface ConfirmReplyRecord {
   appliedVersion?: string;
 }
 
+/** One decision or line of the version the client agreed to. */
+export interface SignedLine {
+  decision: string | null;
+  state: "in" | "out" | "later" | "open";
+  label: string;
+  value?: string;
+  quote?: string;
+  source?: string;
+  itemIds: string[];
+}
+
+/** The version the client agreed to, as it was then: later requests are measured against it. */
+export interface AgreedVersion {
+  /** The reply that made it agreed. */
+  round: number;
+  version: string;
+  name?: string;
+  at: string;
+  lines: SignedLine[];
+}
+
+export const MAX_CHANGE_NOTE = 300;
+export type ChangeState = "draft" | "sent" | "approved" | "not_now" | "free" | "declined";
+
+/** What you and the client did with one later request. The request itself is the reply's own update. */
+export interface ChangeRecord {
+  n: number;
+  proposalId: string;
+  label: string;
+  kind: ChangeKind;
+  state: ChangeState;
+  /** The agreement it came after (AgreedVersion.at). */
+  since: string;
+  /** Typed by you, never suggested. */
+  fee?: number;
+  days?: number;
+  note?: string;
+  sentAt?: string;
+  /** When it was approved, turned down or accepted without charge. */
+  at?: string;
+  /** Who approved it, as they typed it. */
+  by?: string;
+}
+
+/** A link with changes to approve: its own id, so its answer never replaces another link's. */
+export interface ChangeLink {
+  linkId: string;
+  key?: string;
+  version: string;
+  sentAt: string;
+  fragment?: string;
+  receivedAt?: string;
+  seenAt?: string;
+  revokedAt?: string;
+  /** What each change on it cost when it was sent: an answer counts for exactly these terms. */
+  terms: (Pick<ChangeRecord, "proposalId" | "fee" | "days" | "note"> & { id: string })[];
+}
+
 /** Stored with the brief (localStorage). */
 export interface ConfirmationState {
+  /** Set once the client agreed, for change requests after it. */
+  agreed?: AgreedVersion;
+  changes?: ChangeRecord[];
+  changeLinks?: ChangeLink[];
   shares: ConfirmShare[];
   replies: ConfirmReplyRecord[];
 }
@@ -137,8 +228,8 @@ export function pick(i: Omit<ConfirmItem, "id" | "status">): Partial<ConfirmItem
 }
 
 /** The version id: 8 hex characters of SHA-256 over the canonical JSON (fixed key order). */
-export function payloadHash(p: Pick<ConfirmPayload, "v" | "title" | "items">): string {
-  const canonical = JSON.stringify({ v: p.v, title: p.title, items: p.items.map((i) => ({ id: i.id, label: i.label, status: i.status, ...pick(i) })) });
+export function payloadHash(p: Pick<ConfirmPayload, "v" | "title" | "items" | "changes" | "agreed">): string {
+  const canonical = JSON.stringify({ v: p.v, title: p.title, items: p.items.map((i) => ({ id: i.id, label: i.label, status: i.status, ...pick(i) })), ...(p.changes && { changes: p.changes, agreed: p.agreed }) });
   return sha256Hex(canonical).slice(0, 8);
 }
 
@@ -157,8 +248,8 @@ export const linkExpiry = (madeAt: string | number) => (typeof madeAt === "numbe
 /** Links made before links expired carry no time and keep opening. */
 export const isExpired = (p: Pick<ConfirmPayload, "t">, now: number = Date.now()) => p.t !== undefined && now >= linkExpiry(p.t * 1000);
 
-export function makePayload(title: string, items: ConfirmItem[], trimmed = false, from?: string, madeAt?: number): ConfirmPayload {
-  const base = { v: PAYLOAD_VERSION, title, items };
+export function makePayload(title: string, items: ConfirmItem[], trimmed = false, from?: string, madeAt?: number, extra?: Pick<ConfirmPayload, "changes" | "agreed">): ConfirmPayload {
+  const base = { v: PAYLOAD_VERSION, title, items, ...extra };
   const name = cleanFrom(from);
   return { ...base, h: payloadHash(base), ...(trimmed && { trimmed: true }), ...(name && { from: name }), ...(madeAt !== undefined && { t: Math.floor(madeAt / 1000) }) };
 }
@@ -236,6 +327,7 @@ export async function decodePayload(fragment: string): Promise<ConfirmPayload | 
     if (!json) return null;
     const p = JSON.parse(new TextDecoder().decode(json)) as ConfirmPayload;
     if (!p || p.v !== PAYLOAD_VERSION || typeof p.title !== "string" || !Array.isArray(p.items) || typeof p.h !== "string") return null;
+    if (p.changes !== undefined && (!Array.isArray(p.changes) || p.changes.length === 0 || !p.agreed)) return null;
     if (payloadHash(p) !== p.h) return null;
     if (p.from !== undefined && typeof p.from !== "string") return null;
     if (p.t !== undefined && typeof p.t !== "number") return null;
@@ -249,11 +341,11 @@ export async function decodePayload(fragment: string): Promise<ConfirmPayload | 
  * The link's payload: shortened quotes only when the full one is longer than
  * MAX_LINK_PAYLOAD. Returns the fragment, the payload and whether it was trimmed.
  */
-export async function buildLinkPayload(title: string, items: ConfirmItem[], from?: string, madeAt: number = Date.now()): Promise<{ payload: ConfirmPayload; fragment: string }> {
-  let payload = makePayload(title, items, false, from, madeAt);
+export async function buildLinkPayload(title: string, items: ConfirmItem[], from?: string, madeAt: number = Date.now(), extra?: Pick<ConfirmPayload, "changes" | "agreed">): Promise<{ payload: ConfirmPayload; fragment: string }> {
+  let payload = makePayload(title, items, false, from, madeAt, extra);
   let fragment = await encodePayload(payload);
   if (fragment.length > MAX_LINK_PAYLOAD && items.some((i) => (i.quote?.length ?? 0) > LONG_QUOTE)) {
-    payload = makePayload(title, trimQuotes(items), true, from, madeAt);
+    payload = makePayload(title, trimQuotes(items), true, from, madeAt, extra);
     fragment = await encodePayload(payload);
   }
   return { payload, fragment };
@@ -275,6 +367,8 @@ export type Mark = { kind: "confirm" } | { kind: "unsure" } | { kind: "change"; 
 export const MARK_SYMBOL: Record<MarkKind, string> = { confirm: "✓", change: "✎", answer: "?", unsure: "?" };
 /** Written out, so the line still says so if a chat app drops the "?". */
 const NOT_SURE = "not sure";
+/** The same for a change the client doesn't want now. */
+const NOT_NOW = "not now";
 
 /** "From: Riya Sharma", under the header. */
 const REPLY_BY = "From";
@@ -304,7 +398,7 @@ export function buildReplyText(payload: { h: string; items: readonly Pick<Confir
       continue;
     }
     if (mark.kind === "unsure") {
-      if (item.status !== "Missing") lines.push(`${MARK_SYMBOL.unsure} ${item.id} ${lineLabel(item.label)}: ${NOT_SURE}`);
+      if (item.status !== "Missing") lines.push(`${MARK_SYMBOL.unsure} ${item.id} ${lineLabel(item.label)}: ${item.id.startsWith("K") ? NOT_NOW : NOT_SURE}`);
       continue;
     }
     const note = oneLine(mark.note);
@@ -313,6 +407,14 @@ export function buildReplyText(payload: { h: string; items: readonly Pick<Confir
   }
   return lines.join("\n");
 }
+
+/** "₹4,000". */
+export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+export const extraDays = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+/** "₹4,000 · +5 days", or "" when neither was typed. */
+export const termsLine = (t: { fee?: number; days?: number }) => [t.fee !== undefined && rupees(t.fee), t.days !== undefined && `+${extraDays(t.days)}`].filter(Boolean).join(" · ");
+/** "28 Dec 2026", as everywhere in the app. */
+export const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /** /confirm#sample opens the bakery example as its client sees it. */
 export const SAMPLE_FRAGMENT = "sample";

@@ -4,13 +4,14 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,425 tests pass** (79 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,445 tests pass** (80 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
 | 1 · Conversation Builder | `src/lib/r3-1-mixed-conversations.test.ts` | 39 |
 | 2 · Project Checklists | `src/lib/r3-2-project-checklists.test.ts` | 23 |
 | 3 · Client Sign-off Link | `src/lib/r3-3-confirmation-link.test.ts` | 48 |
+| Change requests after the agreement | `src/lib/changes.test.ts` | 20 |
 | Ask your brief | `src/lib/r3-ask-chat.test.ts` | 35 |
 | Decision Timeline, easier questions, Hinglish | `src/lib/r3-follow-ups.test.ts` | 10 |
 | Dates, budgets, repeats, off-topic, backup | `src/lib/r3-reliability.test.ts` | 39 |
@@ -27,7 +28,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | The brief in the address, and "Continue" | `src/lib/brief-address.test.ts` | 3 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **43 of 43 pass**. 20 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **49 of 49 pass**. 23 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
@@ -40,8 +41,11 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | A demo opened twice | It is one brief in My briefs, and an accepted change ends in "Agreed (1 change accepted)". The filters on My briefs show the right ones |
 | The rail (wide screen) | Every item opens what it names. The name is kept, and a deleted brief comes back from the backup |
 | Compact Review (wide screen) | `[` folds the rail to 56 px and a refresh keeps it. The summary bar is at most 56 px high. An item's details open beside the message without covering it, and Esc closes them. Each blocker opens its own entry |
-| The judges' story | One brief through all three chapters: her conversation, its checklist and suggestions, then the sign-off. The reply reaches the brief beside it within 8 seconds, the Brief reads "Agreed · name · date", and "Start again" clears it. On a phone: a link to each side. No AI call, and never a second brief |
+| The judges' story | One brief through the first three chapters: her conversation, its checklist and suggestions, then the sign-off. The reply reaches the brief beside it within 8 seconds, the Brief reads "Agreed · name · date", and "Start again" clears it. On a phone: a link to each side. No AI call, and never a second brief |
 | Meera's sample reply | A launch change and two answers: once accepted, the brief is "Ready to quote". `/judges/both` still leads to chapter 3 |
+| After the agreement | Meera agrees, then asks for two more things. Each card shows her agreed words, with fee, days and note empty. One link carries both; she approves, and the Brief reads "2 approved · +₹9,000 · +5 days", still "Agreed" |
+| After the agreement, the other ways | Not doing it and back again, a link turned off before the terms change, accepted without charge with Undo, and a line the AI missed made into a request |
+| The judges' chapter 4 | The change opens on her phone by itself, and the approval arrives in the brief beside it. No AI call |
 | The Brief's side panel | It jumps to a decision, "Ask the client" opens the questions, and there is only one set of export buttons |
 | Keys on Client reply (wide screen) | J and K move, A accepts, R rejects, U undoes. With no update picked, A changes nothing, and in the reply box the keys are letters |
 | Ask your brief | On a wide screen it stays open beside every tab and covers nothing; a source shows the client's line. On a phone the sheet closes to show the line. With the AI down, "Is the client in a hurry?" shows "ASAP", never "hasn't mentioned" |

@@ -10,6 +10,7 @@ import { itemSources, parkedKind, type BriefItem, type FulfilmentMode } from "./
 import type { AnalyzeResponse } from "./types";
 import { TYPE_CORE, typeDecisionName, typeOf, type ProjectType } from "./project-type";
 import type { AgreementRecord } from "./agreement";
+import type { ChangeRow, ChangeTable } from "./changes";
 import { buildTimelines, changedTimelines, stepLine, type DecisionTimeline, type TimelineInput } from "./decision-timeline";
 import { SUGGESTION_DETAIL, usedSuggestions } from "./suggestions";
 
@@ -134,6 +135,8 @@ export interface BriefDocument {
   by?: string;
   /** The agreement record's lines (agreement.ts), at the foot of the screen and of every export. */
   agreement: readonly string[];
+  /** What changed after the agreement, under its record. */
+  changes: ChangeTable | null;
   /** How each decision got to its value ("History" on the Brief tab); exports list the ones that changed. */
   timelines: DecisionTimeline[];
 }
@@ -150,6 +153,7 @@ export interface DocumentInput {
   replies: { texts: readonly string[]; sentences: readonly Sentence[] };
   by?: string;
   agreement?: AgreementRecord | null;
+  changes?: ChangeTable | null;
   /** The saved replies, link replies and times behind the timelines. Absent: only what the brief itself holds. */
   history?: Pick<TimelineInput, "replies" | "confirmation" | "createdAt" | "lastReplyAt">;
 }
@@ -563,6 +567,7 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
     hidden: doc.lines.filter((l) => l.hidden && (l.section === "deliverables" || l.section === "outOfScope" || l.section === "later" || l.section === "waiting" || l.section === "notes")),
     ...(by && { by }),
     agreement: input.agreement?.lines ?? [],
+    changes: input.changes ?? null,
     // Already carries its sources' own labels ("V1").
     timelines: buildTimelines({ replies: { proposals: [] }, ...input.history, analysis, rows: allDecisions, named }),
   });
@@ -669,6 +674,11 @@ export const HOW_DECIDED = "How these decisions changed";
 
 export const preparedBy = (name: string) => `Prepared by ${name}`;
 
+export const CHANGES_TITLE = "Changes since agreement";
+
+/** "Change 1 · Online payments: “…” (R7). Agreed before: “…”. ₹4,000 · +5 days. Approved by Meera on 28 Dec 2026". */
+const changeMarkdown = (r: ChangeRow) => `- Change ${r.n} · ${r.label}: “${r.words}” (${r.source})${r.was ? `. Agreed before: “${r.was}”` : ""}${r.terms ? `. ${r.terms}` : ""}${r.note ? `. ${r.note.replace(/[.\s]+$/, "")}` : ""}. ${r.outcome}`;
+
 /** Copy brief and Download .md: the document as Markdown, section by section. */
 export function documentToMarkdown(d: BriefDocument): string {
   const out = [`# ${d.title}`, "", headerLine(d), ...(d.by ? [preparedBy(d.by)] : [])];
@@ -721,6 +731,7 @@ export function documentToMarkdown(d: BriefDocument): string {
   out.push(...d.original.request.map((s) => `${s.id} ${s.text}`));
   d.original.replies.forEach((r, i) => out.push("", `### Client reply ${i + 1}`, ...r.map((s) => `${s.id} ${s.text}`)));
   if (d.agreement.length) out.push("", "---", ...d.agreement);
+  if (d.changes) out.push("", `## ${CHANGES_TITLE}`, d.changes.line, ...(d.changes.waiting ? [d.changes.waiting] : []), ...d.changes.rows.map(changeMarkdown));
   return out.join("\n");
 }
 

@@ -4,7 +4,7 @@ import { MAX_ANSWER_CHARS } from "./confirm-send";
 
 /** What the server accepts and stores for a sign-off link. Apart from confirm-reply.ts: the browser loads it only when there is a link to check. */
 
-const id = z.string().regex(/^[CUMXA]\d{1,3}$/);
+const id = z.string().regex(/^[CUMXAK]\d{1,3}$/);
 const note = z.string().trim().min(1).max(MAX_ANSWER_CHARS);
 // Strict on purpose: a field of the brief (label, quote, title…) is refused, never stored.
 export const answerSchema = z.discriminatedUnion("kind", [

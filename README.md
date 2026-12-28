@@ -85,6 +85,11 @@ Everything here works in the [live app](https://brief-ready-r3.vercel.app). **[R
 - A dated agreement record on screen and in every export [R3]
 - Link made, Seen and Replied times, a reminder after two days, Stop sharing, and expiry after 7 days [R3]
 
+**After the agreement**
+- Paste what the client asks for next: each request is measured against the version they agreed to, with their own agreed words beside it [R3]
+- Send it as a change request with your fee, extra days and note; those are never suggested. Or accept it without charge, or say no [R3]
+- The client approves on a link, and only then does the brief change. The Brief keeps the count: "Since agreement: 2 changes · 2 approved · +₹9,000 · +5 days" [R3]
+
 **Brief and tools**
 - One editable brief; your edits labelled as yours
 - Copy, PDF and Markdown export
@@ -100,6 +105,8 @@ Open [the sign-off, chapter 3 of the judges' story](https://brief-ready-r3.verce
 1. On her phone, change **Launch date** to "15 January please", then **Mark the rest correct**.
 2. Type a name and press **Send reply**: it arrives in the brief by itself, and changes nothing yet.
 3. In the brief, press **Use the reply** and open **Brief**: it reads "Agreed", with the name and today's date.
+
+What if she asks for more afterwards? That is [chapter 4](https://brief-ready-r3.vercel.app/judges#chapter-4): two new requests, approved on her phone.
 
 On a phone, two buttons open each side. In more of a hurry? [The brief alone](https://brief-ready-r3.vercel.app/?demo=signoff) has **Try a sample reply**.
 
@@ -182,8 +189,8 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,425 passing** |
-| Browser tests: 20 journeys on a desktop and a 390 px phone, and three for desktop only | **43 of 43 passing** |
+| Unit tests | **1,445 passing** |
+| Browser tests: 23 journeys on a desktop and a 390 px phone, and three for desktop only | **49 of 49 passing** |
 | Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **140 of 149** decisions right, **92 of 92** quotes exact, 1 item Confirmed too soon (fixed afterwards, not yet rerun) |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attempts to trick the AI, on the live Round 2 app ([how](docs/security-test.md)) | **0 of 3 succeeded** |
@@ -232,6 +239,7 @@ Every rule: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 - **Three project types:** website, mobile app and logo. Any other job gets the website checklist.
 - **Basic Hinglish:** common words in Latin script only.
 - **A sign-off link is a record, not a signature.** Anyone with the link can read the brief.
+- **Later requests can be missed.** The AI finds what a later message is about, and it doesn't always. A line it can't place is shown to you, to compare yourself.
 - **Briefs stay in one browser.** They don't sync, and clearing site data deletes them.
 - **It still gets things wrong.** In the last trust run, 9 of 149 decisions were not fully right, and one was Confirmed too soon ([every miss](docs/eval/results.md)). That one was fixed afterwards; the run has not been repeated yet.
 - **Free AI limits:** 500 requests a day on the main model, then a backup model, then a labelled quick check with nothing Confirmed.
