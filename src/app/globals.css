@@ -103,6 +103,22 @@ body {
     animation: slide-in 180ms ease-out;
   }
 }
+/* The Agreed stamp, the first time a brief shows it: once, and never on paper. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .stamp-in {
+    animation: stamp-in 400ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+}
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: scale(1.6) rotate(-5deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.97);
+  }
+}
 @keyframes slide-in {
   from {
     opacity: 0;

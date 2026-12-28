@@ -1,3 +1,4 @@
+import { confirmedCount } from "./agreed-stamp";
 import { formatDay, formatDayTime, shortTime } from "./briefs";
 import { linkExpiry, type ConfirmReplyRecord, type ConfirmShare, type ConfirmationState } from "./confirmation";
 import type { Proposal, ReplyState } from "./reply";
@@ -40,10 +41,11 @@ export function recordLine(r: ConfirmReplyRecord, replies: Pick<ReplyState, "pro
   return `${verb} v${r.version} on ${formatDayTime(r.receivedAt)} · ${parts.join(", ")}`;
 }
 
-/** "Agreed · Meera · 28 Dec 2026": the Brief's first chip. Nobody typed a name: "Client agreed". */
-export function agreedLabel(state: ConfirmationState | undefined): string {
+/** What follows "Agreed" in the stamp: "Meera", "28 Dec 2026", "6 of 6 confirmed". The name only when the client typed one. */
+export function agreedParts(state: ConfirmationState | undefined): string[] {
   const last = state?.replies.at(-1);
-  return last?.name ? `Agreed · ${last.name} · ${formatDay(last.receivedAt)}` : "Client agreed";
+  if (!last) return ["by the client"];
+  return [...(last.name ? [last.name] : []), formatDay(last.receivedAt), confirmedCount(last.confirmed.length, last.total, new Set(last.changes).size)];
 }
 
 export const EDITED_AFTER = "Edited after the client confirmed · send for confirmation again";

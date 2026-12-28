@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, CircleHelp, Pencil, type Icon } from "@/components/icons";
+import { AgreedStamp } from "@/components/AgreedStamp";
 import { AgreedBrief, ChangesToApprove } from "@/components/ConfirmChanges";
 import { ConfirmSkeleton } from "@/components/Skeletons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -8,6 +9,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
 import { btnPrimary, btnQuiet, btnSecondary, InfoTip, monoLabel, pageTitle, Pill, Wordmark, type Tone } from "@/components/ui";
+import { confirmedCount } from "@/lib/agreed-stamp";
 import { answersFrom, isTurnedOff, MAX_ANSWER_CHARS, REPLY_TTL_DAYS, reportSeen, sendAnswers } from "@/lib/confirm-send";
 import {
   buildReplyText,
@@ -266,6 +268,8 @@ export function ReplyPanel({
   payload,
   marks,
   state,
+  sentAt = null,
+  justSent = false,
   sample = false,
   name = "",
   onName,
@@ -276,6 +280,10 @@ export function ReplyPanel({
   payload: ConfirmPayload;
   marks: Marks;
   state: Sending;
+  /** When the reply went out. */
+  sentAt?: string | null;
+  /** Sent a moment ago, not on an earlier visit. */
+  justSent?: boolean;
   sample?: boolean;
   /** The client's own name: needed before the reply can go. */
   name?: string;
@@ -310,6 +318,12 @@ export function ReplyPanel({
       </h2>
       {state === "sent" ? (
         <>
+          {/* Only when they agreed to everything: a change still needs the freelancer's yes. */}
+          {!asked && counts.correct > 0 && counts.change + counts.unsure + counts.left === 0 && (
+            <p className="px-1 py-1.5">
+              <AgreedStamp animate={justSent} parts={[...(cleanName(name) ? [cleanName(name)] : []), ...(sentAt ? [dayOf(sentAt)] : []), confirmedCount(counts.correct, counts.correct)]} />
+            </p>
+          )}
           <div role="status" className="flex flex-col gap-1.5 rounded-[10px] bg-ok-bg px-3.5 py-3 text-ok-fg">
             <p className="text-lg font-semibold">Sent. Thank you.</p>
             <p className="text-[15px]">{full === "Your freelancer" ? full : inSentence} will see your {asked ? "answer" : "reply"} in BriefReady.</p>
@@ -414,12 +428,12 @@ const Count = ({ n, label }: { n: number; label: string }) => (
 
 /** Marks survive a refresh in this tab (WhatsApp's browser reloads easily); gone when the tab closes. */
 const saveKey = (p: ConfirmPayload, linkId: string | null) => `briefready:reply:${p.h}:${linkId ?? ""}`;
-function readSaved(key: string): { marks: Marks; sent: boolean; name: string } {
+function readSaved(key: string): { marks: Marks; sent: boolean; sentAt: string | null; name: string } {
   try {
-    const v = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as { marks?: Marks; sent?: boolean; name?: string } | null;
-    return { marks: v?.marks && typeof v.marks === "object" ? v.marks : {}, sent: v?.sent === true, name: typeof v?.name === "string" ? v.name : "" };
+    const v = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as { marks?: Marks; sent?: boolean; sentAt?: string; name?: string } | null;
+    return { marks: v?.marks && typeof v.marks === "object" ? v.marks : {}, sent: v?.sent === true, sentAt: typeof v?.sentAt === "string" ? v.sentAt : null, name: typeof v?.name === "string" ? v.name : "" };
   } catch {
-    return { marks: {}, sent: false, name: "" };
+    return { marks: {}, sent: false, sentAt: null, name: "" };
   }
 }
 
@@ -427,6 +441,8 @@ export default function ConfirmPage() {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [marks, setMarks] = useState<Marks>({});
   const [sending, setSending] = useState<Sending>("no");
+  const [sentAt, setSentAt] = useState<string | null>(null);
+  const [justSent, setJustSent] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   // A second click before React re-renders the disabled button must not send twice.
@@ -447,12 +463,14 @@ export default function ConfirmPage() {
         window.scrollTo({ top: 0 });
         return setLoad({ state: closed, title: payload.title, ...(payload.from && { from: payload.from }) });
       }
-      const saved = payload ? readSaved(saveKey(payload, linkId)) : { marks: {}, sent: false, name: "" };
+      const saved = payload ? readSaved(saveKey(payload, linkId)) : { marks: {}, sent: false, sentAt: null, name: "" };
       // The freelancer's own look ("Open as client") and the sample are not the client opening it.
       if (payload && linkId && !sample && !new URLSearchParams(window.location.search).has("preview")) void reportSeen(linkId);
       setMarks(saved.marks);
       setName(saved.name);
       setSending(saved.sent ? "sent" : "no");
+      setSentAt(saved.sentAt);
+      setJustSent(false);
       setError(null);
       setLoad(!fragment ? { state: "empty" } : payload ? { state: "ready", payload, linkId, sample } : { state: "invalid" });
       window.scrollTo({ top: 0 });
@@ -469,11 +487,11 @@ export default function ConfirmPage() {
   useEffect(() => {
     if (load.state !== "ready") return;
     try {
-      window.sessionStorage.setItem(saveKey(load.payload, load.linkId), JSON.stringify({ marks, name, sent: sending === "sent" }));
+      window.sessionStorage.setItem(saveKey(load.payload, load.linkId), JSON.stringify({ marks, name, sent: sending === "sent", ...(sentAt && { sentAt }) }));
     } catch {
       // Storage blocked: a refresh starts over, nothing else is affected.
     }
-  }, [load, marks, sending, name]);
+  }, [load, marks, sending, sentAt, name]);
 
   if (load.state === "loading") return <ConfirmSkeleton />;
   if (load.state === "off" || load.state === "expired") return <LinkClosed reason={load.state} from={load.from} title={load.title} />;
@@ -518,6 +536,8 @@ export default function ConfirmPage() {
     // Turned off while the page was open: nothing was stored, and the page says why.
     if (!result.ok && result.off) return setLoad({ state: "off", title: payload.title, ...(payload.from && { from: payload.from }) });
     if (result.ok) noteSampleAnswered(linkId);
+    setJustSent(result.ok);
+    if (result.ok) setSentAt(new Date().toISOString());
     setSending(result.ok ? "sent" : "copy");
   }
 
@@ -575,6 +595,8 @@ export default function ConfirmPage() {
             payload={payload}
             marks={marks}
             state={sending}
+            sentAt={sentAt}
+            justSent={justSent}
             sample={sample}
             name={name}
             onName={(value) => {

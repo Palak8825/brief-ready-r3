@@ -23,7 +23,8 @@ import { evidenceCheck, type CheckPart } from "@/lib/evidence-check";
 import { wordsOf } from "@/lib/one-item";
 import { readiness, type Readiness } from "@/lib/readiness";
 import { emailSubject } from "@/lib/confirmation";
-import { HiddenContacts } from "@/components/HiddenContacts";
+import { AtAGlance } from "@/components/AtAGlance";
+import { atAGlance } from "@/lib/at-a-glance";
 import { PRECOMPUTED_LABEL } from "@/lib/precomputed-label";
 import { typeDecisionName, typeOf } from "@/lib/project-type";
 import { findContradictions, passagesOf, type Proposal, type ReplyAction } from "@/lib/reply";
@@ -1132,9 +1133,9 @@ export function ReviewScreen({
       proposals={proposals}
       onOpenProposal={onOpenProposal}
       follow={!wide}
-      footer={!result.meta.precomputed && <HiddenContacts text={result.sentences.map((s) => s.text).join("\n")} className="border-t border-line-soft px-5 py-1.5 text-[13px] text-muted lg:px-4" />}
     />
   );
+  const glance = <AtAGlance {...atAGlance(result, edits, ticked.length, [...replySentences])} />;
   const conflicts = <Conflicts result={result} proposals={(proposals ?? []).filter((p) => !requests?.has(p.id))} dispatch={dispatch} onReplyAction={onReplyAction} />;
   const suggested = onOpenSuggestions && <SuggestedBlock result={result} edits={edits} dispatch={dispatch} onOpen={onOpenSuggestions} />;
   /** A blocker's own entry: the item that speaks of it, or the missing decision. */
@@ -1160,6 +1161,7 @@ export function ReviewScreen({
                 note={CONFIRMED_MEANS}
                 highlightFor={highlightFor}
               />
+              {glance}
               <WithPanel doc={doc} result={result} dispatch={dispatch} chosen={edits.chosen}>
                 {notices}
                 {message}
@@ -1175,6 +1177,7 @@ export function ReviewScreen({
           <p data-detected className="-mb-1 px-1 text-sm text-muted">
             <DetectedLine result={result} />
           </p>
+          {glance}
           <div className="grid grid-cols-1 items-start gap-4 roomy:grid-cols-[minmax(0,760px)_340px] roomy:grid-rows-[auto_1fr] roomy:gap-x-5">
             <div className="flex min-w-0 flex-col gap-4">
               <section aria-label="Summary" data-readiness={verdict.ready ? "ready" : "blocked"} className={`${card} flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-l-4 px-[18px] py-3 ${verdict.ready ? "border-l-ok-dot" : "border-l-out-dot"}`}>

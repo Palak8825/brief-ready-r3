@@ -171,7 +171,7 @@ test("a demo opened twice is one brief, and an accepted change ends in Agreed", 
   await tab(page, /^Brief/).click();
   await expect(page.locator('[data-agreement-record="screen"]')).toContainText("Agreed (1 change accepted)");
   // Agreed first, then what is open; getting the PDF is the main action, sharing again the second.
-  await expect(page.locator("[data-agreement]")).toHaveText("Client agreed");
+  await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · .*\d{4} · \d+ of \d+ confirmed/);
   await expect(page.locator("[data-readiness]")).toContainText("still open");
   await expect(page.locator("[data-main-action] button")).toHaveText("Download PDF");
   await expect(page.getByRole("button", { name: "Share for confirmation" })).toHaveCount(1);
@@ -477,7 +477,7 @@ test("the judges' story: one brief, from the voice note to the signed copy", asy
     await expect(brief.getByRole("button", { name: "Use the reply" })).toBeVisible({ timeout: 8_000 });
     await brief.getByRole("button", { name: "Use the reply" }).click();
     await stage.click();
-    await expect(brief.locator("[data-agreement]")).toHaveText(/^Agreed · Meera Joshi · \d{1,2} \w{3} \d{4}$/);
+    await expect(brief.locator("[data-agreement]")).toHaveText(/^Agreed · Meera Joshi · \d{1,2} \w{3} \d{4} · \d+ of \d+ confirmed(, \d+ changed)?$/);
     await expect(brief.locator("[data-prepared-by]")).toHaveText("Prepared by Asha · freelance designer");
     await expect(brief.locator('[data-agreement-record="screen"]')).toContainText("Confirmed by Meera Joshi");
     await expect(brief.locator('[data-doc-section="decisions"]')).toContainText("15 January please");
@@ -648,6 +648,26 @@ test("after the agreement: without charge, not doing it, new terms, and a line t
   await expect(page.locator("[data-change-tally]")).toHaveText("Since agreement: 1 change · 0 approved · 1 without charge");
   await expect(page.locator('[data-decision="launch_date"]')).toContainText("10 Jan 2027");
   await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · Meera · /);
+});
+
+test("at a glance on Review, and the Agreed stamp lands once", async ({ page }) => {
+  await page.goto("/?demo=changes&notour");
+  await tab(page, /^Review/).click();
+  const glance = page.locator("[data-glance]");
+  await expect(glance.locator("[data-tile]")).toHaveCount(4);
+  await expect(glance).toContainText("“15 January please”");
+  await expect(glance.locator("[data-glance-line]")).toHaveText(/^6 of 11 settled/);
+  // Compact at every width.
+  expect((await glance.boundingBox())!.height).toBeLessThanOrEqual(180);
+  expect(await fits(page)).toBe(true);
+  await tab(page, /^Brief/).click();
+  const stamp = page.locator("[data-stamp]");
+  await expect(stamp).toHaveText(/^Agreed · Meera · .*\d{4} · \d+ of \d+ confirmed/);
+  await expect(stamp).toHaveAttribute("data-stamp", "lands");
+  expect(await fits(page)).toBe(true);
+  await tab(page, /^Review/).click();
+  await tab(page, /^Brief/).click();
+  await expect(stamp).toHaveAttribute("data-stamp", "still");
 });
 
 test("the judges' chapter 4: the change opens on Meera's phone, and her approval arrives by itself", async ({ page, calls }) => {

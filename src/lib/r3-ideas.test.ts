@@ -103,8 +103,8 @@ describe("what is hidden before analysis is said where it happens", () => {
     const check = (text: string) => plain(renderToStaticMarkup(createElement(CheckConversation, { messages: [{ id: "T1", source: "T1", kind: "text", speaker: "client", text, order: 0 }] as ConversationMessage[], onEdit: () => {}, onAnalyze: () => {} })));
     expect(check(TEXT)).toContain("Hidden before analysis: 1 phone number, 1 email and 1 UPI ID");
     expect(check("Website for my shop.")).not.toContain("Hidden before analysis:");
-    expect(plain(review(analyse(TEXT)))).toContain("Hidden before analysis: 1 phone number");
-    expect(plain(review(analyse("Website for my shop.")))).not.toContain("Hidden before analysis:");
+    expect(plain(review(analyse(TEXT)))).toContain("3 contacts hidden");
+    expect(plain(review(analyse("Website for my shop.")))).not.toMatch(/contacts? hidden/);
     expect(CONTACTS_NOT_IN_MEDIA).toContain("Inside screenshots and voice notes they are not hidden");
   });
 });

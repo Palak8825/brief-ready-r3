@@ -82,7 +82,7 @@ Everything here works in the [live app](https://brief-ready-r3.vercel.app). **[R
 **Sign-off**
 - A link with no account: the client marks each point Correct, Change or Not sure, and types their name [R3]
 - The reply arrives in your open brief by itself, or can be copied and pasted if it can't be sent [R3]
-- A dated agreement record on screen and in every export [R3]
+- A dated agreement record on screen and in every export, and an Agreed stamp on the brief: who, when, and how many points they confirmed [R3]
 - Link made, Seen and Replied times, a reminder after two days, Stop sharing, and expiry after 7 days [R3]
 
 **After the agreement**
