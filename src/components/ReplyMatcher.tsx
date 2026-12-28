@@ -159,10 +159,11 @@ function Evidence({ label, item }: { label?: string; item: EvidenceItem }) {
 }
 
 /** Before or after, in the client's own words. */
-function Side({ title, items }: { title: string; items: EvidenceItem[] }) {
+/** One side of a changed decision: what the brief had is tinted, the reply is white. */
+function Side({ title, items }: { title: "Before" | "After"; items: EvidenceItem[] }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-[10px] bg-field px-3 py-2">
-      <span className={`${monoLabel} text-[11px] text-muted`}>{title}</span>
+    <div className={`flex min-w-0 flex-col gap-1 rounded-[10px] px-3 py-2 ${title === "Before" ? "bg-out-bg" : "border border-line bg-white"}`}>
+      <span className={`${monoLabel} text-[11px] text-body`}>{title}</span>
       {items.map((i) => (
         <Evidence key={i.id} item={i} />
       ))}
@@ -328,7 +329,7 @@ function ProposalCard({
       tabIndex={-1}
       data-tour="proposal-card"
       data-update={changed ? "changes" : vague ? "vague" : "clear"}
-      className={`min-w-0 rounded-xl border bg-white px-[18px] py-4 ${changed ? "border-out-dot" : "border-line"}`}
+      className={`min-w-0 rounded-xl border px-[18px] py-4 ${changed ? "border-l-4 border-out-line border-l-out-dot bg-out-card" : "border-line bg-white"}`}
     >
       <div
         {...(changed && { "data-tour": "conflict-card", role: "group", "aria-label": `${inner ? "Reply contradicts itself" : "Contradiction"}: ${p.label}` })}

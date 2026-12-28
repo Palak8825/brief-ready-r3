@@ -169,6 +169,17 @@ const TOPICS: [DecisionKey | "online_ordering" | "blog" | "analytics", RegExp][]
   ["usage_rights", /\b(?:rights|ownership|source\s+files?)\b/i],
 ];
 
+/**
+ * What a question asks for when it doesn't name the topic: "in a hurry" is the
+ * launch date, "how much money" the budget. Read in the question only: in the
+ * client's lines "when" and "soon" mean anything.
+ */
+const HINTS: [DecisionKey, RegExp][] = [
+  ["launch_date", /\b(?:hurry|hurried|rush\w*|urgen\w+|soon(?:er)?|fast|quick(?:ly)?|early|earlier|late(?:r|st)?|when|time|days|weeks|months|kab|jaldi)\b/i],
+  ["budget", /\b(?:money|price[sd]?|pric(?:e|ing)|cheap\w*|expensive|afford\w*|spend\w*|how\s+much|kitn[aei]|paisa)\b/i],
+  ["approval", /\b(?:who\s+decides|decision\s+maker|boss)\b/i],
+];
+
 /** Words of a question, not of its topic. */
 const ASKING = new Set(
   "a an and any about above after again agree agreed all also am are as ask asked at be been before but by can client client's clients confirm confirmed could decide decided did didn't do does don't for from give given had has have he her hers him his how i if in is it its just know last let me mention mentioned more my need needs no not of on or our please project said say saying says she should show so some still summarise summarize tell than that the their them then there they they're this to up us want wanted wants was we were what what's when where whether which who whom why will with work would yes yet you your kya kab kaun kaise kitna hai hain ka ki ke ko se mein ne bola kaha client ne".split(" "),
@@ -202,7 +213,10 @@ export function searchBook(book: AskBook, question: string): TopicResult {
   const about = topicWords(question);
   const topics = TOPICS.filter(([, re]) => isAbout(re, question));
   const wanted = topicWords(asPaying(question));
-  const keys = new Set<string>(topics.map(([k]) => k as string));
+  // Only when no topic is named: "when should customers pay?" is about paying.
+  const hinted = topics.length === 0 ? HINTS.filter(([, re]) => re.test(question)).map(([k]) => k as string) : [];
+  const asks = new Set<string>([...topics.map(([k]) => k as string), ...hinted]);
+  const keys = new Set<string>(asks);
   const has = (text: string) => {
     const said = words(asPaying(text));
     return wanted.some((w) => w.length > 2 && said.some((s) => sameWord(w, s)));
@@ -220,7 +234,7 @@ export function searchBook(book: AskBook, question: string): TopicResult {
     topic: about.join(" ") || question.trim(),
     lines,
     notes,
-    facts: book.facts.filter((f) => keys.has(f.key) && (f.status !== "Missing" || topics.some(([k]) => k === f.key))),
+    facts: book.facts.filter((f) => keys.has(f.key) && (f.status !== "Missing" || asks.has(f.key))),
     asked: book.open.find((q) => q.key && keys.has(q.key))?.text ?? null,
   };
 }

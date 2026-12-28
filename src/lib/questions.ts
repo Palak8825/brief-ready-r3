@@ -385,8 +385,9 @@ function questionFor(
     (i) => i.status === "Superseded" && (i.decision === decision || (decision === "online_ordering" && i.decision === "fulfilment")),
   );
   // Only a correction in the request itself; an accepted reply answer is never re-asked.
+  // A clear one (Confirmed, or ruled out) is settled: asking it again would contradict the brief.
   const correction = corrected && byId.get(corrected.supersededBy ?? "");
-  if (correction && corrected && !correction.fromReply) {
+  if (correction && corrected && !correction.fromReply && correction.status === "Unclear") {
     return {
       ...base,
       kind: "correction_confirm",

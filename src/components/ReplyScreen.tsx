@@ -47,6 +47,7 @@ const DID: Record<ToneSpan["tone"], string> = {
   confirmed: "Answers or confirms",
   out: "Changes a decision",
   unclear: "Still vague",
+  later: "For later",
   replaced: "Replaced",
 };
 

@@ -14,7 +14,9 @@ import { briefMarkdown, buildBriefDocument, plainValue } from "./brief-document"
 import { briefIdFor, createBrief, DEMO_IDS, EMPTY_STORE } from "./briefs";
 import { agreementOf, buildReplyText, currentSnapshot, parseConfirmationReply, readConfirmationReply, type ConfirmationState, type Mark } from "./confirmation";
 import demo from "./demo-fixtures.json";
+import { titleFor } from "./copy";
 import { buildDecisionHistory } from "./decision-history";
+import { toneSpans } from "./highlight";
 import { clearlySmallTalk, NO_DETAILS, NOT_A_REQUEST, soundsLikeWork } from "./is-request";
 import { judgeProof } from "./judge-proof";
 import { addMatchResult, applyReplyAction, EMPTY_REPLIES, withReplies, type ReplyState } from "./reply";
@@ -201,13 +203,26 @@ describe("the Client reply tab", () => {
 });
 
 describe("waiting on the client", () => {
-  it("a settled Launch date isn't listed for its unticked “Just to confirm” question; a ticked one is", () => {
+  it("a Launch date the client corrected clearly is settled: not asked again, and not listed as open", () => {
     const { analysis, doc, document } = documentOf();
-    const confirm = doc.questions.find((q) => /^Just to confirm/.test(q.text))!;
-    expect(confirm.included).toBe(false);
+    expect(analysis.items.find((i) => i.decision === "launch_date" && i.status === "Confirmed")?.supersedes).toBeTruthy();
+    expect(doc.questions.some((q) => /^Just to confirm/.test(q.text))).toBe(false);
     expect(document.scope.openTopics).not.toContain("Launch date");
-    const ticked = { ...doc, questions: doc.questions.map((q) => (q.id === confirm.id ? { ...q, included: true } : q)) };
-    expect(buildBriefDocument({ title: "Salon", date: NOW, analysis, doc: ticked, edits: EMPTY_EDITS, replies: EMPTY_REPLIES }).scope.openTopics).toContain("Launch date");
+  });
+});
+
+describe("fixes from the second live test", () => {
+  const mixed = demo.mixed.analysis as unknown as AnalyzeResponse;
+  it("the mixed demo never asks about cash on delivery again: it is Confirmed", () => {
+    expect(mixed.items.find((i) => i.label === "Cash on delivery")?.status).toBe("Confirmed");
+    expect(mixed.questions.some((q) => /COD|cash/i.test(q.text))).toBe(false);
+  });
+  it("“fulfilment” is spelled one way, whatever the AI wrote", () => {
+    expect(titleFor("fulfilment", "Pickup fulfillment")).toBe("Pickup fulfilment");
+    expect(JSON.stringify(demo)).not.toMatch(/fulfillment/i);
+  });
+  it("Later has its own colour in the client's message", () => {
+    expect(toneSpans(mixed.sentences, mixed.items).filter((s) => s.tone === "later").map((s) => mixed.items.find((i) => i.id === s.itemId)?.quote)).toEqual(["online payments later"]);
   });
 });
 

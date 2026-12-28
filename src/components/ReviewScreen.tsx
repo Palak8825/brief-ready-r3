@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Clock } from "@/components/icons";
+import { CircleAlert } from "@/components/icons";
 import { Fragment, useState, type ReactNode } from "react";
 import { ClientMessage, itemRowId } from "@/components/ClientMessage";
 import { ConflictCard } from "@/components/ConflictCard";
@@ -46,7 +46,7 @@ export const CONFIRMED_MEANS =
 export const STATUS_LEGEND: [Tone, string, string][] = [
   ["confirmed", "Confirmed", "the client said it clearly"],
   ["unclear", "Unclear", "said, but vague"],
-  ["unclear", "Later", "agreed for a later phase"],
+  ["later", "Later", "agreed for a later phase"],
   ["missing", "Missing", "not mentioned yet"],
   ["out", "Out of scope", "the client ruled it out"],
 ];
@@ -112,14 +112,14 @@ function GroupTitle({ title, count }: { title: string; count: number }) {
 }
 
 /** "Exact words found ✓ · no hedging · AI review: kept"; amber where a check lowered the item. */
-function EvidenceLine({ parts }: { parts: readonly CheckPart[] }) {
+function EvidenceLine({ parts, later }: { parts: readonly CheckPart[]; later: boolean }) {
   return (
     <span data-evidence className="col-start-2 col-end-[-1] text-xs leading-normal text-muted max-sm:row-start-3">
       Evidence check:{" "}
       {parts.map((p, i) => (
         <span key={p.text}>
           {i > 0 && " · "}
-          <span className={p.tone === "warn" ? "text-unclear-fg" : i === 0 ? "text-ok-fg" : undefined}>{p.text}</span>
+          <span className={p.tone === "warn" ? (later ? "text-later-fg" : "text-unclear-fg") : i === 0 ? "text-ok-fg" : undefined}>{p.text}</span>
         </span>
       ))}
     </span>
@@ -179,7 +179,7 @@ function ItemRow({
         </span>
         {item?.quote ? <span className="truncate text-muted max-sm:col-start-2 max-sm:row-start-2 max-sm:text-sm">“{wordsOf([item])}”</span> : <span className="max-sm:hidden" />}
         {item && <span className="text-xs text-muted max-sm:col-start-3 max-sm:row-start-1">{item.offsets ? itemSources(item).map(source).join(", ") : "No source"}</span>}
-        {item && review && <EvidenceLine parts={evidenceCheck(item, review)} />}
+        {item && review && <EvidenceLine parts={evidenceCheck(item, review)} later={isLater(item)} />}
       </button>
     </li>
   );
@@ -340,7 +340,7 @@ function SortedList({ result }: { result: AnalyzeResponse }) {
                 highlight={highlightOf(item)}
                 rowId={itemRowId(item.id)}
                 label={item.label}
-                tone="unclear"
+                tone="later"
                 status="Later"
                 note={unclearReasons(item).join(" · ")}
                 item={item}
@@ -496,7 +496,7 @@ function detailOf(target: string | undefined, result: AnalyzeResponse): Detail |
           return { ...base, tone: "added", status: "Decided by you", title: `${decisionName(item.decision, item.label)}: ${item.decidedValue}`, why: ["Your choice", "the client left this to you. It counts as settled, and the confirmation link lets them approve it."] };
         return { ...base, tone: "confirmed", status: "Confirmed", title: item.label, why: ["Why confirmed", checksLine(item, result.meta.reviewStatus)] };
       case "Unclear":
-        if (isLater(item)) return { ...base, tone: "unclear", status: "Later", title: item.label, why: ["Why later", unclearReasons(item).join(" · ")] };
+        if (isLater(item)) return { ...base, tone: "later", status: "Later", title: item.label, why: ["Why later", unclearReasons(item).join(" · ")] };
         return { ...base, tone: "unclear", status: "Unclear", title: unclearTitle(item), why: ["Why unclear", unclearReasons(item).join(" · ")] };
       case "OutOfScope":
         return { ...base, tone: "out", status: "Out of scope", title: item.label, why: ["Why out of scope", reasonLabels(item.reasons).join(" · ")] };
@@ -599,7 +599,7 @@ function SelectedPanel({ target, detail, doc, result, dispatch, chosen }: { targ
       <div className="flex items-center justify-between gap-2">
         <h2 className={`${monoLabel} text-muted`}>Selected</h2>
         <span title={statusTip(detail.status)}>
-          <Pill tone={detail.tone} icon={detail.status === "Later" ? Clock : undefined}>{detail.status}</Pill>
+          <Pill tone={detail.tone}>{detail.status}</Pill>
         </span>
       </div>
       <p id="selected-title" className="text-lg leading-snug font-semibold text-ink">
@@ -747,7 +747,7 @@ function QuestionRow({ q, result, dispatch }: { q: DocQuestion; result: AnalyzeR
             }
           />
         </div>
-        <p className="flex flex-wrap items-center gap-x-1 text-xs text-muted">
+        <p className="flex flex-wrap items-center gap-x-1 text-xs text-muted pointer-fine:min-h-6 pointer-fine:pr-28">
           {tags.join(" · ")}
           {/* Only a question about the client's words gets a source button: one with no sentence (a Missing decision) has nothing to show. */}
           {source && targets.length > 0 && sentenceIds.length > 0 && (
@@ -1066,7 +1066,7 @@ export function ReviewScreen({
                     {/* Later only when something was put off: four counts otherwise. */}
                     {STATUS_LEGEND.filter(([, name]) => name !== "Later" || laterCount > 0).map(([tone, name]) => (
                       <li key={name} title={statusTip(name)}>
-                        <Pill tone={tone} icon={name === "Later" ? Clock : undefined}>
+                        <Pill tone={tone}>
                           {counts[name]} {name}
                         </Pill>
                       </li>

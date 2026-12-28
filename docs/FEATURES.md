@@ -71,7 +71,7 @@ Real screenshots of the app, on the built-in bakery example.
 ![Review tab: the verdict, the client's message highlighted by status, sorted items with their evidence check, the next step and the questions](screenshots/02-review.jpg)
 
 - The verdict first: what still blocks a price, and how many decisions are settled (2 of 12).
-- The client's message, with every quote highlighted by its status: green Confirmed, amber Unclear, red Out of scope. Click an item to outline its words, or the words to open their item.
+- The client's message, with every quote highlighted by its status: green Confirmed, amber Unclear, blue Later, red Out of scope. Click an item to outline its words, or the words to open their item.
 - Every item quotes the client's exact words, names its sentence (S2) and shows its evidence check.
 - On the right: the selected item, the next step, and questions only for decisions that are still open.
 

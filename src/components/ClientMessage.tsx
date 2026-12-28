@@ -15,6 +15,7 @@ import type { BriefItem } from "@/lib/status";
 export const TONE_CLASS: Record<MessageTone, string> = {
   confirmed: "bg-ok-bg text-ok-fg",
   unclear: "bg-unclear-bg text-unclear-fg",
+  later: "bg-later-bg text-later-fg",
   out: "bg-out-bg text-out-fg",
   /** A quote the client later replaced: kept visible, greyed and struck. */
   replaced: "bg-missing-bg text-muted line-through decoration-muted decoration-1",
@@ -23,10 +24,11 @@ export const TONE_CLASS: Record<MessageTone, string> = {
 export const RING_CLASS: Record<MessageTone, string> = {
   confirmed: "ring-2 ring-ok-dot",
   unclear: "ring-2 ring-unclear-dot",
+  later: "ring-2 ring-later-dot",
   out: "ring-2 ring-out-dot",
   replaced: "ring-2 ring-missing",
 };
-export const TONE_NAME: Record<MessageTone, string> = { confirmed: "Confirmed", unclear: "Unclear", out: "Out of scope", replaced: "Replaced" };
+export const TONE_NAME: Record<MessageTone, string> = { confirmed: "Confirmed", unclear: "Unclear", later: "Later", out: "Out of scope", replaced: "Replaced" };
 
 /** The id of an item's row on the Review tab: a click on its words scrolls there. */
 export const itemRowId = (itemId: string) => `review-item-${itemId}`;

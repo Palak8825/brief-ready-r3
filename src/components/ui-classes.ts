@@ -29,5 +29,7 @@ export const railRow = "flex min-h-11 w-full items-center gap-3 rounded-[10px] p
 export const railTint = (here: boolean, done = false) => (here ? "bg-selected text-ink" : `${done ? "text-body" : "text-muted"} hover:bg-field hover:text-ink`);
 /** Anything in the rail that isn't a stage: a little lower, so the whole rail fits a laptop. */
 export const railLink = `${railRow} pointer-fine:min-h-9`;
+/** The tools of a brief: smaller than its stages, so they are never read as steps. */
+export const railTool = "flex min-h-11 w-full items-center gap-3 rounded-[10px] px-2.5 text-left text-[13px] font-medium pointer-fine:min-h-8";
 /** "This brief", "Workspace": what a group of the rail holds. */
 export const railGroup = "px-2.5 pt-1 pb-0.5 text-xs font-semibold tracking-[0.04em] text-muted";

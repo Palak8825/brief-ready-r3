@@ -42,7 +42,7 @@ describe("landing page", () => {
     const preview = h.match(/<figure[^>]*data-brief-preview[\s\S]*?<\/figure>/)![0];
     const a = precomputedAnalysis(EXAMPLE_REQUEST)!;
     const tones = toneSpans(a.sentences, a.items).map((s) => s.tone);
-    expect(new Set(tones)).toEqual(new Set(["confirmed", "unclear", "out"]));
+    expect(new Set(tones)).toEqual(new Set(["confirmed", "unclear", "later", "out"]));
     for (const tone of tones) expect(preview).toContain(`data-tone="${tone}"`);
   });
 

@@ -402,6 +402,13 @@ test("Ask your brief: docked beside the brief on a wide screen, a sheet on a pho
   await panel.getByLabel("Your question").fill("payment");
   await panel.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(panel.locator("[data-ask-entry]")).toContainText("online payments");
+  // The AI is down: the closest lines, and never "hasn't mentioned".
+  await page.route("**/api/ask", (r) => r.fulfill({ status: 503, json: { error: "busy" } }));
+  await panel.getByLabel("Your question").fill("Is the client in a hurry?");
+  await panel.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(panel.locator("[data-ask-entry]").last()).toContainText("ASAP");
+  await expect(panel.locator("[data-ask-entry]").last()).toContainText("first message");
+  await expect(panel).not.toContainText("hasn’t mentioned");
   const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (wide) {
     // It stays open from tab to tab, and never covers the work.

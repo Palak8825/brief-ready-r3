@@ -10,11 +10,12 @@ import { btnQuiet, btnSecondary } from "@/components/ui-classes";
 
 export { Wordmark } from "@/components/Wordmark";
 
-export type Tone = "confirmed" | "unclear" | "missing" | "out" | "dormant" | "added";
+export type Tone = "confirmed" | "unclear" | "later" | "missing" | "out" | "dormant" | "added";
 
 const TONES: Record<Tone, string> = {
   confirmed: "bg-ok-bg text-ok-fg border-transparent",
   unclear: "bg-unclear-bg text-unclear-fg border-transparent",
+  later: "bg-later-bg text-later-fg border-transparent",
   missing: "bg-missing-bg text-missing-fg border-transparent",
   out: "bg-out-bg text-out-fg border-transparent",
   dormant: "bg-missing-bg text-muted border-transparent",
@@ -35,6 +36,7 @@ export const STAGE_TONE: Record<AgreementStage, Tone> = {
 const DOTS: Record<Tone, string> = {
   confirmed: "bg-ok-dot",
   unclear: "bg-unclear-dot",
+  later: "bg-later-dot",
   missing: "bg-missing",
   out: "bg-out-dot",
   dormant: "bg-line-strong",
@@ -47,7 +49,7 @@ export function Dot({ tone }: { tone: Tone }) {
 }
 
 /** The status in a shape as well as a colour. */
-export const TONE_ICONS: Record<Tone, Icon> = { confirmed: Check, unclear: CircleHelp, missing: CircleDashed, out: X, dormant: Clock, added: Plus };
+export const TONE_ICONS: Record<Tone, Icon> = { confirmed: Check, unclear: CircleHelp, later: Clock, missing: CircleDashed, out: X, dormant: Clock, added: Plus };
 
 /** `icon`: another picture where the colour's own would mislead, or false for a label that isn't a status. `wrap`: a long text (the agreement state) may break on a phone instead of running off the screen. */
 export function Pill({ tone, wrap = false, icon, children }: { tone: Tone; wrap?: boolean; icon?: false | Icon; children: ReactNode }) {
