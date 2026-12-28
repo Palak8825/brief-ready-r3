@@ -143,6 +143,13 @@ describe("the date of one page is not the launch date", () => {
     expect(a.items[0].status).toBe("Confirmed");
   });
 
+  it.each<Candidate["decision"]>(["pages", "other", "launch_date"])("the whole line filed as %s: the date is still its own, asked once", (decision) => {
+    const a = analyse("Go live by Gandhi Jayanti. Sale page Eid tak.", [c("S1", "Go live by Gandhi Jayanti", "Launch date", "launch_date"), c("S2", "Sale page Eid tak", "Sale page", decision)]);
+    expect(a.items.filter((i) => i.decision === "other").map((i) => [i.status, i.label, i.quote])).toEqual([["Unclear", "Sale page date", "Sale page Eid tak"]]);
+    expect(a.items.filter((i) => i.decision === "launch_date").map((i) => [i.status, i.quote])).toEqual([["Confirmed", "Go live by Gandhi Jayanti"]]);
+    expect(asks(a).filter((t) => t === EID)).toHaveLength(1);
+  });
+
   it("which words name a part", () => {
     expect(["Sale page Eid tak", "blog section by 5 March"].map(datedPart)).toEqual(["Sale page", "Blog section"]);
     for (const whole of ["Go live by Eid", "Home page by 5 March", "the page by Eid", "website with a sale page by Eid"]) expect(datedPart(whole)).toBeNull();

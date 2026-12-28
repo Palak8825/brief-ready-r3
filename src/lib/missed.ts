@@ -82,6 +82,7 @@ export function withMissed(output: ModelOutput, sentences: readonly Sentence[]):
   // "ASAP" flagged by the model in the project statement becomes its own item in status.ts; in another sentence, or "jaldi se jaldi" or "tight budget", flagged or not, would be lost.
   const known = (s: Sentence, words: string) => output.candidates.some((c) => c.decision === "project" && c.sentenceId === s.id) && output.vagueTerms.some((t: Vague) => t.sentenceId === s.id && t.term.toLowerCase() in PROJECT_VAGUE_DECISIONS && words.toLowerCase().includes(t.term.toLowerCase()));
   const extra: Candidate[] = [];
+  const asDate = new Set<Candidate>();
   const add = (decision: Decision, label: string, quote: string, s: Sentence) => extra.push({ label, decision, modality: "required", quote, sentenceId: s.id });
   for (const s of sentences) {
     if (isFreelancerLine(s)) continue;
@@ -106,7 +107,10 @@ export function withMissed(output: ModelOutput, sentences: readonly Sentence[]):
       for (const span of clauseSpans(s.text)) {
         const clause = s.text.slice(span.start, span.end).replace(/[.!\s]+$/, "");
         const when = datedPart(clause) ? (movingFestival(clause) ?? DAY.exec(clause)?.[0]) : null;
-        if (when && !output.candidates.some((c) => c.sentenceId === s.id && c.decision !== "project" && c.quote.includes(when))) add("launch_date", "Launch date", clause, s);
+        const dated = when ? output.candidates.filter((c) => c.sentenceId === s.id && c.quote.includes(when)) : [];
+        // Filed whole as a page, the page stays and its date is added; filed as "other", that line is the date.
+        if (when && !dated.some((c) => c.decision === "launch_date" || c.decision === "other")) add("launch_date", "Launch date", clause, s);
+        for (const c of dated) if (c.decision === "other") asDate.add(c);
       }
     }
     if (FIRST_ONLY.test(s.text) && !output.candidates.some((c) => c.sentenceId === s.id && c.decision !== "project")) {
@@ -115,7 +119,7 @@ export function withMissed(output: ModelOutput, sentences: readonly Sentence[]):
       if (names.length >= 2 && s.text.includes(quote)) add("pages", names.join(", "), quote, s);
     }
   }
-  return splitSwaps([...output.candidates, ...extra], sentences);
+  return splitSwaps([...output.candidates.map((c) => (asDate.has(c) ? { ...c, decision: "launch_date" as const } : c)), ...extra], sentences);
 }
 
 export const AIMED_AT_AI = "aimed at the AI";

@@ -28,5 +28,5 @@ A logo doesn't need a payment page, and an app needs a store account. BriefReady
 
 - Three project types. Any other job gets the website list.
 - One type per request: "a logo and a website" gets one list.
-- Suggestions for the business cover bakery, salon and clinic websites only.
+- Suggestions for the business cover websites only: the promised bakery, salon and clinic, and six added later (gym, restaurant or café, coaching class, boutique, photographer, real estate), which are recognised by keywords, not by the AI.
 - Budget and final approval are recognised from fixed phrases.

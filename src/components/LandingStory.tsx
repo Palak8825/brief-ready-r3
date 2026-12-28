@@ -267,7 +267,7 @@ export const FAQ: [string, string][] = [
     "Yes. Add a Hinglish or English voice note and a few chat screenshots. BriefReady writes out the voice note (Sarvam AI, or Gemini if Sarvam can’t take it), merges overlapping screenshots and lists everything in order. You fix any word before analysis, and every item shows where it came from: the voice note, or the screenshot and line. The audio is not stored.",
   ],
   ["What can I export?", "Copy, PDF or Markdown."],
-  ["Does it work for apps or design jobs?", "Websites, mobile apps and logos. Each has its own checklist of decisions, picked from the client’s own words and shown with the line it came from. You can switch the checklist in one click if it guessed wrong. For a bakery, salon or clinic website it also suggests decisions clients often forget, marked as suggestions, never as the client’s words."],
+  ["Does it work for apps or design jobs?", "Websites, mobile apps and logos. Each has its own checklist of decisions, picked from the client’s own words and shown with the line it came from. You can switch the checklist in one click if it guessed wrong. For the website of a bakery, salon, clinic, gym or restaurant, and a few other businesses it also suggests decisions clients often forget, marked as suggestions, never as the client’s words."],
 ];
 
 export function Faq() {

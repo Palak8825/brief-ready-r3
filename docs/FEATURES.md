@@ -247,7 +247,7 @@ The sign-off demo's row is from 22:51 to 22:52 IST that day; the landing page's 
 ## Limitations (honest list)
 
 - **Three project types.** Website, mobile app and logo. Any other job gets the website checklist. One type per request.
-- **Business suggestions** cover bakery, salon and clinic websites only.
+- **Business suggestions** cover websites for nine kinds of business: bakery, salon, clinic, gym, restaurant or café, coaching class, boutique, photographer and real estate. The last six are recognised by keywords only.
 - **Short answers.** "Both" after "Cash or UPI?" becomes "Cash and UPI", but only when your question named the options. A plain "yes" or "ok" stays Unclear with a confirm question.
 - **Hinglish is basic.** Common cue words in Latin script only.
 - **Fixed word lists.** Deferrals, promises and hedges are recognised from word lists; unusual phrasing may be read as simply "tentative".

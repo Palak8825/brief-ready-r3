@@ -63,6 +63,14 @@ const BOOKING = new RegExp(
 );
 const bookingLabel = (words: string) => (/\bappointments?\b/i.test(words) ? "Appointment booking" : /\btables?\b/i.test(words) ? "Table booking" : "Online booking");
 
+/** "Gift cards later", "chat baad mein": the thing put off. Not "talk later" or "I'll call you later": a noun of up to three words. */
+const NOT_A_THING = /\b(?:i|we|you|he|she|they|it|this|that|will|ll|can|let|talk|call|speak|see|send|share|tell|ping|catch|meet|discuss|decide|think|check|confirm|update|reply|do|maybe|main|hum|aap|baat|bata\w*|kar\w*|milte|dekh\w*|much|bit|little|days?|weeks?|months?|sooner|now|abhi|rest|baaki)\b/i;
+function laterThing(clause: string): string | null {
+  const thing = /^(.+?)\s+(?:can\s+(?:come|wait)\s+)?(?:later|baad\s+me(?:in)?)$/i.exec(clause)?.[1].replace(/^(?:and|the|an?|aur)\s+/i, "");
+  if (!thing || thing.split(/\s+/).length > 3 || NOT_A_THING.test(thing) || !/^[\p{L}\p{M} -]+$/u.test(thing)) return null;
+  return thing[0].toUpperCase() + thing.slice(1);
+}
+
 /** Words that say little on their own, wherever they are: they can only lower a status. */
 const VAGUE = /\b(?:asap|soon|jaldi|urgent|modern|nice|good|simple|clean|premium|professional|elegant|classy|unique|calm|attractive)\b/gi;
 
@@ -131,6 +139,9 @@ export function quickCheck(text: string, now: Date = new Date(), you: string | n
         const from = at + quote.indexOf(words);
         output.candidates.push({ label: languages.join(" and "), decision: "other", modality: modalityOf(s.text, from, from + words.length), quote: words, sentenceId: s.id });
       }
+      // "Gift cards later": whatever it is, kept as something for later.
+      const put = found.length === 0 && !booking && languages.length === 0 ? laterThing(quote) : null;
+      if (put) output.candidates.push({ label: put, decision: "other", modality: "tentative", quote, sentenceId: s.id });
       for (const decision of found) output.candidates.push({ label: decisionName(decision), decision, modality: modalityOf(s.text, at, at + quote.length), quote, sentenceId: s.id });
     }
     for (const m of s.text.matchAll(VAGUE)) output.vagueTerms.push({ term: m[0], sentenceId: s.id });

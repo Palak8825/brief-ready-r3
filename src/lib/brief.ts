@@ -30,7 +30,7 @@ export interface Brief {
   notes?: BriefNote[];
   /** What is being made and how that was decided. Absent in briefs saved before Round 3: a website. */
   projectType?: ProjectTypeInfo;
-  /** Websites: a bakery, salon or clinic, detected from the client's words. */
+  /** Websites: the kind of business (BUSINESS_TYPES), detected from the client's words. */
   business?: BusinessInfo;
   /** Commonly missed decisions for that business: suggestions, never the client's words. */
   suggestions?: Suggestion[];
