@@ -1,12 +1,12 @@
 "use client";
 
 import { CircleAlert, Download, Link2 } from "@/components/icons";
-import { Fragment, useRef, useState, type ReactNode, type RefObject } from "react";
-import { createPortal } from "react-dom";
+import { Fragment, useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadMarkdown, printBrief } from "@/components/export";
 import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, EditableText, InfoTip, monoLabel, pageTitle, Pill, STAGE_ICONS, STAGE_TONE, type Tone } from "@/components/ui";
-import { BriefSide, useSideRoom } from "@/components/BriefSide";
+import { BriefSide } from "@/components/BriefSide";
+import { besidePanel } from "@/components/ui-classes";
 import { MainAction } from "@/components/MainAction";
 import { messageIn } from "@/lib/hinglish";
 import { type BriefDoc, type BriefEdits, type DocLine, type EditAction } from "@/lib/brief-doc";
@@ -68,8 +68,8 @@ function Tag({ label }: { label: keyof typeof TAG_TONE }) {
 }
 
 export interface BriefScreenProps {
-  /** "Ask your brief" is docked at the right: less room here. */
-  docked?: boolean;
+  /** Room for the rail (1024 px): one bar for the agreement, the document at the page's full width, and the list of decisions in a panel that slides in. */
+  wide?: boolean;
   /** The analysis with accepted reply answers applied. */
   result: AnalyzeResponse;
   doc: BriefDoc;
@@ -135,7 +135,7 @@ function LinkLine({ link, timesBelow, onStop, onStopped }: { link: LinkStatus; /
     else setFailed(STOP_FAILED[result]);
   }
   return (
-    <div data-link-status={link.state} className="flex flex-wrap items-center gap-x-2 text-sm text-muted sm:self-end">
+    <div data-link-status={link.state} className="flex flex-wrap items-center gap-x-2 text-sm text-muted sm:self-end lg:self-center">
       {!timesBelow && (
         <>
           <span data-link-times className="font-medium text-body">
@@ -188,7 +188,7 @@ function NameField({ value, hint, focus = false, onChange }: { value: string; hi
  * opens without an account: the brief rides in the link's fragment (after #),
  * so it never reaches our server. The first time, it asks for your name.
  */
-function Toolbar({ side, confirmation, agreed, markdown, title, onMatchReply, shareButton }: { /** The panel beside the document takes the buttons, where there is one. */ side: HTMLElement | null; /** The client agreed to this version: getting it out comes next, not sharing it again. */ agreed: boolean; shareButton: RefObject<HTMLButtonElement | null>; confirmation: BriefScreenProps["confirmation"]; markdown: () => string; title: string; onMatchReply?: () => void }) {
+function Toolbar({ extra, wide, confirmation, agreed, markdown, title, onMatchReply, shareButton }: { /** At the row's other end. */ extra?: ReactNode; wide: boolean; /** The client agreed to this version: getting it out comes next, not sharing it again. */ agreed: boolean; shareButton: RefObject<HTMLButtonElement | null>; confirmation: BriefScreenProps["confirmation"]; markdown: () => string; title: string; onMatchReply?: () => void }) {
   const [link, setLink] = useState<{ url: string; trimmed: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState(confirmation?.from ?? "");
@@ -243,7 +243,7 @@ function Toolbar({ side, confirmation, agreed, markdown, title, onMatchReply, sh
   const buttons = (
     <>
       {/* The Brief tour's last step: every way of getting it out, together. */}
-      <div data-tour="brief-send" className={`flex flex-wrap items-center gap-2 self-start ${side ? "" : "sm:self-end"}`}>
+      <div data-tour="brief-send" className={`flex flex-wrap items-center gap-2 self-start ${wide ? "" : "sm:self-end"}`}>
         {agreed ? <MainAction>{pdf}</MainAction> : shareLink && <MainAction>{shareLink}</MainAction>}
         {agreed && shareLink}
         <span title={BRIEF_COPY_HINT}>
@@ -260,7 +260,14 @@ function Toolbar({ side, confirmation, agreed, markdown, title, onMatchReply, sh
   );
   return (
     <div className="flex flex-col gap-3 empty:hidden print:hidden">
-      {side ? createPortal(buttons, side) : buttons}
+      {wide ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {buttons}
+          <span className="ml-auto">{extra}</span>
+        </div>
+      ) : (
+        buttons
+      )}
       {confirmation?.reminder && <ReminderCard reminder={confirmation.reminder} subject={emailSubject(title)} />}
       {asking && !link && (
         <form
@@ -338,14 +345,34 @@ function Toolbar({ side, confirmation, agreed, markdown, title, onMatchReply, sh
 }
 
 /** The agreement record, word for word as in Copy, .md and PDF: a bar over the document on screen, at the foot of the printed page. */
-function AgreementRecordLines({ lines, stage, detail, times, onShare, foot = false }: { lines: readonly string[]; stage?: AgreementStage; /** "3 changes accepted", beside "Agreed". */ detail?: string | null; times?: string; onShare?: () => void; foot?: boolean }) {
+function AgreementRecordLines({ lines, stage, detail, times, onShare, foot = false, bar = false }: { /** One line across the page (wide screens). */ bar?: boolean; lines: readonly string[]; stage?: AgreementStage; /** "3 changes accepted", beside "Agreed". */ detail?: string | null; times?: string; onShare?: () => void; foot?: boolean }) {
   if (lines.length === 0) return null;
   const edited = lines.includes(EDITED_AFTER);
+  const pill = stage && (
+    <Pill tone={edited ? "unclear" : stage === "Agreed" ? "confirmed" : STAGE_TONE[stage]} icon={edited ? undefined : STAGE_ICONS[stage]}>{stage === "Agreed" ? (detail?.includes("accepted") ? `Agreed (${detail})` : "Agreed by client") : stage}</Pill>
+  );
+  if (bar)
+    return (
+      <div data-agreement-record="screen" className={`flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-l-4 border-line bg-white px-3 py-1.5 text-sm text-body print:hidden ${edited ? "border-l-unclear-dot" : "border-l-ok-dot"}`}>
+        {pill}
+        {lines.map((l) => (
+          <p key={l} className={l === EDITED_AFTER ? "font-medium text-unclear-fg" : undefined}>
+            {l}
+          </p>
+        ))}
+        {edited && onShare && (
+          <button type="button" className={btnQuiet} onClick={onShare}>
+            Share the new version
+          </button>
+        )}
+        {times && <span className="ml-auto text-[13px] text-muted">{times}</span>}
+      </div>
+    );
   return (
     <div data-agreement-record={foot ? "print" : "screen"} className={foot ? "hidden border-t border-line pt-3 text-[13px] text-body print:block" : `flex flex-col gap-1.5 rounded-xl border border-l-4 border-line bg-white px-[18px] py-3 text-[15px] text-body print:hidden ${edited ? "border-l-unclear-dot" : "border-l-ok-dot"}`}>
       {stage && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <Pill tone={edited ? "unclear" : stage === "Agreed" ? "confirmed" : STAGE_TONE[stage]} icon={edited ? undefined : STAGE_ICONS[stage]}>{stage === "Agreed" ? (detail?.includes("accepted") ? `Agreed (${detail})` : "Agreed by client") : stage}</Pill>
+          {pill}
           {times && <span className="text-sm text-muted">{times}</span>}
         </div>
       )}
@@ -635,7 +662,7 @@ function Summary({ d, dispatch }: { d: BriefDocument; dispatch: Dispatch }) {
   }
   return (
     <div data-quiet-actions className="flex flex-col gap-1">
-      <p data-summary className="text-[16px] leading-relaxed text-ink">
+      <p data-summary className="text-[16px] leading-relaxed text-ink lg:max-w-[92ch] lg:text-[15px]">
         {d.summary.text} {d.summary.edited && <Tag label={SUMMARY_EDITED} />}
       </p>
       <span className="flex flex-wrap gap-1 pointer-fine:absolute pointer-fine:top-0 pointer-fine:right-0 pointer-fine:bg-white" data-row-actions>
@@ -795,10 +822,16 @@ export function BriefScreen(props: BriefScreenProps) {
   const agreed = agreement?.stage === "Agreed" && !d.agreement.includes(EDITED_AFTER);
   const verdict = readiness(props.result, props.edits);
   const changed = changedTimelines(d.timelines);
-  const room = useSideRoom(props.docked ?? false);
-  const [side, setSide] = useState<HTMLElement | null>(null);
+  const { wide = false } = props;
+  const [side, setSide] = useState(false);
+  const sideButton = useRef<HTMLButtonElement | null>(null);
+  const closeSide = useCallback(() => {
+    setSide(false);
+    sideButton.current?.focus({ preventScroll: true });
+  }, []);
   const record = (
     <AgreementRecordLines
+      bar={wide}
       lines={d.agreement}
       stage={agreement?.stage}
       detail={agreement?.detail}
@@ -811,9 +844,18 @@ export function BriefScreen(props: BriefScreenProps) {
   );
 
   return (
-    <div className={room ? "grid grid-cols-[minmax(0,760px)_minmax(200px,300px)] items-start gap-x-5 print:block" : "contents"}>
-    <div className="mx-auto flex w-full max-w-[760px] lg:mx-0 flex-col gap-3">
-      <Toolbar side={room ? side : null} agreed={agreed} shareButton={shareButton} confirmation={confirmation} markdown={markdown} title={d.title} onMatchReply={onMatchReply} />
+    <div className={`flex w-full min-w-0 flex-col gap-3 ${wide ? "" : "mx-auto max-w-[760px]"}`}>
+      {wide && record}
+      <Toolbar
+        wide={wide}
+        extra={
+          d.decisions.length > 0 && (
+            <button ref={sideButton} type="button" data-side-toggle aria-expanded={side} className={btnSecondary} onClick={() => setSide(!side)}>
+              Jump to a decision
+            </button>
+          )
+        }
+        agreed={agreed} shareButton={shareButton} confirmation={confirmation} markdown={markdown} title={d.title} onMatchReply={onMatchReply} />
       {pendingReplies > 0 && onMatchReply && (
         <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-unclear-bg px-[18px] py-1.5 text-sm font-medium text-unclear-fg print:hidden">
           {pendingReplies === 1 ? "1 proposed update is" : `${pendingReplies} proposed updates are`} waiting.
@@ -823,17 +865,18 @@ export function BriefScreen(props: BriefScreenProps) {
         </p>
       )}
 
-      {!room && record}
+      {!wide && record}
 
-      <div className="rounded-xl border border-line bg-white px-5 py-7 sm:px-12 sm:py-10 print:border-0 print:p-0">
+      <div className={wide ? `grid items-start gap-3 print:block ${side ? besidePanel : "grid-cols-[minmax(0,1fr)]"}` : "contents"}>
+      <div className="rounded-xl border border-line bg-white px-5 py-7 sm:px-12 sm:py-10 lg:px-8 lg:py-6 print:border-0 print:p-0">
         {/* Printed alone (Download PDF): no buttons or inputs. */}
-        <article data-print-brief data-tour="brief" className="flex min-w-0 flex-col gap-7 print:gap-6">
+        <article data-print-brief data-tour="brief" className="flex min-w-0 flex-col gap-7 lg:gap-5 print:gap-6">
           <header data-doc-section="header" data-quiet-actions className="flex flex-col gap-2.5">
             <p className={`${monoLabel} text-muted`}>Project brief · {formatIsoDate(d.date)}</p>
             {onRename ? (
-              <EditableText as="h1" value={d.title} label="Rename the brief" onSave={onRename} className={`${pageTitle} text-[34px] leading-[1.1] sm:text-[42px]`} />
+              <EditableText as="h1" value={d.title} label="Rename the brief" onSave={onRename} className={`${pageTitle} text-[34px] leading-[1.1] sm:text-[42px] lg:text-[32px]`} />
             ) : (
-              <h1 className={`${pageTitle} text-[34px] leading-[1.1] sm:text-[42px]`}>{title}</h1>
+              <h1 className={`${pageTitle} text-[34px] leading-[1.1] sm:text-[42px] lg:text-[32px]`}>{title}</h1>
             )}
             {d.by && (
               <p data-prepared-by className="text-[15px] text-muted">
@@ -895,7 +938,7 @@ export function BriefScreen(props: BriefScreenProps) {
             )}
           </Section>
 
-          <div className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:gap-y-5">
             <Section id="deliverables" tour="brief-deliverables">
               {d.deliverables.length === 0 ? (
                 <Empty>{d.settled.num === 0 ? "Nothing is settled yet. Send the questions first." : "No features or pages are settled yet. Ask for them on the Review tab."}</Empty>
@@ -1012,8 +1055,8 @@ export function BriefScreen(props: BriefScreenProps) {
         {/* In the same card, but outside what Download PDF prints; Copy and .md never include it. */}
         {props.history && <DecisionHistorySection history={props.history} />}
       </div>
-    </div>
-      {room && <BriefSide record={record} exportsRef={setSide} blockers={verdict.blockers} rows={d.decisions} onAskClient={d.openQuestions > 0 ? props.onAskClient : undefined} />}
+      {wide && side && <BriefSide blockers={verdict.blockers} rows={d.decisions} onAskClient={d.openQuestions > 0 ? props.onAskClient : undefined} onClose={closeSide} />}
+      </div>
     </div>
   );
 }

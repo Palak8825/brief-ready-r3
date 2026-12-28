@@ -23,6 +23,8 @@ export interface NextStepProps {
   onMessageCopied?: () => void;
   onOpenReply?: () => void;
   onOpenBrief?: () => void;
+  /** Only the ways to send, inside Send to client: the header's main button already says what is next. */
+  bare?: boolean;
 }
 
 export type Step = "updates" | "send" | "reply" | "brief";
@@ -91,6 +93,33 @@ export function NextStep(props: NextStepProps) {
       </button>
     ),
   };
+  const ways = questions > 0 && (
+    <div className="flex flex-wrap items-center gap-2">
+      <CopyButton label="Copy client message" getText={message} onCopied={onMessageCopied} />
+      <a className={btnSecondary} href={`https://wa.me/?text=${encodeURIComponent(message())}`} target="_blank" rel="noopener noreferrer" onClick={onMessageCopied}>
+        <MessageCircle aria-hidden className="size-4 shrink-0" />
+        WhatsApp
+      </a>
+      <EmailLink subject={subject} body={message()} onSent={onMessageCopied} />
+    </div>
+  );
+  const button = (
+    <>
+      <MainAction>{main[step]}</MainAction>
+      {/* The button is in the header, so its answer is a toast. */}
+      <p aria-live="polite" data-sent-toast className={toastPlace}>
+        {sent === "copied" ? "Copied. Paste it into your chat with the client." : sent === "failed" ? "Couldn’t copy by itself. Use one of the buttons by the questions." : ""}
+      </p>
+    </>
+  );
+  if (props.bare)
+    return (
+      <div data-send-ways className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-t border-line-soft pt-3 empty:hidden">
+        {questions > 0 && props.tone}
+        {ways}
+        {button}
+      </div>
+    );
   return (
     <section data-tour="questions" data-next-step={step} aria-labelledby="next-step-heading" className={`${card} flex flex-col gap-3 p-[18px]`}>
       <h2 id="next-step-heading" className={`${monoLabel} text-muted`}>
@@ -119,21 +148,8 @@ export function NextStep(props: NextStepProps) {
         </>
       )}
       {questions > 0 && props.tone}
-      {questions > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <CopyButton label="Copy client message" getText={message} onCopied={onMessageCopied} />
-          <a className={btnSecondary} href={`https://wa.me/?text=${encodeURIComponent(message())}`} target="_blank" rel="noopener noreferrer" onClick={onMessageCopied}>
-            <MessageCircle aria-hidden className="size-4 shrink-0" />
-            WhatsApp
-          </a>
-          <EmailLink subject={subject} body={message()} onSent={onMessageCopied} />
-        </div>
-      )}
-      <MainAction>{main[step]}</MainAction>
-      {/* The button is away from this card, so its answer is a toast. */}
-      <p aria-live="polite" data-sent-toast className={`${toastPlace}`}>
-        {sent === "copied" ? "Copied. Paste it into your chat with the client." : sent === "failed" ? "Couldn’t copy by itself. Use a button under Next step." : ""}
-      </p>
+      {ways}
+      {button}
     </section>
   );
 }

@@ -27,7 +27,7 @@ describe("the stage rail (1024 px and wider)", () => {
 
   it("two groups: this brief, then the workspace, each item once", () => {
     const text = rail({ suggestions: 7 }).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-    expect(text).toBe("This brief 1 Review 2 Send 3 Client reply 4 Brief Tools Suggestions 7 Ask your brief Decision history Workspace All briefs 3 New brief Trust report For judges Settings &amp; backup");
+    expect(text).toBe("This brief « 1 Review 2 Send 3 Client reply 4 Brief Tools Suggestions 7 Ask your brief Decision history Workspace All briefs 3 New brief Trust report For judges Settings &amp; backup");
   });
 
   it("one stage is the current one, and all briefs and a new one are under the stages", () => {

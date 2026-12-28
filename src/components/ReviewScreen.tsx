@@ -1,7 +1,7 @@
 "use client";
 
-import { CircleAlert } from "@/components/icons";
-import { Fragment, useState, type ReactNode } from "react";
+import { CircleAlert, X } from "@/components/icons";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ClientMessage, itemRowId } from "@/components/ClientMessage";
 import { ConflictCard } from "@/components/ConflictCard";
 import { MessageToneToggle, useMessageTone } from "@/components/MessageTone";
@@ -9,8 +9,10 @@ import { NextStep } from "@/components/NextStep";
 import { DetectedLine } from "@/components/ProjectChecklist";
 import { SourceButton, SourceProvider, useIsTarget, useOptionalHighlight, type Highlight } from "@/components/SourceHighlight";
 import { SourceLabels, useRelabel, useSourceLabel } from "@/components/SourceLabels";
+import { SummaryBar } from "@/components/SummaryBar";
 import { SpeakerChoice } from "@/components/SpeakerChoice";
 import { AddForm, btnMuted, btnPrimary, btnQuiet, btnSecondary, card, Dot, EditableText, EditTag, InfoTip, monoLabel, Pill, type Tone } from "@/components/ui";
+import { besidePanel, slidePanel } from "@/components/ui-classes";
 import { easierOf, easierTag } from "@/lib/easier";
 import { messageIn } from "@/lib/hinglish";
 import { EMPTY_EDITS, projectName, type BriefDoc, type BriefEdits, type DocQuestion, type EditAction } from "@/lib/brief-doc";
@@ -114,7 +116,7 @@ function GroupTitle({ title, count }: { title: string; count: number }) {
 /** "Exact words found ✓ · no hedging · AI review: kept"; amber where a check lowered the item. */
 function EvidenceLine({ parts, later }: { parts: readonly CheckPart[]; later: boolean }) {
   return (
-    <span data-evidence className="col-start-2 col-end-[-1] text-xs leading-normal text-muted max-sm:row-start-3">
+    <span data-evidence className="col-start-2 col-end-[-1] text-xs leading-normal lg:text-[13px] text-muted max-sm:row-start-3">
       Evidence check:{" "}
       {parts.map((p, i) => (
         <span key={p.text}>
@@ -163,7 +165,7 @@ function ItemRow({
         type="button"
         data-source-trigger
         aria-pressed={selected}
-        className={`grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-l-[3px] py-2 pr-4 pl-[13px] text-left text-[15px] sm:grid-cols-[auto_minmax(0,12rem)_minmax(0,1fr)_auto] pointer-fine:min-h-10 ${
+        className={`grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-l-[3px] py-2 pr-4 pl-[13px] text-left text-[15px] sm:grid-cols-[auto_minmax(0,12rem)_minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,14rem)_minmax(0,1fr)_auto] pointer-fine:min-h-10 ${
           selected ? "border-ink bg-selected" : "border-transparent hover:bg-field"
         }`}
         onClick={() => api?.toggle(highlight)}
@@ -574,7 +576,7 @@ function QuestionForm({ initial = "", label, button, onSave, onCancel }: { initi
 const checkboxId = (questionId: string) => `include-${questionId}`;
 
 /** The selected entry: its words, where they are, why it has its status, and what to do about it. */
-function SelectedPanel({ target, detail, doc, result, dispatch, chosen }: { target: string; detail: Detail; doc: BriefDoc; result: AnalyzeResponse; dispatch: Dispatch; chosen?: BriefEdits["chosen"] }) {
+function SelectedPanel({ target, detail, doc, result, dispatch, chosen, onClose }: { /** Slid in beside the page: it can be closed. */ onClose?: () => void; target: string; detail: Detail; doc: BriefDoc; result: AnalyzeResponse; dispatch: Dispatch; chosen?: BriefEdits["chosen"] }) {
   const source = useSourceLabel();
   const relabel = useRelabel();
   const [form, setForm] = useState<"edit" | "add" | "decide" | null>(null);
@@ -595,14 +597,19 @@ function SelectedPanel({ target, detail, doc, result, dispatch, chosen }: { targ
   }
 
   return (
-    <section data-selected aria-labelledby="selected-title" className={`${card} flex flex-col gap-3 p-[18px]`}>
+    <section data-selected aria-labelledby="selected-title" className={`${card} flex flex-col gap-3 p-[18px] lg:p-4`}>
       <div className="flex items-center justify-between gap-2">
         <h2 className={`${monoLabel} text-muted`}>Selected</h2>
-        <span title={statusTip(detail.status)}>
+        <span title={statusTip(detail.status)} className={onClose && "ml-auto"}>
           <Pill tone={detail.tone}>{detail.status}</Pill>
         </span>
+        {onClose && (
+          <button type="button" data-close-selected aria-label="Close" title="Close (Esc)" className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-field hover:text-ink pointer-fine:size-7" onClick={onClose}>
+            <X aria-hidden className="size-4" />
+          </button>
+        )}
       </div>
-      <p id="selected-title" className="text-lg leading-snug font-semibold text-ink">
+      <p id="selected-title" className="text-lg leading-snug font-semibold text-ink lg:text-base">
         {detail.title}
       </p>
       {item?.fromReply && (
@@ -704,6 +711,47 @@ function Selected({ fallback, ...props }: { fallback?: string; doc: BriefDoc; re
   return target && detail ? <SelectedPanel key={target} target={target} detail={detail} {...props} /> : null;
 }
 
+/**
+ * Wide screens: the page at its full width, and the selected entry in a panel
+ * that slides in at the right when one is picked (a row, highlighted words, a
+ * blocker). ✕ or Escape closes it.
+ */
+function WithPanel({ children, ...props }: { children: ReactNode; doc: BriefDoc; result: AnalyzeResponse; dispatch: Dispatch; chosen?: BriefEdits["chosen"] }) {
+  const api = useOptionalHighlight();
+  const target = api?.active?.targets.find((t) => detailOf(t, props.result));
+  const detail = detailOf(target, props.result);
+  const clear = api?.clear;
+  const shown = !!detail;
+  useEffect(() => {
+    if (!shown || !clear) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target instanceof Element ? e.target : null;
+      // Escape in a field cancels the field; a dialog, the tour and the Ask panel have their own.
+      if (e.key !== "Escape" || e.defaultPrevented || el?.closest("input:not([type=checkbox]), textarea, [data-ask-panel]") || document.querySelector("dialog[open], .driver-popover")) return;
+      clear();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [shown, clear]);
+
+  function close() {
+    // Back to the row it came from, so the keyboard goes on from there.
+    const from = document.querySelector<HTMLElement>('#client-said [data-source-trigger][aria-pressed="true"]');
+    clear?.();
+    from?.focus({ preventScroll: true });
+  }
+  return (
+    <div className={`grid items-start gap-3 ${shown ? besidePanel : "grid-cols-[minmax(0,1fr)]"}`}>
+      <div className="flex min-w-0 flex-col gap-3">{children}</div>
+      {target && detail && (
+        <div data-side-panel className={slidePanel}>
+          <SelectedPanel key={target} target={target} detail={detail} onClose={close} {...props} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- Send to client
 
 function QuestionRow({ q, result, dispatch }: { q: DocQuestion; result: AnalyzeResponse; dispatch: Dispatch }) {
@@ -763,14 +811,14 @@ function QuestionRow({ q, result, dispatch }: { q: DocQuestion; result: AnalyzeR
   );
 }
 
-function SendToClient({ doc, result, dispatch }: { doc: BriefDoc; result: AnalyzeResponse; dispatch: Dispatch }) {
+function SendToClient({ doc, result, dispatch, ways }: { /** Wide screens: the language and the ways to send, under the questions. */ ways?: ReactNode; doc: BriefDoc; result: AnalyzeResponse; dispatch: Dispatch }) {
   const source = useSourceLabel();
   const [adding, setAdding] = useState(false);
   const open = doc.questions.filter((q) => !q.answeredIn);
   const answered = doc.questions.filter((q) => q.answeredIn);
   const included = open.filter((q) => q.included).length;
   return (
-    <section id="client-questions" aria-labelledby="questions-heading" className={`${card} flex min-w-0 scroll-mt-4 flex-col gap-2 p-[18px] lg:scroll-mt-20`}>
+    <section id="client-questions" data-tour={ways ? "questions" : undefined} aria-labelledby="questions-heading" className={`${card} flex min-w-0 scroll-mt-4 flex-col gap-2 p-[18px] lg:scroll-mt-20 lg:p-4`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="questions-heading" className="text-[15px] font-semibold text-ink">
           Send to client
@@ -806,6 +854,7 @@ function SendToClient({ doc, result, dispatch }: { doc: BriefDoc; result: Analyz
           + Add question
         </button>
       )}
+      {ways}
       {answered.length > 0 && (
         <div className="flex flex-col gap-1 border-t border-line-soft pt-3">
           <h3 className="text-sm font-semibold text-ink">
@@ -984,8 +1033,11 @@ export function ReviewScreen({
   messageCopied = false,
   onOpenReply,
   onOpenBrief,
+  wide = false,
 }: {
   result: AnalyzeResponse;
+  /** Room for the rail (1024 px): one bar for the summary, the page at its full width, and the selected entry in a panel that slides in. */
+  wide?: boolean;
   /** The brief's title, for the email's subject. Default: the project's name. */
   title?: string;
   doc: BriefDoc;
@@ -1024,7 +1076,8 @@ export function ReviewScreen({
     "Out of scope": count("OutOfScope"),
   };
   const review = result.meta.reviewStatus;
-  const initial = firstSelection(result, initialSelected);
+  // Wide screens start without a selection: the panel opens when something is picked.
+  const initial = wide && !initialSelected ? null : firstSelection(result, initialSelected);
   const tone = useMessageTone();
   const verdict = readiness(result, edits);
   const ticked = doc.questions.filter((q) => q.included);
@@ -1032,6 +1085,7 @@ export function ReviewScreen({
 
   const next = (
     <NextStep
+      bare={wide}
       questions={ticked.length}
       blockersAsked={verdict.blockers.filter((b) => asked.has(b.key as ChecklistRow["decision"])).length}
       pendingReplies={pendingReplies}
@@ -1045,11 +1099,73 @@ export function ReviewScreen({
     />
   );
 
+  const notices = (
+    <>
+      {review === "disabled" && (
+        <p role="status" className={`${card} px-4 py-3 text-sm text-body`}>
+          AI review is off: Confirmed items haven’t been double-checked.
+        </p>
+      )}
+      {!result.meta.quick && (review === "failed" || review === "skipped_retry") && (
+        <p role="status" className="rounded-xl bg-unclear-bg px-4 py-3 text-sm text-unclear-fg">
+          AI review didn’t run; confirmed items are marked Unclear until you check them.
+        </p>
+      )}
+      {result.chat && !result.chat.auto && onChooseYou && <SpeakerChoice chat={result.chat} onChoose={onChooseYou} />}
+    </>
+  );
+  const message = (
+    <ClientMessage
+      sentences={result.sentences}
+      replySentences={replySentences}
+      items={result.items}
+      hint={
+        <>
+          Click any item: its words are outlined here. Click highlighted words to select their item.
+          {result.project.length > 0 && ` Project: ${result.project.map((p) => `“${p.clause}”`).join(" ")}`}
+        </>
+      }
+      proposals={proposals}
+      onOpenProposal={onOpenProposal}
+      follow={!wide}
+    />
+  );
+  const conflicts = <Conflicts result={result} proposals={proposals ?? []} dispatch={dispatch} onReplyAction={onReplyAction} />;
+  const suggested = onOpenSuggestions && <SuggestedBlock result={result} edits={edits} dispatch={dispatch} onOpen={onOpenSuggestions} />;
+  /** A blocker's own entry: the item that speaks of it, or the missing decision. */
+  const highlightFor = (key: string): Highlight | null => {
+    const row = result.checklist.find((r) => r.decision === key);
+    const item = row && row.state !== "Missing" ? result.items.find((i) => row.itemIds.includes(i.id)) : undefined;
+    return item ? highlightOf(item) : row?.state === "Missing" ? missingHighlight(key) : null;
+  };
+
   return (
     // Another checklist or another "you" is another reading: the selection starts afresh.
     <SourceProvider key={`${typeOf(result)}:${result.chat?.you ?? ""}`} sticky initial={initial}>
       <SourceLabels sentences={[...result.sentences, ...replySentences]}>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 lg:gap-3">
+          {wide ? (
+            <>
+              <SummaryBar
+                verdict={verdict}
+                settled={result.resolution}
+                counts={STATUS_LEGEND.filter(([, name]) => name !== "Later" || laterCount > 0).map(([tone, name]) => ({ tone, name, count: counts[name], tip: statusTip(name) }))}
+                about={scoreTip(result.resolution)}
+                tips={STATUS_LEGEND.map(([, name, meaning]) => [name, meaning])}
+                note={CONFIRMED_MEANS}
+                highlightFor={highlightFor}
+              />
+              <WithPanel doc={doc} result={result} dispatch={dispatch} chosen={edits.chosen}>
+                {notices}
+                {message}
+                {conflicts}
+                <SortedList result={result} />
+                <SendToClient doc={doc} result={result} dispatch={dispatch} ways={next} />
+                {suggested}
+              </WithPanel>
+            </>
+          ) : (
+            <>
           {/* Why this checklist, under the bar at every width: the bar itself has no room for it below about 1600px. */}
           <p data-detected className="-mb-1 px-1 text-sm text-muted">
             <DetectedLine result={result} />
@@ -1082,40 +1198,20 @@ export function ReviewScreen({
                   </InfoTip>
                 </div>
               </section>
-              {review === "disabled" && (
-                <p role="status" className={`${card} px-4 py-3 text-sm text-body`}>
-                  AI review is off: Confirmed items haven’t been double-checked.
-                </p>
-              )}
-              {!result.meta.quick && (review === "failed" || review === "skipped_retry") && (
-                <p role="status" className="rounded-xl bg-unclear-bg px-4 py-3 text-sm text-unclear-fg">
-                  AI review didn’t run; confirmed items are marked Unclear until you check them.
-                </p>
-              )}
-              {result.chat && !result.chat.auto && onChooseYou && <SpeakerChoice chat={result.chat} onChoose={onChooseYou} />}
-              <ClientMessage
-                sentences={result.sentences}
-                replySentences={replySentences}
-                items={result.items}
-                hint={
-                  <>
-                    Click any item: its words are outlined here. Click highlighted words to select their item.
-                    {result.project.length > 0 && ` Project: ${result.project.map((p) => `“${p.clause}”`).join(" ")}`}
-                  </>
-                }
-                proposals={proposals}
-                onOpenProposal={onOpenProposal}
-              />
+              {notices}
+              {message}
               <SortedList result={result} />
             </div>
             <div className="flex min-w-0 flex-col gap-4 roomy:col-start-2 roomy:row-span-2 roomy:row-start-1">
-              <Conflicts result={result} proposals={proposals ?? []} dispatch={dispatch} onReplyAction={onReplyAction} />
+              {conflicts}
               <Selected doc={doc} result={result} dispatch={dispatch} fallback={initial?.targets[0]} chosen={edits.chosen} />
               {next}
               <SendToClient doc={doc} result={result} dispatch={dispatch} />
             </div>
-            {onOpenSuggestions && <SuggestedBlock result={result} edits={edits} dispatch={dispatch} onOpen={onOpenSuggestions} />}
+            {suggested}
           </div>
+            </>
+          )}
 
           {/* Technical detail, last on the page and closed: small and muted. */}
           <footer className="text-[11px] text-muted">

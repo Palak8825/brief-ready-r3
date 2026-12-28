@@ -30,6 +30,15 @@ export function dismissExampleBanner(storage: DraftStorage | null, briefId: stri
   }
 }
 
+/** "Example · saved AI result · Website · Bakery": closed for one brief, whichever it is. */
+export function briefNoteDismissed(storage: DraftStorage | null, briefId: string): boolean {
+  try {
+    return storage?.getItem(bannerKey(briefId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /** How long "Opening the example…" shows with the example text visible in the box. */
 export const EXAMPLE_OPEN_DELAY_MS = 600;
 export const OPENING_EXAMPLE_TEXT = "Opening the example…";

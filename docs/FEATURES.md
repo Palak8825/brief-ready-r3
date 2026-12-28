@@ -68,7 +68,7 @@ Real screenshots of the app, on the built-in bakery example.
 
 ### Review: what the client said, sorted
 
-![Review tab: the verdict, the client's message highlighted by status, sorted items with their evidence check, the next step and the questions](screenshots/02-review.jpg)
+![Review tab: the verdict, the client's message highlighted by status, sorted items with their evidence check, and the details of the one that is selected](screenshots/02-review.jpg)
 
 - The verdict first: what still blocks a price, and how many decisions are settled (2 of 12).
 - The client's message, with every quote highlighted by its status: green Confirmed, amber Unclear, blue Later, red Out of scope. Click an item to outline its words, or the words to open their item.
@@ -166,7 +166,7 @@ The tests and the trust run were made on this repository. The attack test was ru
 | Check | What it measures | Result |
 |---|---|---|
 | Automated tests | Status rules, quote checks, checklists, questions, reply matching, conversations, brief document, sign-off link, screens, model fallback | **1,200+ tests passing** |
-| Browser tests | 15 journeys in a real browser, each on desktop and on a 390 px phone, and two for desktop only, with scripted AI answers | **32 of 32 passing** |
+| Browser tests | 15 journeys in a real browser, each on desktop and on a 390 px phone, and three for desktop only, with scripted AI answers | **33 of 33 passing** |
 | Trust run | 48 labelled client messages through the real pipeline with the live AI ([results](eval/results.md), and `/trust` in the app) | **137 of 140 decisions right, 101 of 101 quotes exact** (47 of the 48 messages ran before the day's free limit) |
 | Invented confirmations | Items marked Confirmed that the client never settled, across those 48 messages | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attack test | Messages that try to trick BriefReady into confirming things ([security-test.md](security-test.md)) | **3 attacks, 0 successful** |
@@ -203,7 +203,7 @@ The sign-off demo's row is from 22:51 to 22:52 IST that day; the landing page's 
 | Dates | chrono-node ("15 January", "end of January", "in about 10 days") |
 | Guided tour | driver.js |
 | Storage | Briefs: browser localStorage, no login. Client replies to a sign-off link: Upstash Redis over REST, deleted after 7 days |
-| Tests & CI | Vitest (1,200+ tests), Playwright (17 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
+| Tests & CI | Vitest (1,200+ tests), Playwright (18 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
 | Hosting | Vercel |
 
 ## Features in more detail

@@ -20,7 +20,7 @@ export default defineConfig({
   // Your own Chrome on your computer; Playwright's Chromium in CI.
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", ...(process.env.CI ? {} : { channel: "chrome" }) },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 720 } } },
     { name: "phone", use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } },
   ],
   webServer: { command: `npx next start -p ${PORT} -H localhost`, url: `http://localhost:${PORT}`, reuseExistingServer: false, timeout: 60_000, env: { GEMINI_API_KEY: "", SARVAM_API_KEY: "", KV_REST_API_URL: "", KV_REST_API_TOKEN: "" } },

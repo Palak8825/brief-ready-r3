@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { keysTaken, plainKey } from "@/components/keys";
 
 const KEYS: [string, string][] = [
   ["J / K", "next or previous update"],
@@ -17,9 +18,6 @@ const focus = (card: HTMLElement | undefined) => {
   card?.focus({ preventScroll: true });
 };
 
-/** Typing, a dialog, the guided tour or the Ask panel: the keys belong to them. A one-time hint doesn't count. */
-const busy = (el: Element | null) => !!el?.closest("input, textarea, select, [contenteditable], [data-ask-panel]") || !!document.querySelector("dialog[open], .driver-popover:not(.br-hint)");
-
 /**
  * Keys for the updates on Client reply. Each presses the card's own button, so
  * it does exactly what a click does. A and R only act on the card you are on:
@@ -30,7 +28,7 @@ export function ReplyKeys({ pending }: { pending: number }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || busy(document.activeElement)) return;
+      if (!plainKey(e) || keysTaken(document.activeElement)) return;
       const key = e.key.toLowerCase();
       if (key === "?") return setHelp((h) => !h);
       if (key === "u") return document.querySelector<HTMLElement>("[data-undo] button")?.click();

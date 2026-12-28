@@ -75,9 +75,12 @@ export function EditTag() {
 export function InfoTip({
   label,
   align = "right",
+  wide = false,
   children,
 }: {
   label: string;
+  /** More to read: a wider box. */
+  wide?: boolean;
   /** Which edge the tooltip lines up with: "left" for a button near the left of the screen. */
   align?: "left" | "right";
   children: ReactNode;
@@ -105,7 +108,7 @@ export function InfoTip({
         <span
           role="tooltip"
           id={id}
-          className={`absolute top-full ${align === "left" ? "left-0" : "right-0"} z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-lg bg-ink px-3 py-2 text-sm font-normal text-paper shadow-lg`}
+          className={`absolute top-full ${align === "left" ? "left-0" : "right-0"} z-20 mt-1 ${wide ? "w-96" : "w-64"} max-w-[calc(100vw-2rem)] rounded-lg bg-ink px-3 py-2 text-sm font-normal text-paper shadow-lg`}
         >
           {children}
         </span>

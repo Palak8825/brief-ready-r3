@@ -27,7 +27,7 @@ export function BriefSkeleton() {
           <Wordmark size="md" />
           <Bars widths={["w-40"]} />
         </div>
-        <div className={`mx-auto flex w-full max-w-[1440px] items-start gap-5 px-6 pt-3 ${pulse}`}>
+        <div className={`mx-auto flex w-full max-w-[1440px] items-start gap-4 px-6 pt-3 ${pulse}`}>
           <Block widths={["w-28", "w-20", "w-32", "w-24"]} className="hidden w-64 shrink-0 lg:flex" />
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             <Block widths={["w-2/5", "w-3/5"]} />

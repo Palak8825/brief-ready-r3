@@ -8,6 +8,7 @@ import { AskBrief, openAsk, type AskState } from "@/components/AskBrief";
 import { ReviewScreen, unclearCount } from "@/components/ReviewScreen";
 import { AppHeader, viewTitle, type View } from "@/components/AppHeader";
 import { nextStep } from "@/components/NextStep";
+import { BriefNote, noteParts } from "@/components/SummaryBar";
 import { StageBar, StageRail, useWide } from "@/components/StageRail";
 import { ExampleBanner } from "@/components/ExampleBanner";
 import { hideTourStep, loadTour } from "@/components/tour-later";
@@ -43,7 +44,7 @@ import { conversationText, labelSentences, type ConversationMessage } from "@/li
 import { useScreenTitle } from "@/lib/screen-title";
 import { CAFE_LOGO_REQUEST, confirmationDemo, sampleLink, type JudgeDemo } from "@/lib/judge-demo";
 import { precomputedAnalysis } from "@/lib/example-precomputed";
-import { dismissExampleBanner, showExampleBanner, startExample } from "@/lib/example-intro";
+import { briefNoteDismissed, dismissExampleBanner, showExampleBanner, startExample } from "@/lib/example-intro";
 import {
   addMatchResult,
   applyReplyAction,
@@ -956,6 +957,11 @@ export default function BriefApp() {
         }),
       ),
     );
+  const dismissNote = () => {
+    if (!currentId) return;
+    dismissExampleBanner(browserStorage(), currentId);
+    setBannerDismissed(currentId);
+  };
   const askState = ask.brief === currentId ? ask.state : "closed";
   const docked = wide && askState === "open";
   const setAskState = (state: AskState) => setAsk({ brief: currentId, state });
@@ -1016,7 +1022,7 @@ export default function BriefApp() {
         }
       />
       {!wide && <StageBar {...stages} />}
-      <div className={wide ? `mx-auto flex w-full items-start gap-5 px-6 pt-3 print:block print:p-0 ${docked ? "max-w-[1820px] xl:pr-[404px]" : "max-w-[1440px]"}` : "contents"}>
+      <div className={wide ? `mx-auto flex w-full items-start gap-4 px-6 pt-3 print:block print:p-0 ${docked ? "max-w-[1820px] xl:pr-[404px]" : "max-w-[1440px]"}` : "contents"}>
       {wide && (
         <StageRail
           {...stages}
@@ -1031,7 +1037,7 @@ export default function BriefApp() {
           }}
         />
       )}
-      <div className={wide ? "flex max-w-[1120px] min-w-0 flex-1 flex-col pb-40 break-words print:p-0" : "mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-40 break-words print:p-0"}>
+      <div className={wide ? "flex min-w-0 flex-1 flex-col pb-40 break-words print:p-0" : "mx-auto flex w-full max-w-[1404px] flex-col px-[3%] pb-40 break-words print:p-0"}>
         {saveNotice}
         {tabFailed && (
           <p role="alert" data-tab-failed className="mt-6 self-start rounded-xl border border-out-line bg-out-card px-4 py-3 text-out-fg print:hidden">
@@ -1060,7 +1066,7 @@ export default function BriefApp() {
             </button>
           )}
         </div>
-        <div key={view} className={`${moved ? "fade-in " : ""}${wide ? "flex flex-col gap-4 print:gap-0" : "flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"}`}>
+        <div key={view} className={`${moved ? "fade-in " : ""}${wide ? "flex flex-col gap-3 print:gap-0" : "flex flex-col gap-4 pt-3 print:gap-0 print:pt-0"}`}>
           {offerTour && !tour && autoTour.shouldStart(browserStorage()) && (
             <p className="text-sm text-muted print:hidden">
               New here?{" "}
@@ -1069,18 +1075,17 @@ export default function BriefApp() {
               </button>
             </p>
           )}
-          {view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
-            <ExampleBanner
-              onDismiss={() => {
-                dismissExampleBanner(browserStorage(), currentId);
-                setBannerDismissed(currentId);
-              }}
-            />
+          {wide && view === "review" && currentId && bannerDismissed !== currentId && !briefNoteDismissed(browserStorage(), currentId) && (
+            <BriefNote own={!!result.meta.precomputed} parts={noteParts(effective)} onDismiss={dismissNote} />
+          )}
+          {!wide && view === "review" && currentId && bannerDismissed !== currentId && showExampleBanner(browserStorage(), currentId) && (
+            <ExampleBanner onDismiss={dismissNote} />
           )}
           {result.meta.quick && <QuickCheckNote busy={retrying} error={retryError} onRetry={() => void retryFull()} />}
-          {view === "review" && result.meta.precomputed && <PrecomputedNote />}
+          {!wide && view === "review" && result.meta.precomputed && <PrecomputedNote />}
           {view === "review" && (
             <ReviewScreen
+              wide={wide}
               result={effective}
               title={headerTitle(currentId, briefTitle, doc)}
               doc={doc}
@@ -1123,7 +1128,7 @@ export default function BriefApp() {
           {view === "brief" && (
             <BriefScreen
               key={nameSet}
-              docked={docked}
+              wide={wide}
               onAskClient={openQuestions}
               result={effective}
               doc={doc}
