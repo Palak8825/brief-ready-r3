@@ -58,10 +58,11 @@ function exact(sentences: readonly Sentence[], at: Span | null, quote: string): 
 }
 
 /** The reply's words, coloured by what they did; each leads to its proposal. */
-export function replyLineSpans(replies: Pick<ReplyState, "sentences" | "proposals">, items: readonly BriefItem[]): ToneSpan[] {
+export function replyLineSpans(replies: Pick<ReplyState, "sentences" | "proposals">, items: readonly BriefItem[], /** After the agreement: "out" for a request, whatever it says; "unclear" for a line only the rule saw. */ since?: ReadonlyMap<string, MessageTone>): ToneSpan[] {
   return replies.proposals.flatMap((p) => {
-    const tone = lineTone(p, items);
-    if (!tone) return [];
+    const did = lineTone(p, items);
+    if (!did) return [];
+    const tone = since?.get(p.id) ?? did;
     return (p.passages?.length ? p.passages : [p])
       .filter((x) => exact(replies.sentences, x.offsets, x.quote))
       .map((x) => ({ ...x.offsets, tone, itemId: `proposal:${p.id}`, link: { kind: "proposal" as const, id: p.id } }));

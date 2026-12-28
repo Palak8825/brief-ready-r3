@@ -54,12 +54,15 @@ const DID: Record<ToneSpan["tone"], string> = {
   replaced: "Replaced",
 };
 
+/** The same, once the client has agreed. */
+const DID_SINCE = { ...DID, out: "Asks for a change", unclear: "For you to check" };
+
 /**
  * The client's sentences with marks: the reply's words by what they did (a
  * click opens their card), the request's words a reply replaces struck. The
  * words a source chip points at get a ring.
  */
-function Words({ sentences, spans, struck, marks }: { sentences: readonly Sentence[]; spans: readonly (ToneSpan & { by?: string })[]; struck?: boolean; /** Lines that name an item the client marked. */ marks?: ReadonlyMap<string, string> }) {
+function Words({ sentences, spans, struck, marks, did = DID }: { /** What each colour means, on hover. */ did?: typeof DID; sentences: readonly Sentence[]; spans: readonly (ToneSpan & { by?: string })[]; struck?: boolean; /** Lines that name an item the client marked. */ marks?: ReadonlyMap<string, string> }) {
   const active = useOptionalHighlight()?.active ?? null;
   const lit = active?.spans ?? [];
   const firstLit = useRef<HTMLElement | null>(null);
@@ -112,8 +115,8 @@ function Words({ sentences, spans, struck, marks }: { sentences: readonly Senten
               tabIndex={0}
               data-source-trigger
               data-tone={seg.tone}
-              title={DID[seg.tone]}
-              aria-label={`${DID[seg.tone]}: “${seg.text}”. Show its update`}
+              title={did[seg.tone]}
+              aria-label={`${did[seg.tone]}: “${seg.text}”. Show its update`}
               className={`scroll-my-24 cursor-pointer rounded-[5px] box-decoration-clone px-0.5 ${TONE_CLASS[seg.tone]} ${ring}`}
               onClick={() => proposalId && showProposalCard(proposalId)}
               onKeyDown={(e) => {
@@ -136,6 +139,8 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
   const { replies, changes } = reply;
   // Requests after the agreement have cards of their own; the rest is an ordinary reply.
   const mine = new Set(changes?.views.map((v) => v.proposal.id));
+  // Red for each of them, whatever it says; amber for a line only the rule saw.
+  const since = new Map(changes?.views.filter((v) => v.kind !== "same").map((v) => [v.proposal.id, v.mentions ? "unclear" : "out"] as const));
   const others = mine.size ? { ...replies, proposals: replies.proposals.filter((p) => !mine.has(p.id)) } : replies;
   const ids = replies.sentences.map((s) => s.id);
   const named = [...result.sentences, ...replies.sentences];
@@ -175,7 +180,7 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
                   )}
                 </div>
                 <ol className="flex flex-col gap-2 text-[15px] leading-relaxed text-ink">
-                  <Words sentences={replies.sentences} spans={replyLineSpans(replies, result.items)} marks={markedLines(replies.proposals, result.items, replies.last?.confirmation?.unsure)} />
+                  <Words sentences={replies.sentences} did={changes ? DID_SINCE : DID} spans={replyLineSpans(replies, result.items, since)} marks={markedLines(replies.proposals, result.items, replies.last?.confirmation?.unsure)} />
                 </ol>
               </section>
             )

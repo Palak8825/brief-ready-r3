@@ -832,7 +832,7 @@ function ChangesSection({ table }: { table: ChangeTable }) {
                     <span className="sm:hidden">Agreed before: </span>“{r.was}”
                   </>
                 ) : (
-                  <span className="max-sm:hidden">–</span>
+                  "Not in the agreed brief"
                 )}
               </td>
               <td role="cell" className={`${td} text-ink`}>

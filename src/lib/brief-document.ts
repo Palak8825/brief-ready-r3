@@ -677,7 +677,7 @@ export const preparedBy = (name: string) => `Prepared by ${name}`;
 export const CHANGES_TITLE = "Changes since agreement";
 
 /** "Change 1 · Online payments: “…” (R7). Agreed before: “…”. ₹4,000 · +5 days. Approved by Meera on 28 Dec 2026". */
-const changeMarkdown = (r: ChangeRow) => `- Change ${r.n} · ${r.label}: “${r.words}” (${r.source})${r.was ? `. Agreed before: “${r.was}”` : ""}${r.terms ? `. ${r.terms}` : ""}${r.note ? `. ${r.note.replace(/[.\s]+$/, "")}` : ""}. ${r.outcome}`;
+const changeMarkdown = (r: ChangeRow) => `- Change ${r.n} · ${r.label}: “${r.words}” (${r.source})${r.was ? `. Agreed before: “${r.was}”` : ". Not in the agreed brief"}${r.terms ? `. ${r.terms}` : ""}${r.note ? `. ${r.note.replace(/[.\s]+$/, "")}` : ""}. ${r.outcome}`;
 
 /** Copy brief and Download .md: the document as Markdown, section by section. */
 export function documentToMarkdown(d: BriefDocument): string {

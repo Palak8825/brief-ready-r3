@@ -3,10 +3,10 @@
 import { proposalCardId } from "@/components/ClientMessage";
 import { CopyButton } from "@/components/CopyButton";
 import { EmailLink } from "@/components/EmailLink";
-import { Check, Clock, Pencil, X, type Icon } from "@/components/icons";
+import { Check, Clock, Info, Pencil, X, type Icon } from "@/components/icons";
 import { btnMuted, btnPrimary, btnQuiet, btnSecondary, card, monoLabel, Pill, type Tone } from "@/components/ui";
 import { useState } from "react";
-import { readTerms, waitingForYou, type ChangeClass, type ChangeTerms, type ChangeView } from "@/lib/changes";
+import { changesBudget, readTerms, waitingForYou, type ChangeClass, type ChangeTerms, type ChangeView } from "@/lib/changes";
 import { dayOf, MAX_CHANGE_NOTE, termsLine, type AgreedVersion } from "@/lib/confirm-link";
 
 /**
@@ -21,6 +21,9 @@ export interface ChangeActions {
   onFree: (id: string) => void;
   onDecline: (id: string) => void;
   onBringBack: (id: string) => void;
+  /** A line that only mentions an amount or a date: a request after all, or nothing to do. */
+  onRaise: (id: string) => void;
+  onDismiss: (id: string) => void;
   /** Turns the link off first. Resolves with a line when that failed. */
   onWithdraw: (id: string) => Promise<string | void>;
 }
@@ -57,6 +60,12 @@ const field = "min-h-11 w-full rounded-[10px] border border-line-strong bg-white
 
 function Signed({ v, agreed }: { v: ChangeView; agreed: AgreedVersion }) {
   const who = agreed.name ?? "your client";
+  if (v.kind === "new")
+    return (
+      <p data-signed className="text-[15px] text-body">
+        Not in the brief {who} agreed to on {dayOf(agreed.at)}.
+      </p>
+    );
   const quote = v.signed && (v.signed.quote ?? v.signed.value ?? v.signed.label);
   return (
     <p data-signed className="text-[15px] text-body">
@@ -75,7 +84,8 @@ function Signed({ v, agreed }: { v: ChangeView; agreed: AgreedVersion }) {
 
 function OpenCard({ v, agreed, onSend, onDraft, onFree, onDecline }: { v: ChangeView; agreed: AgreedVersion } & ChangeActions) {
   const id = v.proposal.id;
-  const [typed, setTyped] = useState({ fee: v.record?.fee?.toLocaleString("en-IN") ?? "", days: v.record?.days?.toString() ?? "", note: v.record?.note ?? "" });
+  const budget = changesBudget(v);
+  const [typed, setTyped] = useState({ fee: (budget ? undefined : v.record?.fee?.toLocaleString("en-IN")) ?? "", days: v.record?.days?.toString() ?? "", note: v.record?.note ?? "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const kind = KIND[v.kind as Exclude<ChangeClass, "same">];
@@ -108,16 +118,13 @@ function OpenCard({ v, agreed, onSend, onDraft, onFree, onDecline }: { v: Change
         Change {v.n} · “{v.words}” <span className="text-xs font-normal text-muted">({v.source})</span>
       </h3>
       <Signed v={v} agreed={agreed} />
-      {v.proposal.byCode && (
-        <p data-by-code className="text-sm text-muted">
-          Caught by a rule: after the agreement, no amount or date is skipped, even when the AI doesn’t place it.
-        </p>
-      )}
-      <div className="grid gap-2.5 grid-cols-2 sm:grid-cols-[8rem_7rem_minmax(0,1fr)]" onBlur={keep}>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-muted">Fee, ₹ (optional)</span>
-          <input data-change-fee inputMode="numeric" autoComplete="off" value={typed.fee} onChange={set("fee")} className={field} />
-        </label>
+      <div className={`grid grid-cols-2 gap-2.5 ${budget ? "sm:grid-cols-[7rem_minmax(0,1fr)]" : "sm:grid-cols-[8rem_7rem_minmax(0,1fr)]"}`} onBlur={keep}>
+        {!budget && (
+          <label className="flex flex-col gap-1">
+            <span className="text-sm text-muted">Fee, ₹ (optional)</span>
+            <input data-change-fee inputMode="numeric" autoComplete="off" value={typed.fee} onChange={set("fee")} className={field} />
+          </label>
+        )}
         <label className="flex flex-col gap-1">
           <span className="text-sm text-muted">Extra days</span>
           <input data-change-days inputMode="numeric" autoComplete="off" value={typed.days} onChange={set("days")} className={field} />
@@ -219,6 +226,27 @@ function DoneCard({ v, agreed, onBringBack, onDecline, onWithdraw }: { v: Change
   );
 }
 
+/** Only the rule saw it: "share the design by Friday" may be nothing at all, so it takes one line, not a card. */
+function Mention({ v, onRaise, onDismiss }: { v: ChangeView } & ChangeActions) {
+  const id = v.proposal.id;
+  return (
+    <li id={proposalCardId(id)} tabIndex={-1} data-mention className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-line bg-white px-3.5 py-0.5 text-[15px] text-body">
+      <Info aria-hidden className="size-4 shrink-0 text-muted" />
+      <span className="min-w-0 flex-[1_1_16rem] py-1">
+        <span className="text-ink">“{v.words}”</span> <span className="text-xs text-muted">({v.source})</span> mentions {v.mentions}
+      </span>
+      <span className="flex flex-wrap items-center">
+        <button type="button" className={btnQuiet} aria-label={`Make it a change request: ${v.words}`} onClick={() => onRaise(id)}>
+          Make it a change request
+        </button>
+        <button type="button" className={`${btnMuted} min-h-11 pointer-fine:min-h-9`} aria-label={`Dismiss: ${v.words}`} onClick={() => onDismiss(id)}>
+          Dismiss
+        </button>
+      </span>
+    </li>
+  );
+}
+
 /** The fixed message with the link: copied, or sent from your own apps. */
 function Message({ m, who }: { m: ChangeMessage; who: string }) {
   return (
@@ -252,7 +280,8 @@ function Message({ m, who }: { m: ChangeMessage; who: string }) {
 
 export function ChangeCards({ panel }: { panel: ChangesPanel }) {
   const { views, agreed, message, news, ...actions } = panel;
-  const asked = views.filter((v) => v.kind !== "same");
+  const mentions = views.filter((v) => v.mentions);
+  const asked = views.filter((v) => v.kind !== "same" && !v.mentions);
   const same = views.filter((v) => v.kind === "same");
   const open = waitingForYou(asked);
   const done = asked.filter((v) => !open.includes(v));
@@ -261,9 +290,9 @@ export function ChangeCards({ panel }: { panel: ChangesPanel }) {
     <section data-changes aria-labelledby="changes-heading" className="flex flex-col gap-3.5 lg:gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 id="changes-heading" className="text-lg font-semibold text-ink">
-          {open.length > 0 ? `${open.length} ${open.length === 1 ? "request" : "requests"} outside the agreement` : asked.length > 0 ? "Changes since the agreement" : "Nothing new to agree"}
+          {open.length > 0 ? `${open.length} ${open.length === 1 ? "request" : "requests"} outside the agreement` : asked.length > 0 ? "Changes since the agreement" : mentions.length > 0 ? `${mentions.length} ${mentions.length === 1 ? "line" : "lines"} to check` : "Nothing new to agree"}
         </h2>
-        <span className="text-[15px] text-muted">{asked.length > 0 ? `The brief changes when ${who} approves` : `${who} already agreed to this`}</span>
+        <span className="text-[15px] text-muted">{asked.length > 0 ? `The brief changes when ${who} approves` : mentions.length > 0 ? "The AI placed none of these. An amount or a date is never skipped, so check each one" : `${who} already agreed to this`}</span>
       </div>
       <p role="status" data-change-news className="rounded-xl bg-ok-bg px-[18px] py-3 text-[15px] text-ok-fg empty:hidden">
         {news}
@@ -272,6 +301,13 @@ export function ChangeCards({ panel }: { panel: ChangesPanel }) {
         <ul className="flex flex-col gap-3.5 lg:gap-3">
           {open.map((v) => (
             <OpenCard key={v.proposal.id} v={v} agreed={agreed} {...actions} />
+          ))}
+        </ul>
+      )}
+      {mentions.length > 0 && (
+        <ul aria-label="Lines that mention an amount or a date" className="flex flex-col gap-2">
+          {mentions.map((v) => (
+            <Mention key={v.proposal.id} v={v} {...actions} />
           ))}
         </ul>
       )}

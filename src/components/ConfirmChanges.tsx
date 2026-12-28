@@ -8,7 +8,7 @@ import { dayOf, extraDays, rupees, type ChangeKind, type ConfirmPayload, type Li
 
 const WHAT: Record<ChangeKind, { tone: Tone; pill: string; was: string; icon?: Icon }> = {
   change: { tone: "out", pill: "Changes what you agreed", was: "You agreed to", icon: Pencil },
-  new: { tone: "added", pill: "New", was: "You agreed to" },
+  new: { tone: "added", pill: "New", was: "" },
   out: { tone: "out", pill: "Was left out", was: "Before, you said" },
   later: { tone: "later", pill: "Was for later", was: "Before, you said" },
 };
@@ -36,17 +36,27 @@ function ChangeCard({ c, mark, onMark }: { c: LinkChange; mark: Mark | undefined
           Change {n} · {c.label}
         </h3>
       </div>
-      {c.was && (
-        <blockquote data-was className="border-l-[3px] border-line-strong pl-3 text-[15px] text-muted">
-          {what.was}: “{c.was}”
-        </blockquote>
+      {/* New: there is nothing of theirs to put beside it. */}
+      {c.kind === "new" ? (
+        <p data-not-agreed className="text-[15px] text-muted">
+          Not in the brief you agreed to
+        </p>
+      ) : (
+        c.was && (
+          <blockquote data-was className="border-l-[3px] border-line-strong pl-3 text-[15px] text-muted">
+            {what.was}: “{c.was}”
+          </blockquote>
+        )
       )}
       <blockquote className="border-l-[3px] border-ink pl-3 text-[16px] text-ink">Now you ask: “{c.words}”</blockquote>
       <dl data-change-terms className="flex flex-wrap gap-x-8 gap-y-1 text-[15px]">
-        <div className="flex gap-1.5">
-          <dt className="text-muted">Extra fee</dt>
-          <dd className="font-semibold text-ink">{c.fee === undefined ? "Not stated" : c.fee === 0 ? "None" : rupees(c.fee)}</dd>
-        </div>
+        {/* A new budget says its own amount. */}
+        {(c.fee !== undefined || c.label !== "Budget" || c.kind !== "change") && (
+          <div className="flex gap-1.5">
+            <dt className="text-muted">Extra fee</dt>
+            <dd className="font-semibold text-ink">{c.fee === undefined ? "Not stated" : c.fee === 0 ? "None" : rupees(c.fee)}</dd>
+          </div>
+        )}
         <div className="flex gap-1.5">
           <dt className="text-muted">Extra time</dt>
           <dd className="font-semibold text-ink">{c.days === undefined ? "Not stated" : c.days === 0 ? "None" : extraDays(c.days)}</dd>

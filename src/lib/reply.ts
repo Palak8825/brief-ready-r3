@@ -108,6 +108,8 @@ export interface ProposalDraft {
   aiContradiction: boolean;
   /** An amount or a date the AI left out, found by the rule in stated-terms.ts. */
   byCode?: boolean;
+  /** You made that line a change request: a card like any other. */
+  raised?: boolean;
   /** Matched to a settled decision rather than an open question. */
   settled?: boolean;
   /** Unset: answers (or, once added, what code decided: changes / confirms). */
