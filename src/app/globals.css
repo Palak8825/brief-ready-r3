@@ -61,6 +61,10 @@
   --color-unclear-fg: #7c2d12;
   --color-unclear-dot: #b45309;
   --color-unclear-line: #efd9b4;
+  /* Later: agreed for a later phase. Blue, so it is never read as Unclear. */
+  --color-later-bg: #e4f1fb;
+  --color-later-fg: #0c4a6e;
+  --color-later-dot: #0369a1;
   --color-missing-bg: #f1f2f4;
   --color-missing-fg: #374151;
   --color-missing: #6b7280;
@@ -105,10 +109,8 @@ body {
   /* Floated top-right so a hidden row takes no space under the question. */
   [data-hover-actions] [data-row-actions] {
     position: absolute;
-    top: 0.25rem;
     right: 0;
-    padding-left: 0.5rem;
-    background: #fff;
+    bottom: 0.25rem;
     opacity: 0;
     transition: opacity 120ms;
   }

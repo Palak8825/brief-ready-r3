@@ -1,7 +1,7 @@
 "use client";
 
 import { useSourceLabel } from "@/components/SourceLabels";
-import { btnMuted, card, Pill } from "@/components/ui";
+import { btnMuted, Pill } from "@/components/ui";
 
 export interface ConflictOption {
   key: string;
@@ -16,7 +16,7 @@ export interface ConflictOption {
 export function ConflictCard({ topic, options, onLater }: { topic: string; options: ConflictOption[]; /** Keep it open instead. */ onLater?: () => void }) {
   const source = useSourceLabel();
   return (
-    <section data-conflict aria-label={`Conflict: ${topic}`} className={`${card} flex flex-col gap-3 border-out-dot p-[18px]`}>
+    <section data-conflict aria-label={`Conflict: ${topic}`} className="flex flex-col gap-3 rounded-xl border border-l-4 border-out-line border-l-out-dot bg-out-card p-[18px]">
       <span>
         <Pill tone="out">Conflict resolution · {topic}</Pill>
       </span>
@@ -27,7 +27,7 @@ export function ConflictCard({ topic, options, onLater }: { topic: string; optio
             key={o.key}
             type="button"
             aria-label={`Keep ${source(o.sentenceId)}: ${o.quote}`}
-            className="flex min-h-11 flex-col items-start gap-0.5 rounded-[10px] border border-line-strong bg-white px-3.5 py-2.5 text-left hover:border-ink hover:bg-field"
+            className="flex min-h-11 flex-col items-start gap-0.5 rounded-[10px] border border-out-line bg-white px-3.5 py-2.5 text-left hover:border-ink"
             onClick={o.onPick}
           >
             <span className="text-xs text-muted">

@@ -4,7 +4,7 @@ import { Check, Clock, Lightbulb, MessageCircleQuestionMark } from "@/components
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { View } from "@/components/AppHeader";
 import type { AskState } from "@/components/AskBrief";
-import { card, railGroup, railLink, railRow, railTint as tint } from "@/components/ui-classes";
+import { card, railGroup, railRow, railTool, railTint as tint } from "@/components/ui-classes";
 import { WorkspaceNav } from "@/components/WorkspaceNav";
 
 const WIDE = "(min-width: 1024px)";
@@ -84,7 +84,7 @@ interface RailProps extends StagesProps {
 
 /** Desktop: this brief's four stages down the left, each with its state, then what else belongs to it, then the workspace. Nothing is locked. */
 export function StageRail({ view, status, onView, onSend, onNewBrief, briefCount = 0, onAsk, ask, onHistory, onName }: RailProps) {
-  const icon = "mx-1 size-4 shrink-0";
+  const icon = "mx-1 size-3.5 shrink-0";
   return (
     <aside data-stage-rail className="sticky top-[76px] flex max-h-[calc(100dvh-84px)] w-[220px] shrink-0 flex-col gap-2 self-start overflow-y-auto pb-1 [scrollbar-width:thin] print:hidden">
       <nav aria-label="Stages" className={`${card} p-2`}>
@@ -106,19 +106,20 @@ export function StageRail({ view, status, onView, onSend, onNewBrief, briefCount
             );
           })}
         </ol>
-        {/* Not stages: BriefReady's own ideas (apart from the client's words), questions about this brief, and how it got here. */}
-        <div className="mt-1 flex flex-col gap-0.5 border-t border-line-soft pt-1">
-          <button type="button" aria-current={view === "suggestions" ? "step" : undefined} className={`${railLink} ${tint(view === "suggestions")}`} onClick={() => onView("suggestions")}>
+        {/* Tools, not stages: smaller, and no numbers. BriefReady's own ideas (apart from the client's words), questions about this brief, and how it got here. */}
+        <div data-tools className="mt-1.5 flex flex-col border-t border-line-soft pt-1.5">
+          <p className="px-2.5 pb-0.5 text-[11px] font-medium text-muted">Tools</p>
+          <button type="button" aria-current={view === "suggestions" ? "step" : undefined} className={`${railTool} ${tint(view === "suggestions")}`} onClick={() => onView("suggestions")}>
             <Lightbulb aria-hidden className={icon} />
             <span className="flex-1">Suggestions</span>
             {status.suggestions > 0 && <Badge count={status.suggestions} title={SUGGESTIONS_TITLE} />}
           </button>
-          <button type="button" data-ask-open aria-expanded={ask === "open"} className={`${railLink} ${tint(false)}`} onClick={onAsk}>
+          <button type="button" data-ask-open aria-expanded={ask === "open"} className={`${railTool} ${tint(false)}`} onClick={onAsk}>
             <MessageCircleQuestionMark aria-hidden className={icon} />
             {ask === "failed" ? "Couldn’t load. Try again" : "Ask your brief"}
           </button>
           {onHistory && (
-            <button type="button" className={`${railLink} ${tint(false)}`} onClick={onHistory}>
+            <button type="button" className={`${railTool} ${tint(false)}`} onClick={onHistory}>
               <Clock aria-hidden className={icon} />
               Decision history
             </button>

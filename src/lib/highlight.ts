@@ -1,4 +1,4 @@
-import { isTentativeReason, TENTATIVE, type Span } from "./clause";
+import { isDeferredReason, isTentativeReason, TENTATIVE, type Span } from "./clause";
 import { isFreelancerLine, type Sentence } from "./sentences";
 
 /** One piece of a sentence in the Source panel; `quote` pieces get the strong highlight. */
@@ -110,8 +110,8 @@ export function wavySpans(
   return spans;
 }
 
-/** The colour a verified quote gets in the client's message: Confirmed green, Unclear amber, Out of scope rose. */
-export type SpanTone = "confirmed" | "unclear" | "out";
+/** The colour a verified quote gets in the client's message: Confirmed green, Unclear amber, Later blue, Out of scope rose. */
+export type SpanTone = "confirmed" | "unclear" | "later" | "out";
 
 const TONE_OF: Partial<Record<string, SpanTone>> = { Confirmed: "confirmed", Unclear: "unclear", OutOfScope: "out" };
 
@@ -142,12 +142,12 @@ export type SpanLink =
  */
 export function toneSpans(
   sentences: readonly Sentence[],
-  items: readonly { id: string; status: string; quote: string; offsets: Span | null; also?: readonly { quote: string; offsets: Span | null; adds?: boolean }[] }[],
+  items: readonly { id: string; status: string; quote: string; offsets: Span | null; reasons?: readonly string[]; also?: readonly { quote: string; offsets: Span | null; adds?: boolean }[] }[],
 ): ToneSpan[] {
   const out: ToneSpan[] = [];
   for (const item of items) {
     // Your decision doesn't make "u decide" a clear answer: the client's words stay amber.
-    const tone = "decidedValue" in item && item.decidedValue ? "unclear" : TONE_OF[item.status];
+    const tone = "decidedValue" in item && item.decidedValue ? "unclear" : item.status === "Unclear" && item.reasons?.some(isDeferredReason) ? "later" : TONE_OF[item.status];
     if (!tone) continue;
     // One Pages item can hold words from two sentences ("add a gallery too"): each part is coloured.
     for (const { quote, offsets: at } of [item, ...(item.also ?? []).filter((a) => a.adds)]) {

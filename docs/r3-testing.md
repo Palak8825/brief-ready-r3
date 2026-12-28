@@ -4,19 +4,19 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,268 tests pass** (70 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,272 tests pass** (70 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
 | 1 · Conversation Builder | `src/lib/r3-1-mixed-conversations.test.ts` | 39 |
 | 2 · Project Checklists | `src/lib/r3-2-project-checklists.test.ts` | 23 |
 | 3 · Client Sign-off Link | `src/lib/r3-3-confirmation-link.test.ts` | 48 |
-| Ask your brief | `src/lib/r3-ask-chat.test.ts` | 34 |
+| Ask your brief | `src/lib/r3-ask-chat.test.ts` | 35 |
 | Decision Timeline, easier questions, Hinglish | `src/lib/r3-follow-ups.test.ts` | 10 |
 | Dates, budgets, repeats, off-topic, backup | `src/lib/r3-reliability.test.ts` | 39 |
 | New screens | `src/lib/r3-ui.test.ts` | 22 |
 | First fixes | `src/lib/r3-0-basics.test.ts` | 12 |
-| Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 61 |
+| Fixes from using the deployed site | `src/lib/r3-live-fixes.test.ts` | 64 |
 | Stages and header, loading and empty states, logo | `src/components/stage-rail.test.ts`, `polish.test.ts`, `logo.test.ts` | 16 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
@@ -32,7 +32,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Both sides at once | The client's reply reaches the brief beside it within 8 seconds, and "Start again" clears it. On a phone: a link to each side |
 | The Brief's side panel | It jumps to a decision, "Ask the client" opens the questions, and there is only one set of export buttons |
 | Keys on Client reply (wide screen) | J and K move, A accepts, R rejects, U undoes. With no update picked, A changes nothing, and in the reply box the keys are letters |
-| Ask your brief | On a wide screen it stays open beside every tab and covers nothing; a source shows the client's line. On a phone the sheet closes to show the line |
+| Ask your brief | On a wide screen it stays open beside every tab and covers nothing; a source shows the client's line. On a phone the sheet closes to show the line. With the AI down, "Is the client in a hurry?" shows "ASAP", never "hasn't mentioned" |
 | The landing page's story | Each step shows only its own frame, with the example's real counts. It plays all four in order, Pause stops where it is, and reduced motion rests on the agreement |
 | Dropping a file | Dropped anywhere on the landing page, a chat export is added and the page stays |
 | Sign-off demo, first visit | Client reply is open with the sample reply in view, the tour starts only when asked, and a refresh stays there |

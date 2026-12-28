@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ClientMessage } from "@/components/ClientMessage";
-import { Check, Clock } from "@/components/icons";
+import { Check } from "@/components/icons";
 import { btnSecondary, monoLabel, pageTitle, Pill } from "@/components/ui";
 import { SAMPLE_FRAGMENT } from "@/lib/confirmation";
 import { exampleStory, SAMPLE_SIGNER, type ExampleStory } from "@/lib/example-story";
@@ -137,7 +137,7 @@ export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | 
                 <ul aria-label="Example result" className="flex flex-wrap gap-2">
                   <li><Pill tone="confirmed">{counts.confirmed} Confirmed</Pill></li>
                   <li><Pill tone="unclear">{counts.unclear} Unclear</Pill></li>
-                  {counts.later > 0 && <li><Pill tone="unclear" icon={Clock}>{counts.later} Later</Pill></li>}
+                  {counts.later > 0 && <li><Pill tone="later">{counts.later} Later</Pill></li>}
                   <li><Pill tone="missing">{counts.missing} Missing</Pill></li>
                   <li><Pill tone="out">{counts.out} Out of scope</Pill></li>
                 </ul>

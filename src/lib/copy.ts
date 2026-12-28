@@ -57,7 +57,8 @@ export function isHumanLabel(label: string | null | undefined): label is string 
 
 /** The title to show for an item: its own label when it reads as one, else the decision's name. */
 export function titleFor(decision: Decision, label: string | null | undefined): string {
-  return isHumanLabel(label) ? label.trim() : decision === "other" ? "Something else" : DECISION_NAMES[decision];
+  // The AI writes "fulfillment" now and then; the app says "fulfilment" everywhere.
+  return isHumanLabel(label) ? label.trim().replace(/(fulfil)l(ment)/gi, "$1$2") : decision === "other" ? "Something else" : DECISION_NAMES[decision];
 }
 
 /** Words that open a request rather than name the thing ("it would be nice if they could …"). */

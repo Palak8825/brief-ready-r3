@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AskBriefProps } from "@/components/AskBrief";
+import { X } from "@/components/icons";
 import { btnQuiet, btnSecondary, monoLabel, Pill, type Tone } from "@/components/ui";
 import type { AskAnswer } from "@/lib/ask-answer";
 import { askRequestOf, isSettled, planFor, questionAbout, searchBook, type AskBook, type AskFact, type AskLine, type AskPlan, type TopicResult } from "@/lib/ask";
@@ -11,6 +12,8 @@ import { plainError } from "@/lib/errors";
 
 export const ASK_LABEL = "Answers only from your client’s messages.";
 export const NOT_MENTIONED = "The client hasn’t mentioned this.";
+/** The AI didn’t answer and the search found nothing: that says nothing about what the client wrote. */
+export const TRY_TOPIC = "Try a topic, like “deadline” or “payment”.";
 export const SUGGESTED = ["What’s still open?", "What did they say about the deadline?", "What changed since the first message?"];
 const MAX_QUESTION = 300;
 
@@ -70,15 +73,15 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
       <header className="flex items-start justify-between gap-3 border-b border-line px-5 pt-4 pb-3">
         <div>
           <h2 className="text-[17px] font-semibold text-ink">Ask your brief</h2>
-          <p className="text-sm text-muted">{ASK_LABEL}</p>
+          <p className="text-[13px] whitespace-nowrap text-muted">{ASK_LABEL}</p>
         </div>
-        <button type="button" aria-label="Close Ask your brief" className={btnQuiet} onClick={onClose}>
-          Close
+        <button type="button" aria-label="Close Ask your brief" title="Close (Esc)" className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-field hover:text-ink pointer-fine:size-8" onClick={onClose}>
+          <X aria-hidden className="size-4" />
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4" aria-live="polite">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-4" aria-live="polite">
         {entries.length === 0 ? (
-          <div className="flex flex-col items-start gap-2">
+          <div className="mt-auto flex flex-col items-start gap-2">
             <p className="text-[15px] leading-relaxed text-body">Type a topic, like “payment”, to see every line about it. Or ask a question.</p>
             {SUGGESTED.map((s) => (
               <button key={s} type="button" data-ask-suggested className={`${btnSecondary} text-left`} onClick={() => void ask(s)}>
@@ -87,7 +90,7 @@ export function AskPanel({ book, entries, setEntries, onClose, onOpenLine, onOpe
             ))}
           </div>
         ) : (
-          <ol className="flex flex-col gap-6">
+          <ol className="mt-auto flex flex-col gap-6">
             {entries.map((e, i) => (
               <li key={e.id} ref={i === entries.length - 1 ? last : undefined} data-ask-entry={e.plan} className="flex flex-col gap-2.5">
                 <p className="max-w-[85%] self-end rounded-xl bg-selected px-3.5 py-2 text-[15px] text-ink">{e.question}</p>
@@ -174,9 +177,9 @@ function Reply({ entry, book, actions }: { entry: Entry; book: AskBook; actions:
     <>
       <p data-ask-note className="text-[15px] text-body">
         {note}
-        {found.lines.length > 0 && " Here is what they wrote about it:"}
+        {found.lines.length > 0 ? " Closest lines from your client:" : found.facts.length > 0 ? " What the brief says about it:" : ` ${TRY_TOPIC}`}
       </p>
-      <Found found={found} actions={actions} />
+      {(found.lines.length > 0 || found.facts.length > 0) && <Found found={found} actions={actions} closest />}
     </>
   );
 }
@@ -212,7 +215,18 @@ function Chip({ line, onOpen }: { line: AskLine; onOpen: (id: string) => void })
   );
 }
 
-const toneOf = (f: AskFact): Tone => (f.status === "Settled" ? "confirmed" : f.status === "Unclear" || f.status === "Later" ? "unclear" : f.status === "Not included" ? "out" : f.status === "Missing" ? "missing" : "added");
+/** Under a quote: "S4 · first message", "R2 · reply, 28 Dec 2026", and what happened to it since. */
+const whereSaid = (l: AskLine) =>
+  /^R\d/.test(l.id) ? `${l.viaLink ? "sign-off link" : "reply"}${l.date ? `, ${l.date}` : ""}` : l.source === l.id ? "first message" : /^V/.test(l.source) ? "voice note" : /^SS/.test(l.source) ? "screenshot" : "first chat";
+function Said({ line, note, onOpen }: { line: AskLine; note?: string; onOpen: (id: string) => void }) {
+  return (
+    <span className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[13px] text-muted">
+      <Chip line={line} onOpen={onOpen} />· {[whereSaid(line), note].filter(Boolean).join(" · ")}
+    </span>
+  );
+}
+
+const toneOf = (f: AskFact): Tone => (f.status === "Settled" ? "confirmed" : f.status === "Unclear" ? "unclear" : f.status === "Later" ? "later" : f.status === "Not included" ? "out" : f.status === "Missing" ? "missing" : "added");
 
 function Facts({ facts, title = "In the brief now" }: { facts: AskFact[]; title?: string }) {
   if (facts.length === 0) return null;
@@ -234,20 +248,23 @@ function Facts({ facts, title = "In the brief now" }: { facts: AskFact[]; title?
   );
 }
 
-function Found({ found, actions }: { found: TopicResult; actions: Actions }) {
+/** `closest`: found for a question the AI didn’t answer. Then no lines doesn’t mean the client never said it. */
+function Found({ found, actions, closest = false }: { found: TopicResult; actions: Actions; closest?: boolean }) {
   const [added, setAdded] = useState(false);
   return (
     <>
       {found.lines.length === 0 ? (
-        <p data-ask-none className="text-[15px] text-ink">
-          {NOT_MENTIONED}
-        </p>
+        !closest && (
+          <p data-ask-none className="text-[15px] text-ink">
+            {NOT_MENTIONED}
+          </p>
+        )
       ) : (
         <ul data-ask-lines className="flex flex-col gap-2">
           {found.lines.map((l) => (
             <li key={l.id} className="border-l-2 border-line-strong pl-3 text-[15px] leading-relaxed">
-              <span className={l.replaced ? "text-muted line-through" : "text-ink"}>“{l.text}”</span> <Chip line={l} onOpen={actions.openLine} />
-              <span className="block text-[13px] text-muted">{[l.date && `added ${l.date}`, l.viaLink && "from the sign-off link", found.notes[l.id]].filter(Boolean).join(" · ")}</span>
+              <span className={l.replaced ? "text-muted line-through" : "text-ink"}>“{l.text}”</span>
+              <Said line={l} note={found.notes[l.id]} onOpen={actions.openLine} />
             </li>
           ))}
         </ul>
@@ -340,8 +357,8 @@ function ChangedNow({ book, actions }: { book: AskBook; actions: Actions }) {
               .filter((l) => l.about.includes(f.key))
               .map((l) => (
                 <li key={l.id} className="border-l-2 border-line-strong pl-3 text-[15px] leading-relaxed">
-                  <span className={l.replaced ? "text-muted line-through" : "text-ink"}>“{l.text}”</span> <Chip line={l} onOpen={actions.openLine} />
-                  <span className="block text-[13px] text-muted">{[l.date && `added ${l.date}`, l.notes[f.key]].filter(Boolean).join(" · ")}</span>
+                  <span className={l.replaced ? "text-muted line-through" : "text-ink"}>“{l.text}”</span>
+                  <Said line={l} note={l.notes[f.key]} onOpen={actions.openLine} />
                 </li>
               ))}
           </ul>

@@ -689,7 +689,7 @@
         },
         {
           "id": "I6",
-          "label": "Pickup fulfillment",
+          "label": "Pickup fulfilment",
           "decision": "fulfilment",
           "modality": "required",
           "status": "Confirmed",
@@ -967,17 +967,6 @@
           "kind": "done_criteria",
           "priority": "Medium",
           "text": "What would make you consider the site finished?"
-        },
-        {
-          "id": "Q8",
-          "decision": "payment",
-          "itemIds": [
-            "I11",
-            "I3"
-          ],
-          "kind": "correction_confirm",
-          "priority": "Low",
-          "text": "Just to confirm: let's start with COD?"
         }
       ],
       "projectType": {

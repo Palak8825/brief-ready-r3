@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/ask/route";
-import { AskPanel, NOT_MENTIONED } from "@/components/AskPanel";
+import { AskPanel, NOT_MENTIONED, TRY_TOPIC } from "@/components/AskPanel";
 import { askBook, askRequestOf, planFor, searchBook, type AskBook } from "./ask";
 import { askBrief, checkAnswer, type AskSentence } from "./ask-answer";
 import { buildBrief } from "./brief";
@@ -213,6 +213,18 @@ describe("the panel", () => {
     expect(busy).toContain("Our AI provider is busy, try again in a minute. No AI answer this time.");
     expect(busy).toContain("“Launch it ASAP.”");
     expect(text(await book(), q, { state: "done", answer: { kind: "unverified" } })).toContain("didn’t pass our checks, so it isn’t shown");
+  });
+
+  it("no AI answer: “in a hurry” still finds ASAP, and nothing claims the client never said it", async () => {
+    const b = await book();
+    const failed = { state: "failed", why: "The AI took too long" };
+    const hurry = text(b, "Is the client in a hurry?", failed);
+    expect(hurry).toContain("“Launch it ASAP.”");
+    expect(hurry).toMatch(/Launch date: .*Unclear/);
+    for (const [q, ai] of [["Is the client in a hurry?", failed], ["Do they have parking?", failed], ["Is the owner friendly?", { state: "done", answer: { kind: "none" } }], ["Is it too expensive for them?", failed]] as const) expect(text(b, q, ai), q).not.toContain(NOT_MENTIONED);
+    expect(text(b, "Do they have parking?", failed)).toContain(TRY_TOPIC);
+    // A question that names its topic isn't pulled to the launch date by "when".
+    expect(searchBook(b, "When should customers pay?").facts.map((f) => f.key)).not.toContain("launch_date");
   });
 
   it("whatever the AI wrote, the brief's own status and a waiting newer answer stand beside it", async () => {

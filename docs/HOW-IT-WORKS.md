@@ -39,7 +39,7 @@ Built for the CodeUnited India 2026 hackathon (updated in Round 3).
 
 In use: paste a request and click Analyze. There are four tabs. **Review** shows the verdict, the client's message, the sorted items with their evidence check, the next step and the ranked client questions; the top 5 go into "Copy client message" by default. **Suggestions** holds decisions clients often forget, marked as ours (see Project Checklists). **Client reply** has the paste box, the reply's lines coloured by what they did, the original request and the proposed updates; its tab shows how many are waiting. **Brief** is the editable document, with copy, PDF and Markdown export. "Match client reply" matches the client's answer as described above. Your work, including matched replies and your decisions on them, autosaves in this browser. "New request" starts a new brief and keeps the current one on My briefs.
 
-From 1024 px, a rail on the left holds everything. *This brief*: the stages, Suggestions, Ask your brief and Decision history. *Workspace*: All briefs, New brief, Trust report, For judges, and Settings & backup (your name, export, import, delete all). The Workspace links are on My briefs too. Below 1024 px the stages are a row under the header, and Ask your brief is a floating button.
+From 1024 px, a rail on the left holds everything. *This brief*: the four stages, then, smaller and under *Tools*, Suggestions, Ask your brief and Decision history. *Workspace*: All briefs, New brief, Trust report, For judges, and Settings & backup (your name, export, import, delete all). The Workspace links are on My briefs too. Below 1024 px the stages are a row under the header, and Ask your brief is a floating button.
 
 From 1280 px, Ask your brief is docked at the right and stays open as you move between the tabs; the page makes room for it, in one column where two would be cramped. On a narrower screen it covers part of the page, and closes when you open one of its sources.
 
@@ -79,7 +79,7 @@ Questions come only from that checklist, never from loose sentences:
 - **Partial answers ask for the missing part.** They never ask "What does that depend on?":
   - "Your domain's sorted. Do you also have hosting, or should I set it up?"
   - "For payment on collection, should customers pay by cash, card/UPI, or both?"
-- **Conflicts and corrections.** Two statements that disagree get "Which should we go with?". A correction in the request gets a gentle "Just to confirm".
+- **Conflicts and corrections.** Two statements that disagree get "Which should we go with?". A clear correction in the request ("let's start with COD") settles the decision and isn't asked about again; one that is itself unclear gets a gentle "Just to confirm".
 - **Choosing between options.** "We're deciding between Razorpay and Cashfree" (or "Shopify or WooCommerce, not sure") is Unclear, "Undecided between options", and asks with the client's own words: "Which payment gateway would you like: Razorpay or Cashfree?". This is asked even when other statements settle that decision.
 - **A softly agreed date.** "End of January. January 28th should work, I think." keeps the deadline and asks "Shall I lock in 28 January?".
 - **No echo questions.** A question never just repeats the client's words back ("Could you clarify: …?"). With no template that fits, the decision's own template is used if it has one; otherwise there is no question. A question only cites items of its own decision.

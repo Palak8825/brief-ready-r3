@@ -482,16 +482,16 @@ describe("client questions", () => {
     expect(b.questions[2]).toMatchObject({ decision: "pages", itemIds: [] });
   });
 
-  it("yoga (with S2): the 'Actually' correction gives a Low confirm (unticked by default), not a conflict", () => {
+  it("yoga (with S2): a clear 'Actually' correction isn't asked about again; how else to pay is", () => {
     expect(list(brief(YOGA, [...YOGA_LIVE, YOGA_S2], YOGA_VAGUE))).toEqual([
       ["High", "Which pages should the site have?"],
+      ["High", "How should customers pay?"],
       ["High", "What budget range are you working with?"],
       ["Medium", 'What does "simple" mean to you? Are there sites you like?'],
       ["Medium", "Who will provide the photos, text and prices?"],
       ["Medium", "Do you already have a domain and hosting, or should I set them up?"],
       ["Medium", "Who gives final approval?"],
       ["Medium", "What would make you consider the site finished?"],
-      ["Low", "Just to confirm: no online payments please?"],
       ["Low", "Should we include blog now, or only if budget allows?"],
     ]);
   });
@@ -548,11 +548,11 @@ describe("corrections v1", () => {
     expect(row.itemIds).toEqual([later.id]); // Superseded items are not counted
     expect(row.note).toContain("Corrected in S2 (“Actually…”)");
     expect(b.questions.find((q) => q.decision === "payment")).toMatchObject({
-      kind: "correction_confirm",
-      priority: "Low",
-      text: "Just to confirm: no online payments please?",
-      itemIds: [later.id, earlier.id],
+      priority: "High",
+      text: "How should customers pay?",
+      itemIds: [later.id],
     });
+    expect(b.questions.some((q) => q.kind === "correction_confirm")).toBe(false);
     expect(b.questions.some((q) => q.kind === "conflict")).toBe(false);
   });
 
