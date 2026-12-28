@@ -3,12 +3,14 @@ import { agreementOf } from "./confirmation";
 
 /** My briefs as a home screen: where each brief stands with the client, and the last thing that happened. Read from what is saved, never stored. */
 
-/** The brief's status, and "Agreed" once the client signed off and nothing waits for you. */
-export type Standing = BriefStatus | { kind: "agreed"; label: "Agreed" };
+/** The brief's status, and "Agreed" once the client signed off. What they asked for since is counted beside it: "Agreed · 3 updates". */
+export type Standing = BriefStatus | { kind: "agreed"; label: string; pending: number };
 
 export function standingOf(brief: SavedBrief): Standing {
   const status = briefStatus(brief);
-  return status.kind !== "review" && agreementOf(brief.confirmation, brief.replies).stage === "Agreed" ? { kind: "agreed", label: "Agreed" } : status;
+  if (agreementOf(brief.confirmation, brief.replies).stage !== "Agreed") return status;
+  const pending = status.kind === "review" ? status.pending : 0;
+  return { kind: "agreed", label: `Agreed${pending ? ` · ${pending} update${pending === 1 ? "" : "s"}` : ""}`, pending };
 }
 
 export const FILTERS = [
@@ -19,7 +21,8 @@ export const FILTERS = [
 ] as const;
 export type FilterId = (typeof FILTERS)[number]["id"];
 
-export const inFilter = (filter: FilterId, standing: Standing) => filter === "all" || standing.kind === filter;
+/** An agreed brief with updates waiting is under both: it is agreed, and it needs you. */
+export const inFilter = (filter: FilterId, standing: Standing) => filter === "all" || standing.kind === filter || (filter === "review" && standing.kind === "agreed" && standing.pending > 0);
 
 /** The latest thing that happened: "Meera replied", "Client opened the link", "Sign-off link made". */
 export function lastActivity(brief: SavedBrief): { text: string; at: string } {

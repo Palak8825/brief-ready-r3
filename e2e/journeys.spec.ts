@@ -877,6 +877,8 @@ test("Ask your brief: docked beside the brief on a wide screen, a sheet on a pho
   const wide = page.viewportSize()!.width >= 1280;
   await page.goto("/?example&notour");
   await tab(page, /^Review/).click();
+  // On a phone it is only its icon, so it covers less of the client's message.
+  if (page.viewportSize()!.width < 640) expect((await page.getByRole("button", { name: "Ask your brief" }).boundingBox())!.width).toBeLessThanOrEqual(50);
   await page.locator("[data-ask-open]").click();
   const panel = page.locator("[data-ask-panel]");
   await panel.getByLabel("Your question").fill("payment");

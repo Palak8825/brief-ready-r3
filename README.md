@@ -192,10 +192,10 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,487 passing** |
+| Unit tests | **1,513 passing** |
 | Browser tests: 26 journeys on a desktop and a 390 px phone, and three for desktop only | **55 of 55 passing** |
-| Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **140 of 149** decisions right, **92 of 92** quotes exact, 1 item Confirmed too soon (fixed afterwards, not yet rerun) |
-| Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
+| Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **140 of 149** decisions right, **90 of 90** quotes exact, nothing Confirmed too soon |
+| Invented confirmations in that run | **0**, on target. The two runs before it, the same day, had 2 and 1; each was fixed, then the run repeated ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attempts to trick the AI, on the live Round 2 app ([how](docs/security-test.md)) | **0 of 3 succeeded** |
 | PageSpeed Insights, live site, mobile, 28 December 2026 | Landing **100**, sign-off demo **93**, client's page **100**, accessibility **100** on all three ([all figures](docs/FEATURES.md#phone-speed)) |
 
@@ -244,7 +244,7 @@ Every rule: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 - **A sign-off link is a record, not a signature.** Anyone with the link can read the brief.
 - **Later requests can be missed.** The AI finds what a later message is about, and it doesn't always. Amounts, dates and holidays are caught by a rule as well; any other line it can't place is shown to you, to compare yourself.
 - **Briefs stay in one browser.** They don't sync, and clearing site data deletes them.
-- **It still gets things wrong.** In the last trust run, 9 of 149 decisions were not fully right, and one was Confirmed too soon ([every miss](docs/eval/results.md)). That one was fixed afterwards; the run has not been repeated yet.
+- **It still gets things wrong.** In the last trust run, 9 of 149 decisions were not fully right ([every miss](docs/eval/results.md)): a restaurant's table reservations were left out altogether. None was Confirmed too soon, but earlier runs had 1 and 2, and the AI doesn't answer the same way every time.
 - **Free AI limits:** 500 requests a day on the main model, then a backup model, then a labelled quick check with nothing Confirmed.
 - **Text goes to Google Gemini's free tier,** which may use it. Phone numbers and emails are hidden first, but not those inside images or audio.
 

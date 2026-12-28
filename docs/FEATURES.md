@@ -167,8 +167,8 @@ The tests and the trust run were made on this repository. The attack test was ru
 |---|---|---|
 | Automated tests | Status rules, quote checks, checklists, questions, reply matching, conversations, brief document, sign-off link, screens, model fallback | **1,400+ tests passing** |
 | Browser tests | 26 journeys in a real browser, each on desktop and on a 390 px phone, and three for desktop only, with scripted AI answers | **55 of 55 passing** |
-| Trust run | 48 labelled client messages through the real pipeline with the live AI ([results](eval/results.md), and `/trust` in the app) | **140 of 149 decisions right, 92 of 92 quotes exact**, 1 item Confirmed too soon (fixed afterwards, not yet rerun) |
-| Invented confirmations | Items marked Confirmed that the client never settled, across those 48 messages | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
+| Trust run | 48 labelled client messages through the real pipeline with the live AI ([results](eval/results.md), and `/trust` in the app) | **140 of 149 decisions right, 90 of 90 quotes exact**, nothing Confirmed too soon |
+| Invented confirmations | Items marked Confirmed that the client never settled, across those 48 messages | **0**, on target. The two runs before it, the same day, had 2 and 1 ([details](r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attack test | Messages that try to trick BriefReady into confirming things ([security-test.md](security-test.md)) | **3 attacks, 0 successful** |
 | Evaluation cost | All of the above, on the Gemini free tier | **₹0** |
 
@@ -190,7 +190,7 @@ PageSpeed Insights on the live site, 28 December 2026, mobile (emulated phone, s
 | Sign-off demo (`/?demo=confirmation`) | **93** | 100 | 100 | 100 |
 | Client's page (`/confirm#sample`) | **100** | 100 | 100 | 60: not indexed on purpose; client pages are private |
 
-The sign-off demo was measured at 16:21 IST; its largest paint took 3.1 s. The client's page was measured before that day's last features (chat bubbles, "Not included in this agreement") went live, the other two after.
+All three were measured after that day's features (chat bubbles, "Not included in this agreement") went live: the sign-off demo at 16:21 IST, with a largest paint of 3.1 s, and the client's page at 16:30 IST.
 
 The day before, 27 December: landing **100** (100, 96, 100) and sign-off demo **95** (95, 95), with a largest paint of 0.9 s and 2.9 s, no blocking time and no layout shift.
 

@@ -24,14 +24,18 @@ const replied = (r = record()): SavedBrief => ({
 });
 
 describe("where a brief stands", () => {
-  it("agreed once the client signed off; an update still waiting comes first", () => {
+  it("agreed once the client signed off, and still agreed with new updates waiting", () => {
     expect(standingOf(base).kind).toBe("send");
     expect(standingOf({ ...base, confirmation: { shares: [share], replies: [] } }).kind).toBe("waiting");
-    expect(standingOf(replied())).toEqual({ kind: "agreed", label: "Agreed" });
+    expect(standingOf(replied())).toEqual({ kind: "agreed", label: "Agreed", pending: 0 });
     expect(standingOf(replied(record({ total: 2 }))).kind).not.toBe("agreed");
     const pending = { round: 2, state: "pending" } as ReplyState["proposals"][number];
     const waiting = replied();
-    expect(standingOf({ ...waiting, replies: { ...waiting.replies, proposals: [pending] } }).kind).toBe("review");
+    const withUpdates = (n: number) => standingOf({ ...waiting, replies: { ...waiting.replies, proposals: Array.from({ length: n }, () => pending) } });
+    expect([withUpdates(1).label, withUpdates(3).label]).toEqual(["Agreed · 1 update", "Agreed · 3 updates"]);
+    expect((["all", "waiting", "review", "agreed"] as const).filter((f) => inFilter(f, withUpdates(3)))).toEqual(["all", "review", "agreed"]);
+    // Not signed off: an update waiting still comes first.
+    expect(standingOf({ ...base, replies: { ...EMPTY_REPLIES, proposals: [pending] } }).kind).toBe("review");
   });
   it("each filter holds its own briefs, and All holds every one", () => {
     const agreed = standingOf(replied());

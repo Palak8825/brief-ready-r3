@@ -427,7 +427,7 @@ function decisionSentence(d: DecisionRow): string {
       // A logo's launch date reads "Deadline" (typeDecisionName); a website and an app keep "Launch".
       return `${d.name === "Deadline" ? "Deadline" : "Launch"}: ${listOf(values.map(lowerFirst))}.`;
     case "payment":
-      return `Payment: ${listOf(values.map(paymentPhrase))}.`;
+      return `Payment: ${listOf(values.map((v) => paymentPhrase(shownValue(d.name, v))))}.`;
     case "fulfilment":
       return values.length === 1 ? `${upperFirst(values[0])} only.` : `${upperFirst(listOf(values))}.`;
     default:

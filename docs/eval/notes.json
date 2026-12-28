@@ -1,8 +1,8 @@
 {
- "codeVersion": "4d1ad55d",
+ "codeVersion": "4bfa22ff",
  "notes": {
+  "en-restaurant": "The AI left out the table reservations this time, so they aren’t in the brief. The run before had them.",
   "en-done": "The five pages are kept as part of what “finished” means, but not also noted under pages. Pages are still asked about.",
-  "hi-budget": "The client sends the photos, and BriefReady took that as settling all the content. Who writes the text was never said. This is the one invented item. Fixed after this run: photos alone now stay Unclear, and the client is asked who will write the text. The run hasn’t been repeated since, so the number above still counts it.",
   "hi-logo": "“Minimal” is a direction, but BriefReady treats it as a vague word and asks what it means.",
   "ch-yes": "The client only answered “Yes”. BriefReady asks again when it isn’t sure what a short answer settles.",
   "ch-your-idea": "“Not now” was put under later instead of out of scope. The blog isn’t in the brief’s scope either way.",

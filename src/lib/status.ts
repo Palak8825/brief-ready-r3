@@ -304,6 +304,24 @@ const PAYMENT_METHOD =
   /\b(?:cash|cards?|credit|debit|upi|online|net\s*banking|bank\s+transfer|paypal|stripe|razorpay|gpay|google\s+pay|apple\s+pay|paytm|phonepe|wallets?|cheques?|checks?|cod|invoice)\b/i;
 export const PAYMENT_METHOD_MISSING = "payment method not stated";
 
+const PLACE = String.raw`(?:studio|shop|store|counter|clinic|salon|parlou?r|spa|gym|caf[eé]|restaurant|bakery|office|venue|reception|front\s+desk|desk|cent(?:re|er)|school|academy|class|boutique|outlet|showroom|hotel|dukaa?n)`;
+const AT_PLACE = String.raw`(?:at|in)\s+(?:(?:the|our|my)\s+)?(?:\w+\s+)?${PLACE}\b`;
+/**
+ * Paying in person is an answer to "how do customers pay?", as cash on
+ * delivery is: "they pay at the studio", "pay in person", "on arrival",
+ * "payment salon pe hi hoga". The place needs "pay" before it, unless it is
+ * the whole answer ("At the counter"). "Pay when they collect" is only when.
+ */
+const PAYS_IN_PERSON = new RegExp(
+  [
+    String.raw`\bpa(?:y|ys|ying|id|yments?)\b(?:\s+(?!when\b|once\b|after\b|before\b|you\b)[\w']+){0,4}?\s+(?:${AT_PLACE}|in[\s-]person\b|(?:up)?on\s+arrival\b|on\s+the\s+spot\b)`,
+    String.raw`^\W*(?:(?:yes|just|only|directly)\W+)*(?:${AT_PLACE}|in[\s-]person\b|on\s+arrival\b|on\s+the\s+spot\b)`,
+    String.raw`\b${PLACE}\s+(?:pe|par|me|mein)\b(?=.*\bpa(?:y|yments?)\b)`,
+    String.raw`\bpa(?:y|yments?)\b(?:\s+[\w']+){0,3}?\s+${PLACE}\s+(?:pe|par|me|mein)\b`,
+  ].join("|"),
+  "i",
+);
+
 const BUDGET_AMOUNT = /\d|\b(?:hundred|thousand|hazaa?r|lakhs?|lacs?|crores?)\b/i;
 export const BUDGET_AMOUNT_MISSING = "budget amount not stated";
 
@@ -373,7 +391,7 @@ export function evaluate(
   }
 
   // "Customers can pay when they collect": when they pay, not how. The method is still open.
-  if (decision === "payment" && !unclear && !PAYMENT_METHOD.test(clause)) lower(PAYMENT_METHOD_MISSING);
+  if (decision === "payment" && !unclear && !PAYMENT_METHOD.test(clause) && !PAYS_IN_PERSON.test(clause)) lower(PAYMENT_METHOD_MISSING);
 
   // "We have a tight budget": a budget with no figure is still open. Never a number of ours.
   if (decision === "budget" && !unclear && !BUDGET_AMOUNT.test(clause)) lower(BUDGET_AMOUNT_MISSING);
