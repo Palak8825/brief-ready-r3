@@ -50,7 +50,7 @@ export type ChangeKind = "change" | "new" | "out" | "later";
 
 /** One change to approve, as the link carries it. The fee, days and note are what the freelancer typed, or absent. */
 export interface LinkChange {
-  /** "K1": "Change 1". */
+  /** "K1": your change 1. The client's page shows its name, not the number. */
   id: string;
   kind: ChangeKind;
   /** What it is about: "Online payments", "Launch date". */

@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { agreedMeera, isAgreed, laterQuestions } from "./change-demo";
 import { LATER_MESSAGE, precomputedChange } from "./change-match";
 import { matchReply } from "./reply-match";
-import { applyView, settleSame, withdrawLink } from "./changes";
+import { applyView, changeTable, dropRecord, settleSame, withdrawLink } from "./changes";
 import { changeEvents, changeMessage, changeRows, changesOf, classify, asRequest, keepAgreed, linkChange, onNextLink, putRecord, readChangeAnswers, readTerms, tallyLine, tallyOf, waitingForYou, type ChangeView } from "./changes";
 import { buildBriefDoc, EMPTY_EDITS } from "./brief-doc";
 import { buildLinkPayload, buildReplyText, currentSnapshot, decodePayload, makePayload, parseConfirmationReply, payloadHash, type AgreedVersion, type ConfirmationState, type SignedLine } from "./confirmation";
 import { meeraBrief } from "./demo-precomputed";
+import { buildBriefDocument, documentToMarkdown } from "./brief-document";
 import { parkedKind } from "./status";
 import { addMatchResult, withReplies, type Proposal, type ReplyState } from "./reply";
 
@@ -97,9 +98,35 @@ describe("Meera's later message", () => {
     expect(live.some((i) => i.decision === "payment" && /cash/i.test(`${i.label} ${i.quote}`))).toBe(true);
     expect(items.find((i) => /15 January/.test(i.quote))).toMatchObject({ status: "Superseded" });
     expect(items.some((i) => parkedKind(i) === "deferred" && i.decision === "payment")).toBe(false);
-    expect(changeEvents(done.confirmation).map((e) => e.title)).toContain("Change 1 approved by Meera · ₹4,000 · +5 days · " + done.confirmation.changes![0].label);
+    expect(changeEvents(done.confirmation).map((e) => e.title)).toContain("Change approved by Meera · ₹4,000 · +5 days · " + done.confirmation.changes![0].label);
     // The same answers again: nothing is added twice.
     expect(answer({ ...at, state: done.confirmation, replies: done.replies }, [{ id: "K1", kind: "confirm" }])).toMatchObject({ approved: 0 });
+  });
+
+  it("an approved change's line in the brief says who approved it and the fee, on screen and in the exports", async () => {
+    const at = await sentBoth();
+    const done = answer(at, [{ id: "K1", kind: "confirm" }]);
+    const analysis = withReplies(base, done.replies);
+    const table = changeTable(done.confirmation, views(done.confirmation, done.replies))!;
+    const [first] = table.rows;
+    expect(first.tag).toBe("Approved change · Meera · ₹4,000");
+    expect(analysis.items.some((i) => i.id === first.itemId)).toBe(true);
+    // Listed as a deliverable, as "gift wrapping" would be.
+    const asOther = { ...analysis, items: analysis.items.map((i) => (i.id === first.itemId ? { ...i, decision: "other" as const } : i)) };
+    const document = buildBriefDocument({ title: "T", date: new Date(AT), analysis: asOther, doc: buildBriefDoc(asOther, EMPTY_EDITS), edits: EMPTY_EDITS, replies: { texts: [], sentences: [] }, changes: table });
+    expect(document.deliverables.filter((l) => l.change).map((l) => l.change)).toEqual(["Approved change · Meera · ₹4,000"]);
+    expect(documentToMarkdown(document)).toContain("[Approved change · Meera · ₹4,000]");
+  });
+
+  it("the client never sees your own numbering: not in the table, the exports or the history", async () => {
+    const at = await sentBoth();
+    const [, second] = views(at.state, at.replies);
+    const only = dropRecord(at.state, at.state.changes![0].proposalId);
+    const table = changeTable(only, views(only, at.replies))!;
+    expect(table.rows.map((r) => r.label)).toEqual([second.label]);
+    expect(changeEvents(only)[0].title).toBe(`Change sent for approval · ₹5,000 · ${second.label}`);
+    // Two on one link are numbered from 1 in the message.
+    expect(changeMessage([{ view: { ...second, n: 3 }, terms: {} }, { view: { ...second, n: 7 }, terms: {} }], { at: AT }, "L")).toMatch(/\n1\. [\s\S]*\n2\. /);
   });
 
   it("the tally adds up approved changes only", async () => {

@@ -13,7 +13,7 @@ function storage(): Storage | null {
 }
 
 /**
- * "AGREED · Meera · 28 Dec 2026 · 6 of 6 confirmed". It lands once (400 ms),
+ * "AGREED · Meera · 28 Dec 2026 · 6 of 6 points agreed". It lands once (400 ms),
  * then never moves again: not on a later visit, not in the PDF, and not at all
  * for people who asked for less motion.
  */

@@ -6,6 +6,7 @@ import { limitWord } from "./launch-range";
 import type { Sentence } from "./sentences";
 import { wordsOf } from "./one-item";
 import { markedLines } from "./reply-lines";
+import { lowerFirst, shownValue, upperFirst } from "./shown-value";
 import { itemSources, parkedKind, type BriefItem, type FulfilmentMode } from "./status";
 import type { AnalyzeResponse } from "./types";
 import { TYPE_CORE, typeDecisionName, typeOf, type ProjectType } from "./project-type";
@@ -88,6 +89,8 @@ export interface DocumentLine {
   tag: Provenance | null;
   /** The client's words behind the line. */
   quote: string | null;
+  /** It came with a change after the agreement: "Approved change · Meera · ₹2,000". */
+  change?: string;
 }
 
 export interface OriginalText {
@@ -382,10 +385,7 @@ function documentLine(line: DocLine, byId: ReadonlyMap<string, BriefItem>, settl
   return { line, tag: settled ? "Settled" : null, quote: lineQuote(line, item) };
 }
 
-const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 const listOf = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-
-const upperFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** Verbs a feature label can start with ("Order cakes online…"): such a label reads as what customers can do. */
 const CUSTOMER_VERBS = new Set(
@@ -431,7 +431,7 @@ function decisionSentence(d: DecisionRow): string {
     case "fulfilment":
       return values.length === 1 ? `${upperFirst(values[0])} only.` : `${upperFirst(listOf(values))}.`;
     default:
-      return `${d.name}: ${listOf(values.map(inSentence))}.`;
+      return `${d.name}: ${listOf(values.map((v) => inSentence(shownValue(d.name, v))))}.`;
   }
 }
 
@@ -533,7 +533,11 @@ export function buildBriefDocument(input: DocumentInput): BriefDocument {
       return !!item && (DELIVERABLE_DECISIONS.has(item.decision) || !!item.intoScope);
     })
     .concat(visible("added"))
-    .map((l) => documentLine(l, byId, true));
+    .map((l) => documentLine(l, byId, true))
+    .map((l) => {
+      const change = input.changes?.rows.find((r) => r.itemId === lineItemId(l.line.id))?.tag;
+      return change ? { ...l, change } : l;
+    });
   const scopeLines = (section: DocLine["section"]) => visible(section).map((l) => documentLine(l, byId, false));
   const open = doc.questions.filter((q) => !q.answeredIn);
   const questions = doc.questions.filter((q) => q.included);
@@ -622,6 +626,10 @@ export const LEFT_TO_YOU = "Client left it to you";
 /** Nothing of yours to list: the section is left out of Copy, .md and PDF. */
 export const noAdditions = (d: Pick<BriefDocument, "additions">) => d.additions.decisions.length + d.additions.deliverables.length === 0;
 
+/** A row's value as it reads; a value of yours stays exactly as you typed it. */
+export const rowValueShown = (r: Pick<DecisionRow, "name" | "value" | "status">) =>
+  r.value && (r.status === "Settled" || r.status === "Settled by you" || r.status === "Unclear") ? shownValue(r.name, r.value) : r.value;
+
 /** A decision row's status and evidence, after its value: the same on screen and in exports. */
 export function decisionDetail(r: DecisionRow): string {
   const parts: string[] = [r.status];
@@ -651,7 +659,7 @@ function lineMarkdown(l: DocumentLine, box: boolean): string {
   const check = box ? (l.line.checked ? "[x] " : "[ ] ") : "";
   const evidence = lineEvidence(l);
   const src = sourceText(l.line.sources, l.line.replaces);
-  return `- ${check}${l.line.text}${evidence ? ` — ${evidence}` : ""}${src ? ` (${src})` : ""}${l.tag ? ` [${l.tag}]` : ""}`;
+  return `- ${check}${l.line.text}${evidence ? ` — ${evidence}` : ""}${src ? ` (${src})` : ""}${l.tag ? ` [${l.tag}]` : ""}${l.change ? ` [${l.change}]` : ""}`;
 }
 
 /** The question's label: your wording, or your question. */
@@ -666,7 +674,7 @@ export function untickedLine(unticked: number): string | null {
 /** "- Pages: To be confirmed — Missing". */
 function decisionMarkdown(r: DecisionRow): string {
   const src = sourceText(r.sources, r.replaces);
-  return `- ${r.name}: ${r.value ?? NO_VALUE} — ${decisionDetail(r)}${src ? ` (${src})` : ""}`;
+  return `- ${r.name}: ${rowValueShown(r) ?? NO_VALUE} — ${decisionDetail(r)}${src ? ` (${src})` : ""}`;
 }
 
 /** Over the changed decisions' history, in .md, Copy and the PDF. */
@@ -676,8 +684,8 @@ export const preparedBy = (name: string) => `Prepared by ${name}`;
 
 export const CHANGES_TITLE = "Changes since agreement";
 
-/** "Change 1 · Online payments: “…” (R7). Agreed before: “…”. ₹4,000 · +5 days. Approved by Meera on 28 Dec 2026". */
-const changeMarkdown = (r: ChangeRow) => `- Change ${r.n} · ${r.label}: “${r.words}” (${r.source})${r.was ? `. Agreed before: “${r.was}”` : ". Not in the agreed brief"}${r.terms ? `. ${r.terms}` : ""}${r.note ? `. ${r.note.replace(/[.\s]+$/, "")}` : ""}. ${r.outcome}`;
+/** "Online payments: “…” (R7). Agreed before: “…”. ₹4,000 · +5 days. Approved by Meera on 28 Dec 2026". */
+const changeMarkdown = (r: ChangeRow) => `- ${r.label}: “${r.words}” (${r.source})${r.was ? `. Agreed before: “${r.was}”` : ". Not in the agreed brief"}${r.terms ? `. ${r.terms}` : ""}${r.note ? `. ${r.note.replace(/[.\s]+$/, "")}` : ""}. ${r.outcome}`;
 
 /** Copy brief and Download .md: the document as Markdown, section by section. */
 export function documentToMarkdown(d: BriefDocument): string {

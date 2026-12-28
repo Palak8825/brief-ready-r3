@@ -6,6 +6,7 @@ import type { Answer } from "./confirm-reply";
 import { agreementOf } from "./confirmation";
 import { applyChange, asksOut, findContradictions, leftToYou, NEW_TARGET, passagesOf, type Proposal, type ReplyState } from "./reply";
 import { STATED_BUDGET } from "./missed";
+import { lowerFirst } from "./shown-value";
 import { isFreelancerLine, type Sentence } from "./sentences";
 import { statesAmount, statesTerm } from "./stated-terms";
 import { parkedKind, type BriefItem } from "./status";
@@ -244,13 +245,12 @@ export function linkChange(v: ChangeView, terms: ChangeTerms): LinkChange {
 /** The changes that belong on the next link: this one, and any other still with the client. */
 export const onNextLink = (views: readonly ChangeView[], id: string) => views.filter((v) => v.proposal.id === id || (v.record?.state === "sent" && v.proposal.state === "pending"));
 
-const lower = (label: string) => (/^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
 /** What a change comes to: "add online payments", "change the launch date to 10 Jan 2027". */
 export function doing(v: Pick<ChangeView, "kind" | "label" | "proposal" | "words">): string {
   // "Leave out the menu page", or a line you marked yourself: their words say it best.
   if (asksOut(v.proposal) || v.words.toLowerCase().startsWith(v.label.toLowerCase())) return `do this: “${v.words.replace(/[\s.!?]+$/, "")}”`;
-  if (v.kind !== "change") return `add ${lower(v.label)}`;
-  return `change the ${lower(v.label)}${v.proposal.parsedDate ? ` to ${formatIsoDate(v.proposal.parsedDate)}` : ""}`;
+  if (v.kind !== "change") return `add ${lowerFirst(v.label)}`;
+  return `change the ${lowerFirst(v.label)}${v.proposal.parsedDate ? ` to ${formatIsoDate(v.proposal.parsedDate)}` : ""}`;
 }
 
 /** The message that goes with the link: a fixed sentence, filled with your own terms. No AI. */
@@ -262,7 +262,7 @@ export function changeMessage(changes: readonly { view: ChangeView; terms: Chang
     const price = cost(terms);
     return `Happy to ${doing(view)}. It’s outside the brief we agreed on ${dayOf(agreed.at)}, so here’s a small change${price ? `: ${price}` : ""}.${note(terms)} Please approve here:\n${link}`;
   }
-  const list = changes.map(({ view, terms }) => `${view.n}. ${doing(view)[0].toUpperCase()}${doing(view).slice(1)}${cost(terms) ? `: ${cost(terms)}` : ""}.${note(terms)}`);
+  const list = changes.map(({ view, terms }, i) => `${i + 1}. ${doing(view)[0].toUpperCase()}${doing(view).slice(1)}${cost(terms) ? `: ${cost(terms)}` : ""}.${note(terms)}`);
   return `Happy to make these changes. They’re outside the brief we agreed on ${dayOf(agreed.at)}:\n${list.join("\n")}\nPlease approve here:\n${link}`;
 }
 
@@ -352,6 +352,10 @@ export function tallyLine(t: ChangeTally): { line: string; waiting: string | nul
 
 export interface ChangeRow {
   n: number;
+  /** The brief item the change became, once it is in the brief. */
+  itemId: string;
+  /** Beside that item: "Approved change · Meera · ₹2,000". */
+  tag?: string;
   label: string;
   words: string;
   source: string;
@@ -376,19 +380,20 @@ export function changeRows(state: ConfirmationState | undefined, views: readonly
     .filter((c) => c.state !== "draft")
     .map((c) => {
       const v = views.find((x) => x.proposal.id === c.proposalId);
-      return { n: c.n, label: c.label, words: v?.words ?? "", source: v?.source ?? "", ...(v?.signed && { was: v.signed.quote ?? v.signed.value ?? v.signed.label }), terms: termsLine(c), ...(c.note && { note: c.note }), outcome: OUTCOME[c.state](c) };
+      const tag = c.state === "approved" ? ["Approved change", c.by, c.fee && rupees(c.fee)].filter(Boolean).join(" · ") : c.state === "free" ? "Change accepted without charge" : null;
+      return { n: c.n, itemId: `R${c.proposalId}`, ...(tag && { tag }), label: c.label, words: v?.words ?? "", source: v?.source ?? "", ...(v?.signed && { was: v.signed.quote ?? v.signed.value ?? v.signed.label }), terms: termsLine(c), ...(c.note && { note: c.note }), outcome: OUTCOME[c.state](c) };
     });
 }
 
-/** The same for the decision history: "Change 2 approved by Meera · ₹4,000 · +5 days". */
+/** The same for the decision history: "Change approved by Meera · ₹4,000 · +5 days · Online payments". No number: the client never sees yours. */
 export function changeEvents(state: ConfirmationState | undefined): { title: string; at: string; settled: boolean }[] {
   return (state?.changes ?? []).flatMap((c) => {
     const cost = termsLine(c);
     const tail = `${cost ? ` · ${cost}` : ""} · ${c.label}`;
-    const sent = c.sentAt ? [{ title: `Change ${c.n} sent for approval${tail}`, at: c.sentAt, settled: false }] : [];
+    const sent = c.sentAt ? [{ title: `Change sent for approval${tail}`, at: c.sentAt, settled: false }] : [];
     if (!c.at) return sent;
     const did = { approved: `approved by ${c.by ?? "the client"}`, not_now: `not now, said by ${c.by ?? "the client"}`, free: "accepted without charge", declined: "not done, decided by you", sent: "", draft: "" }[c.state];
-    return did ? [...sent, { title: `Change ${c.n} ${did}${tail}`, at: c.at, settled: c.state === "approved" || c.state === "free" }] : sent;
+    return did ? [...sent, { title: `Change ${did}${tail}`, at: c.at, settled: c.state === "approved" || c.state === "free" }] : sent;
   });
 }
 

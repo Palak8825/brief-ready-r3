@@ -10,6 +10,7 @@ import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
 import { btnPrimary, btnQuiet, btnSecondary, InfoTip, monoLabel, pageTitle, Pill, Wordmark, type Tone } from "@/components/ui";
 import { confirmedCount } from "@/lib/agreed-stamp";
+import { shownValue } from "@/lib/shown-value";
 import { answersFrom, isTurnedOff, MAX_ANSWER_CHARS, REPLY_TTL_DAYS, reportSeen, sendAnswers } from "@/lib/confirm-send";
 import {
   buildReplyText,
@@ -163,7 +164,7 @@ export function ItemCard({ item, mark, sender = "your freelancer", onMark }: { i
         <Pill tone={TONE[item.status]}>{item.status === "Added" ? `Added by ${sender}` : STATUS_WORD[item.status]}</Pill>
         <h2 className="min-w-0 text-[17px] font-semibold text-ink">{item.label}</h2>
       </div>
-      {item.value && item.value !== item.label && item.value !== item.quote && <p className="text-[16px] text-body">{item.value}</p>}
+      {item.value && item.value !== item.label && item.value !== item.quote && <p className="text-[16px] text-body">{item.status === "Added" ? item.value : shownValue(item.label, item.value)}</p>}
       {item.status === "Unclear" && item.question && (
         <p className="text-[16px] text-body">
           {sender[0].toUpperCase() + sender.slice(1)} needs a bit more: {item.question}
@@ -555,7 +556,7 @@ export default function ConfirmPage() {
     }
     const open = payload.changes?.find((c) => !marks[c.id]);
     if (open) {
-      setError(`Choose Approve or Not now for change ${open.id.slice(1)}, “${open.label}”.`);
+      setError(`Choose Approve or Not now for “${open.label}”.`);
       return;
     }
     const by = cleanName(name);

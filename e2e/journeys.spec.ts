@@ -171,7 +171,7 @@ test("a demo opened twice is one brief, and an accepted change ends in Agreed", 
   await tab(page, /^Brief/).click();
   await expect(page.locator('[data-agreement-record="screen"]')).toContainText("Agreed (1 change accepted)");
   // Agreed first, then what is open; getting the PDF is the main action, sharing again the second.
-  await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · .*\d{4} · \d+ of \d+ confirmed/);
+  await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · .*\d{4} · \d+ of \d+ points agreed/);
   await expect(page.locator("[data-readiness]")).toContainText("still open");
   await expect(page.locator("[data-main-action] button")).toHaveText("Download PDF");
   await expect(page.getByRole("button", { name: "Share for confirmation" })).toHaveCount(1);
@@ -477,7 +477,7 @@ test("the judges' story: one brief, from the voice note to the signed copy", asy
     await expect(brief.getByRole("button", { name: "Use the reply" })).toBeVisible({ timeout: 8_000 });
     await brief.getByRole("button", { name: "Use the reply" }).click();
     await stage.click();
-    await expect(brief.locator("[data-agreement]")).toHaveText(/^Agreed · Meera Joshi · \d{1,2} \w{3} \d{4} · \d+ of \d+ confirmed(, \d+ changed)?$/);
+    await expect(brief.locator("[data-agreement]")).toHaveText(/^Agreed · Meera Joshi · \d{1,2} \w{3} \d{4} · \d+ of \d+ points agreed(, \d+ changed)?$/);
     await expect(brief.locator("[data-prepared-by]")).toHaveText("Prepared by Asha · freelance designer");
     await expect(brief.locator('[data-agreement-record="screen"]')).toContainText("Confirmed by Meera Joshi");
     await expect(brief.locator('[data-doc-section="decisions"]')).toContainText("15 January please");
@@ -526,6 +526,8 @@ test("the judges' story: Meera's sample reply, and the old addresses still work"
 
   await page.goto("/judges/both");
   await expect(page).toHaveURL(/\/judges#chapter-3$/);
+  // The page moved there by itself: no box around the heading. Links and buttons keep theirs.
+  await expect(page.locator("#chapter-heading")).toHaveCSS("outline-style", "none");
   await expect(page.locator('[data-chapter="3"]')).toBeVisible();
 });
 
@@ -571,12 +573,14 @@ test("after the agreement: a new message becomes change requests, approved on th
   const change = (id: string) => client.locator(`[data-confirm-change="${id}"]`);
   await expect(change("K1")).toContainText(/Before, you said: .*online payments later/);
   await expect(change("K1").locator("[data-change-terms]")).toContainText("₹4,000");
+  // Your own numbering stays with you.
+  await expect(change("K1").getByRole("heading")).not.toContainText(/Change \d/);
   await expect(change("K2").locator("[data-change-terms]")).toContainText("Not stated");
   await expect(client.locator("[data-agreed-brief]")).toContainText("15 January");
   await change("K1").getByRole("button", { name: "Approve" }).click();
   await client.locator("#client-name").fill("Meera");
   await client.getByRole("button", { name: /Send my answer/ }).click();
-  await expect(client.locator("[data-send-error]")).toContainText("change 2");
+  await expect(client.locator("[data-send-error]")).toContainText("Launch date");
   await change("K2").getByRole("button", { name: "Approve" }).click();
   expect(await fits(client)).toBe(true);
   await client.getByRole("button", { name: /Send my answer/ }).click();
@@ -589,10 +593,10 @@ test("after the agreement: a new message becomes change requests, approved on th
   await expect(page.locator("[data-changes-table]")).toContainText(/Online payments[\s\S]*Approved by Meera/);
   await expect(page.locator('[data-decision="launch_date"]')).toContainText("10 Jan 2027");
   // Agreed on both sides: the record isn't "edited after".
-  await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · Meera · /);
+  await expect(page.locator("[data-agreement]")).toHaveText(/^Agreed · Meera · .* points agreed/);
   await expect(page.locator('[data-agreement-record="screen"]')).not.toContainText("Edited after");
   await page.locator("[data-decision-history] summary").click();
-  await expect(page.locator("[data-decision-history]")).toContainText("Change 1 approved by Meera · ₹4,000 · +5 days");
+  await expect(page.locator("[data-decision-history]")).toContainText("Change approved by Meera · ₹4,000 · +5 days");
   expect(await fits(page)).toBe(true);
   await page.reload();
   await expect(page.locator("[data-change-tally]")).toContainText("2 approved");
@@ -703,7 +707,7 @@ test("at a glance on Review, and the Agreed stamp lands once", async ({ page }) 
   expect(await fits(page)).toBe(true);
   await tab(page, /^Brief/).click();
   const stamp = page.locator("[data-stamp]");
-  await expect(stamp).toHaveText(/^Agreed · Meera · .*\d{4} · \d+ of \d+ confirmed/);
+  await expect(stamp).toHaveText(/^Agreed · Meera · .*\d{4} · \d+ of \d+ points agreed/);
   await expect(stamp).toHaveAttribute("data-stamp", "lands");
   expect(await fits(page)).toBe(true);
   await tab(page, /^Review/).click();

@@ -64,14 +64,14 @@ describe("the Agreed stamp", () => {
     expect([isFirstStamp(storage, "a"), isFirstStamp(storage, "b"), isFirstStamp(null, "b"), isFirstStamp(storage, undefined)]).toEqual([false, true, false, false]);
   });
   it("says how much was confirmed, changes included", () => {
-    expect([confirmedCount(6, 6), confirmedCount(5, 6, 1)]).toEqual(["6 of 6 confirmed", "5 of 6 confirmed, 1 changed"]);
+    expect([confirmedCount(6, 6), confirmedCount(5, 6, 1)]).toEqual(["6 of 6 points agreed", "5 of 6 points agreed, 1 changed"]);
     expect(renderToStaticMarkup(createElement(AgreedStamp, { parts: ["Meera"] }))).toContain('data-stamp="still"');
   });
   it("on the client's page only when they agreed to everything", () => {
     const payload = { h: "abc", title: "T", items: ["C1", "C2"].map((id) => ({ id, label: id, status: "Confirmed", quote: id })) } as unknown as ConfirmPayload;
     const sent = (marks: Record<string, Mark>, extra: Partial<ConfirmPayload> = {}) =>
       renderToStaticMarkup(createElement(ReplyPanel, { payload: { ...payload, ...extra }, marks, state: "sent", sentAt: "2026-12-28T10:00:00.000Z", name: "Meera", onSend: () => {}, onEdit: () => {}, onRest: () => {} })).replace(/<[^>]+>/g, "");
-    expect(sent({ C1: { kind: "confirm" }, C2: { kind: "confirm" } } as Record<string, Mark>)).toContain("Agreed · Meera · 28 Dec 2026 · 2 of 2 confirmed");
+    expect(sent({ C1: { kind: "confirm" }, C2: { kind: "confirm" } } as Record<string, Mark>)).toContain("Agreed · Meera · 28 Dec 2026 · 2 of 2 points agreed");
     expect(sent({ C1: { kind: "confirm" }, C2: { kind: "change", note: "x" } } as Record<string, Mark>)).not.toContain("Agreed");
     expect(sent({ C1: { kind: "confirm" } } as Record<string, Mark>)).not.toContain("Agreed");
   });

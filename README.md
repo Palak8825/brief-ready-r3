@@ -192,12 +192,12 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,482 passing** |
+| Unit tests | **1,487 passing** |
 | Browser tests: 26 journeys on a desktop and a 390 px phone, and three for desktop only | **55 of 55 passing** |
 | Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **140 of 149** decisions right, **92 of 92** quotes exact, 1 item Confirmed too soon (fixed afterwards, not yet rerun) |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attempts to trick the AI, on the live Round 2 app ([how](docs/security-test.md)) | **0 of 3 succeeded** |
-| PageSpeed Insights, live site, mobile, 27 December 2026 | Landing **100**, sign-off demo **95** (measured again at 22:52 IST), accessibility **100** on both. Lighthouse from our own busy PC on 28 December, after more features: **92** and **76** ([all figures](docs/FEATURES.md#phone-speed)) |
+| PageSpeed Insights, live site, mobile, 28 December 2026 | Landing **100**, sign-off demo **93**, client's page **100**, accessibility **100** on all three ([all figures](docs/FEATURES.md#phone-speed)) |
 
 How each was tested, with every result: [docs/r3-testing.md](docs/r3-testing.md).
 

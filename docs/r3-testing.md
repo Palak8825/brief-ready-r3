@@ -4,17 +4,18 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,482 tests pass** (83 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,487 tests pass** (84 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
 | 1 · Conversation Builder | `src/lib/r3-1-mixed-conversations.test.ts` | 39 |
 | 2 · Project Checklists | `src/lib/r3-2-project-checklists.test.ts` | 23 |
 | 3 · Client Sign-off Link | `src/lib/r3-3-confirmation-link.test.ts` | 48 |
-| Change requests after the agreement | `src/lib/changes.test.ts` | 20 |
+| Change requests after the agreement | `src/lib/changes.test.ts` | 22 |
 | Amounts and dates never missed after the agreement | `src/lib/stated-terms.test.ts` | 19 |
 | At a glance on Review, and the Agreed stamp | `src/lib/at-a-glance.test.ts` | 8 |
 | Chat bubbles, icons, what is not included, the phone frame | `src/components/chat-visuals.test.ts` | 10 |
+| How a value reads: "WhatsApp for every order", "Pickup" | `src/lib/shown-value.test.ts` | 3 |
 | Ask your brief | `src/lib/r3-ask-chat.test.ts` | 35 |
 | Decision Timeline, easier questions, Hinglish | `src/lib/r3-follow-ups.test.ts` | 10 |
 | Dates, budgets, repeats, off-topic, backup | `src/lib/r3-reliability.test.ts` | 39 |
@@ -264,7 +265,7 @@ No sideways scrolling and no console errors in the demos.
 
 ## Speed and accessibility
 
-**PageSpeed Insights on the live site** (27 December 2026, mobile, middle of the runs): landing **100**, sign-off demo **95** (measured again at 22:52 IST), and 100 for accessibility, best practices and SEO on both ([table](FEATURES.md#phone-speed)). The rest of this section is Lighthouse on our own computer, which scores lower when the computer is busy.
+**PageSpeed Insights on the live site** (28 December 2026, mobile, one run each): landing **100**, sign-off demo **93**, client's page **100**, and 100 for accessibility and best practices on all three. On 27 December: landing **100**, sign-off demo **95** ([table](FEATURES.md#phone-speed)). The rest of this section is Lighthouse on our own computer, which scores lower when the computer is busy.
 
 Lighthouse on the local production build. Targets: performance 90, accessibility 95, best practices 95. The phone is a simulated mid-range one: the middle of three runs, with the lowest and highest. Desktop is one run.
 
@@ -302,7 +303,7 @@ Most of the demo's gain is one change: it now opens straight on Client reply, wi
 |---|---|---|
 | Score | 87 → 84 | 71 → 71 |
 
-The landing page downloads about 28 KB more code than it did. PageSpeed Insights itself could not be repeated: that day it failed for every site we tried.
+The landing page downloads about 28 KB more code than it did. PageSpeed Insights, run on the live site after these features were deployed, still gave the landing page **100** for all four. The sign-off demo scored **93**, against 95 the day before.
 
 ## Not tested yet
 
