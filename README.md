@@ -24,9 +24,13 @@ BriefReady works from the message the client already sent, and gets their yes on
 
 ## Product tour
 
+**Check the conversation.** A voice note and three screenshots become one chat, in order, with a source on every line.
+
+![Check the conversation: a voice note and screenshots as chat bubbles, the client on the left and you on the right](docs/screenshots/08-check-conversation.jpg)
+
 **Review.** Everything the client said, sorted into Confirmed, Unclear, Missing and Out of scope, each with their exact words.
 
-![Review: the client's message highlighted by status, the sorted items and what still blocks a price](docs/screenshots/02-review.jpg)
+![Review: the facts a price needs, the client's chat with replaced words struck through, and the sorted items](docs/screenshots/02-review.jpg)
 
 **Client reply.** Paste the answer: each line becomes a proposed update, and nothing changes until you accept it.
 
@@ -40,13 +44,17 @@ BriefReady works from the message the client already sent, and gets their yes on
 
 ![The client's page: each point beside their own words, with Correct, Change and Not sure](docs/screenshots/09-client-confirms.jpg)
 
+The same kind of page on a phone, for a brief made from a Hinglish voice note:
+
+<img src="docs/screenshots/12-client-phone.jpg" width="320" alt="The client's page on a phone: Online cake ordering and Pages, each with the client's own words and Correct, Change and Not sure">
+
 **The reply arrives.** It appears in your open brief by itself, and a change waits for your decision.
 
-![The client's reply in the freelancer's brief: one change to accept or refuse, five points marked correct](docs/screenshots/10-reply-arrives.jpg)
+![The client's reply in the freelancer's brief: one change to accept or refuse, four points marked correct](docs/screenshots/10-reply-arrives.jpg)
 
 **The agreement record.** The brief then says who confirmed it, when, and what changed.
 
-![The brief marked Agreed, with the client's name, the date and the points they confirmed](docs/screenshots/11-agreement-record.jpg)
+![The brief with its Agreed stamp: the client's name, the date, 4 of 5 points agreed and 1 changed](docs/screenshots/11-agreement-record.jpg)
 
 ## Features
 

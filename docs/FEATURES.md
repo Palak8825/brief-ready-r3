@@ -39,7 +39,7 @@ The usual fix is a long call or a questionnaire the client never fills in. Brief
 - **Your data.** Export, import or delete all your briefs.
 - **A new interface** for every screen, on desktop and phone, with clear pages for broken links and unknown addresses.
 
-![Check the conversation: a voice note and three screenshots combined into one ordered list, each line with its speaker and source](screenshots/08-check-conversation.jpg)
+![Check the conversation: a voice note and three screenshots combined into one chat, the client on the left and you on the right, each line with its source](screenshots/08-check-conversation.jpg)
 
 ![The client's page: each point with their own words and Correct, Change or Not sure, and one reply to send](screenshots/09-client-confirms.jpg)
 
@@ -64,16 +64,16 @@ flowchart LR
     D -. "more replies" .-> D
 ```
 
-Real screenshots of the app, on the built-in bakery example.
+Real screenshots of the app, on its built-in examples.
 
 ### Review: what the client said, sorted
 
-![Review tab: the verdict, the client's message highlighted by status, sorted items with their evidence check, and the details of the one that is selected](screenshots/02-review.jpg)
+![Review tab: the verdict, the facts a price needs, the client's chat highlighted by status with replaced words struck through, and sorted items with their evidence check](screenshots/02-review.jpg)
 
-- The verdict first: what still blocks a price, and how many decisions are settled (2 of 12).
+- The verdict first: what still blocks a price, and how many decisions are settled (4 of 11).
 - The client's message, with every quote highlighted by its status: green Confirmed, amber Unclear, blue Later, red Out of scope. Click an item to outline its words, or the words to open their item.
-- Every item quotes the client's exact words, names its sentence (S2) and shows its evidence check.
-- On the right: the selected item, the next step, and questions only for decisions that are still open.
+- Every item quotes the client's exact words, names its source (V1 is the voice note, SS1·L3 a line in the first screenshot) and shows its evidence check.
+- Click an item and its details open on the right. Below the list: questions only for decisions that are still open.
 
 ### Client reply: proposed updates
 
