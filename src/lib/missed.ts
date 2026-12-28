@@ -1,8 +1,10 @@
 import { asksAi, clauseSpans, DELEGATION, expandToClause } from "./clause";
+import { movingFestival } from "./holidays";
 import { pageNames, withoutLead } from "./pages";
 import type { Candidate, Decision, ModelOutput, VagueTerm } from "./schema";
 import { isFreelancerLine, type Sentence } from "./sentences";
 import { precedingQuestion } from "./speakers";
+import { datedPart } from "./topics";
 import { PROJECT_VAGUE_DECISIONS, type BriefItem } from "./status";
 
 /**
@@ -71,6 +73,9 @@ function splitSwaps(candidates: readonly Candidate[], sentences: readonly Senten
 const START_WITH = /^\W*(?:let(?:['’])?s|let\s+us|we(?:['’]ll|\s+can)?|abhi\s+ke\s+liye|for\s+now)?[\s,]*(?:just\s+)?(?:start\s+with\s+)?(?:just\s+|only\s+)?/i;
 const FIRST_ONLY = /\bstart\s+with\b|\babhi\s+ke\s+liye\b|\bfor\s+now\b/i;
 
+/** "20 March", "5 Jan tak", "15/01": a day said in figures. */
+const DAY = /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}\b|\b\d{1,2}\/\d{1,2}\b/i;
+
 /** The model's candidates, plus what it missed. */
 export function withMissed(output: ModelOutput, sentences: readonly Sentence[]): ModelOutput["candidates"] {
   const has = (d: Decision) => output.candidates.some((c) => c.decision === d);
@@ -96,6 +101,14 @@ export function withMissed(output: ModelOutput, sentences: readonly Sentence[]):
     const question = handed && s.text.split(/\s+/).length <= 6 && !output.candidates.some((c) => c.sentenceId === s.id) ? precedingQuestion(s, sentences) : null;
     const about = question && ASKED.find(([, words]) => words.test(question.text))?.[0];
     if (about && !has(about)) add(about, about === "launch_date" ? "Launch date" : about.replace("_", " and ").replace(/^./, (c) => c.toUpperCase()), handed![0], s);
+    // "Sale page Eid tak" filed as a page only: its date is never lost. status.ts keeps it apart from the launch date.
+    if (has("launch_date") && !s.text.includes("?")) {
+      for (const span of clauseSpans(s.text)) {
+        const clause = s.text.slice(span.start, span.end).replace(/[.!\s]+$/, "");
+        const when = datedPart(clause) ? (movingFestival(clause) ?? DAY.exec(clause)?.[0]) : null;
+        if (when && !output.candidates.some((c) => c.sentenceId === s.id && c.decision !== "project" && c.quote.includes(when))) add("launch_date", "Launch date", clause, s);
+      }
+    }
     if (FIRST_ONLY.test(s.text) && !output.candidates.some((c) => c.sentenceId === s.id && c.decision !== "project")) {
       const quote = s.text.replace(START_WITH, "").trim().replace(/[.!\s]+$/, "");
       const names = pageNames(quote);
