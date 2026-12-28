@@ -24,6 +24,7 @@ export function readAddress(params: Params): BriefAddress | null {
 export const addressOf = (at: BriefAddress | null): string => (at ? `/?brief=${encodeURIComponent(at.id)}${at.view === "review" ? "" : `&view=${at.view}`}` : "/");
 
 const LAST_KEY = "briefready:last-brief";
+const DISMISSED = "dismissed";
 
 /** The brief opened last and its stage. Kept until another is opened or the line on the landing page is dismissed. */
 export function rememberLast(storage: DraftStorage | null, at: BriefAddress): void {
@@ -35,15 +36,21 @@ export function rememberLast(storage: DraftStorage | null, at: BriefAddress): vo
 }
 export function forgetLast(storage: DraftStorage | null): void {
   try {
-    storage?.removeItem(LAST_KEY);
+    storage?.setItem(LAST_KEY, DISMISSED);
   } catch {
     // The same.
   }
 }
-/** Null when there is none, or it was deleted since. */
-export function lastBrief(storage: DraftStorage | null, briefs: readonly { id: string; title: string }[]): { title: string; href: string } | null {
+/**
+ * Null when there is none, it was dismissed, or it was deleted since. Briefs saved before this browser
+ * noted which one was open last: the one changed last.
+ */
+export function lastBrief(storage: DraftStorage | null, briefs: readonly { id: string; title: string; updatedAt: string }[]): { title: string; href: string } | null {
   try {
-    const at = readAddress(new URLSearchParams((storage?.getItem(LAST_KEY) ?? "").split("?")[1]));
+    if (!storage) return null;
+    const noted = storage.getItem(LAST_KEY);
+    const newest = noted === null && briefs.length > 0 ? briefs.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a)) : null;
+    const at = newest ? { id: newest.id, view: "review" as const } : readAddress(new URLSearchParams((noted ?? "").split("?")[1]));
     const brief = at && briefs.find((b) => b.id === at.id);
     return brief ? { title: brief.title, href: addressOf(at) } : null;
   } catch {

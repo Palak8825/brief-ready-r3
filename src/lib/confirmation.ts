@@ -68,7 +68,10 @@ function rowDraft(r: DecisionRow, analysis: AnalyzeResponse, document: BriefDocu
   const source = sourceText(r.sources) || undefined;
   switch (r.status) {
     case "Settled": {
-      const confirmed = items.filter((i) => i.status === "Confirmed");
+      const settled = items.filter((i) => i.status === "Confirmed");
+      // How orders reach the customer: only what says so ("Only pickup for now"), not the wish to order online.
+      const says = r.key === "fulfilment" ? settled.filter((i) => i.fulfilment?.length) : settled;
+      const confirmed = says.length ? says : settled;
       const targets = (confirmed.length ? confirmed : items.filter((i) => i.status === "OutOfScope")).map((i) => i.id);
       return { kind: "row", status: "Confirmed", item: { label: r.name, ...(r.value && { value: r.value }), ...(r.quote && { quote: r.quote }), ...(source && { source }) }, ref: { decision: r.key, itemIds: targets } };
     }

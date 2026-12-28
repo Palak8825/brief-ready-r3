@@ -19,13 +19,24 @@ describe("the open brief in the address", () => {
   });
   it("“Continue” leads to the brief opened last, at its stage, until dismissed or deleted; blocked storage offers nothing", () => {
     const storage = box();
-    const briefs = [{ id: "a", title: "Bakery" }];
-    expect(lastBrief(storage, briefs)).toBeNull();
+    const briefs = [{ id: "a", title: "Bakery", updatedAt: "2026-12-28T05:00:00.000Z" }];
+    expect(lastBrief(storage, [])).toBeNull();
     rememberLast(storage, { id: "a", view: "reply" });
     expect(lastBrief(storage, briefs)).toEqual({ title: "Bakery", href: "/?brief=a&view=reply" });
     expect(lastBrief(storage, [])).toBeNull();
     forgetLast(storage);
     expect(lastBrief(storage, briefs)).toBeNull();
     expect(lastBrief(null, briefs)).toBeNull();
+  });
+  it("briefs from before the last one was noted: “Continue” offers the one changed last, and dismissing it lasts", () => {
+    const storage = box();
+    const old = [
+      { id: "a", title: "Bakery", updatedAt: "2026-12-27T05:00:00.000Z" },
+      { id: "b", title: "Salon", updatedAt: "2026-12-28T05:00:00.000Z" },
+      { id: "c", title: "Clinic", updatedAt: "2026-12-27T09:00:00.000Z" },
+    ];
+    expect(lastBrief(storage, old)).toEqual({ title: "Salon", href: "/?brief=b" });
+    forgetLast(storage);
+    expect(lastBrief(storage, old)).toBeNull();
   });
 });

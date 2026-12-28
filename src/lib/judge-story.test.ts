@@ -39,6 +39,12 @@ describe("Meera's brief", () => {
     expect(parseConfirmationReply(demo.replyText)).toMatchObject({ version: demo.version, name: "Meera" });
   });
 
+  it("Fulfilment stands for “Only pickup for now” alone, not her wish to order online", async () => {
+    const meera = (await meeraBrief())!;
+    const ref = confirmationDemo(meera.analysis, meera.title, MEERA).refs.find((r) => r.label === "Fulfilment")!;
+    expect(ref.itemIds.map((id) => meera.analysis.items.find((i) => i.id === id)!.quote)).toEqual(["Only pickup for now"]);
+  });
+
   it("her link carries this brief, under the id it was given", async () => {
     const meera = (await meeraBrief())!;
     const id = sampleLink().id;

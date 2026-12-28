@@ -414,16 +414,22 @@ test("the judges' story: one brief, from the voice note to the signed copy", asy
     await brief.getByRole("button", { name: "Use the reply" }).click();
     await stage.click();
     await expect(brief.locator("[data-agreement]")).toHaveText(/^Agreed · Meera Joshi · \d{1,2} \w{3} \d{4}$/);
+    await expect(brief.locator("[data-prepared-by]")).toHaveText("Prepared by Asha · freelance designer");
     await expect(brief.locator('[data-agreement-record="screen"]')).toContainText("Confirmed by Meera Joshi");
     await expect(brief.locator('[data-doc-section="decisions"]')).toContainText("15 January please");
     await expect(brief.locator("[data-main-action] button")).toHaveText("Download PDF");
   };
+
+  // A name typed on another brief: this one was still shared by Asha, as Meera's page says.
+  await page.evaluate(() => localStorage.setItem("briefready:my-name", "Someone Else"));
 
   if (split) {
     const client = page.frameLocator('iframe[title="The client’s page"]');
     const brief = page.frameLocator('iframe[title="The freelancer’s brief"]');
     await signs(client);
     await accepts(brief);
+    // The frame is small: no button floats over the brief.
+    await expect(brief.locator("[data-ask-open]")).toHaveCount(0);
     await page.getByRole("button", { name: "Start again" }).click();
     await expect(brief.locator("[data-confirmation-reply]")).toHaveCount(0);
     await expect(client.getByRole("button", { name: /Mark/ }).first()).toBeVisible();

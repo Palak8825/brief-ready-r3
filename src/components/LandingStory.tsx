@@ -61,9 +61,10 @@ export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | 
   if (!story) return null;
   const step = picked ?? (motion ? 0 : STEPS.length - 1);
   const { analysis, counts, missing, questions, confirmation } = story;
-  // The steps share one place in the card, so it keeps its height while it plays. Shown or not, never faded: faded text is hard to read.
+  // The steps share one place in the card. On a phone it keeps its height while it plays, so the page under it stays still;
+  // beside the list of steps it fits the step. Shown or not, never faded: faded text is hard to read.
   const only = (...at: number[]) => (at.includes(step) ? {} : { "aria-hidden": true as const });
-  const frame = (...at: number[]) => `[grid-area:1/1] min-w-0 ${at.includes(step) ? "" : "invisible"}`;
+  const frame = (...at: number[]) => `[grid-area:1/1] min-w-0 ${at.includes(step) ? "" : "invisible lg:hidden"}`;
 
   return (
     <section ref={section} id="how-it-works" aria-labelledby="how-heading" data-walkthrough data-step={step + 1} className="mx-auto w-full max-w-[1320px] scroll-mt-6 px-5 pt-20 pb-24">
@@ -133,7 +134,7 @@ export function Walkthrough({ story = bakeryStory() }: { story?: ExampleStory | 
               <div className={`sm:text-[17px] [&_mark]:transition-colors [&_mark]:duration-500 ${step === 0 ? "[&_mark]:bg-transparent [&_mark]:text-ink" : ""}`}>
                 <ClientMessage sentences={analysis.sentences} items={analysis.items} collapsible={false} />
               </div>
-              <div data-panel="counts" {...only(1)} className={`mt-5 border-t border-line pt-5 ${step === 1 ? "" : "invisible"}`}>
+              <div data-panel="counts" {...only(1)} className={`mt-5 border-t border-line pt-5 ${step === 1 ? "" : "invisible lg:hidden"}`}>
                 <ul aria-label="Example result" className="flex flex-wrap gap-2">
                   <li><Pill tone="confirmed">{counts.confirmed} Confirmed</Pill></li>
                   <li><Pill tone="unclear">{counts.unclear} Unclear</Pill></li>
