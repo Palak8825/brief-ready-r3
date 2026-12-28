@@ -533,8 +533,9 @@ describe("genuine uncertainty is still asked; parking needs the client's words",
     // No supporting word: the hint is ignored.
     expect(one("We need a menu page.", "We need a menu page", "later", "pages").status).toBe("Confirmed");
     expect(one("We need a menu page.", "We need a menu page", "client_will_provide", "pages").status).toBe("Confirmed");
-    // "I'll send the photos" answers who provides the content: never parked.
-    expect(one("I'll send the photos.", "I'll send the photos", "client_will_provide", "content_owner").status).toBe("Confirmed");
+    // "I'll send the photos and text" answers who provides the content: never parked. The photos alone leave the text open.
+    expect(one("I'll send the photos and text.", "I'll send the photos and text", "client_will_provide", "content_owner").status).toBe("Confirmed");
+    expect(one("I'll send the photos.", "I'll send the photos", "client_will_provide", "content_owner")).toMatchObject({ status: "Unclear", reasons: ["text not covered"] });
     // With the hint, a plain "I'll send" elsewhere is a promise.
     expect(one("I'll send the brand colours.", "I'll send the brand colours", "client_will_provide", "visual_style").reasons[0]).toBe('awaiting: "I\'ll send"');
   });

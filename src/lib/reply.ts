@@ -13,6 +13,7 @@ import { cleanDecided, decideItem, mostDelegated } from "./decide";
 import { joinDecisions, joinPages, pagesOf, textIn } from "./one-item";
 import { suggestedValue } from "./suggestions";
 import { sameTopic } from "./topics";
+import { addsOtherHalf, contentGap, settleContent } from "./content-parts";
 import type { Modality } from "./schema";
 import type { Sentence } from "./sentences";
 import { DECISION_PARTS, disagree, isAdditive, parkedKind, PART_NAMES, type BriefItem, type DecisionPart, type FulfilmentMode } from "./status";
@@ -1471,7 +1472,7 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
       // "Other" holds many topics: only the lines this answer is about are settled by it.
       const asked = analysis.questions.find((q) => q.id === p.questionId)?.itemIds ?? [];
       const about = (i: BriefItem) => p.decision !== "other" || asked.includes(i.id) || added.some((a) => sameTopic(i, a));
-      for (const earlier of items.filter((i) => inRow(i, p.decision) && about(i) && (i.status === "Unclear" || !!i.decidedValue))) {
+      for (const earlier of items.filter((i) => inRow(i, p.decision) && about(i) && !addsOtherHalf(i, added) && (i.status === "Unclear" || !!i.decidedValue))) {
         earlier.status = "Superseded";
         earlier.supersededBy = item.id;
         earlier.correctionMarker = words(p.quote, 3);
@@ -1496,6 +1497,9 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
     if (narrowsOrAnswers && !answered.has(p.questionId)) answered.set(p.questionId, p.sentenceId);
     latest.set(p.decision, p);
   }
+
+  // "I'll send the photos", then "my nephew will write the text": together they settle the content, one alone doesn't.
+  if (latest.has("content_owner")) items = settleContent(items);
 
   // "Add a gallery too": part of the one Pages item, as on Review. A brief saved with a line per page keeps them.
   const text = textIn([...analysis.sentences, ...state.sentences]);
@@ -1527,6 +1531,9 @@ export function withReplies(analysis: AnalyzeResponse, state: ReplyState): Analy
 
 /** What an answer says, for comparing two of them: its date, its pages, else its label (or its quote when the label only names the decision). */
 function answerKey(i: BriefItem): string {
+  // "I'll send the photos" and "my nephew will write the text" are two answers, whatever the AI called them.
+  const half = i.decision === "content_owner" ? contentGap(i.quote) : null;
+  if (half) return `${half} ${normaliseMessage(i.quote)}`;
   if (i.parsedDate || i.launch) return `date ${i.parsedDate ?? ""} ${i.launch?.earliest ?? ""} ${i.launch?.latest ?? ""}`;
   const pages = i.decision === "pages" ? pagesOf(i) : [];
   if (pages.length) return `pages ${[...pages].sort().join(" ")}`;

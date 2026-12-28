@@ -1,4 +1,5 @@
 import { joinSplitItems } from "./one-item";
+import { settleContent } from "./content-parts";
 import { normaliseMessage } from "./conversation";
 import { buildChecklist, type ChecklistRow, type Ratio } from "./checklist";
 import { asksYou, betweenYou } from "./clause";
@@ -140,7 +141,7 @@ export function assessItems(
 export function finishBrief(assessed: Assessed, sentences: readonly Sentence[]): Brief {
   const { project, vagueTerms, notes, projectType, business } = assessed;
   // After the review, which reads each quote on its own: a page it doubted stays apart.
-  const items = joinSplitItems(assessed.items, sentences);
+  const items = joinSplitItems(settleContent(assessed.items), sentences);
   const { rows, coverage, resolution } = buildChecklist(items, projectType.type);
   const notUsed = findNotUsed(sentences, assessed.usedSentenceIds);
   const questions = buildQuestions(items, rows, sentences, projectType.type, (d) => suggestedValue({ sentences, checklist: rows, projectType, ...(business && { business }) }, d));

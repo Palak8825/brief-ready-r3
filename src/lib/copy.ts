@@ -129,6 +129,8 @@ const REASON_RULES: ReasonRule[] = [
   { match: /^deferred: "(.+)"$/, label: (m) => `Deferred by client ('${m[1]}')` },
   { match: /^options: (.+)$/, label: "Undecided between options" },
   { match: "awaiting", label: "Client will confirm" },
+  { match: "text not covered", label: "Photos are covered, the text isn't yet" },
+  { match: "photos not covered", label: "The text is covered, photos aren't yet" },
   { match: "deferred", label: "Deferred by client" },
   { match: "options", label: "Undecided between options" },
   { match: "negation in clause", label: "Client's wording says no" },

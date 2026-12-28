@@ -76,7 +76,7 @@ function briefOf(base: AnalyzeResponse, replies: ReplyState) {
   return { effective, doc, deliverables, markdown: briefMarkdown(effective, doc) };
 }
 
-const REPLY_2 = "We already own sweetcrumbs.in. My nephew will write the text.";
+const REPLY_2 = "We already own sweetcrumbs.in. My nephew will write the text and take the photos.";
 const REPLY_3 = "Actually, launch on 1 February instead. Pages: home, menu, contact and a gallery.";
 
 async function example() {
@@ -94,7 +94,7 @@ async function reply1(base: AnalyzeResponse, fetcher: typeof fetch) {
 const reply2 = (base: AnalyzeResponse, s: ReplyState) =>
   matchAnswers(base, s, REPLY_2, [
     { decision: "domain_hosting", quote: "We already own sweetcrumbs.in", label: "Domain: sweetcrumbs.in" },
-    { decision: "content_owner", quote: "My nephew will write the text", label: "Nephew writes the text" },
+    { decision: "content_owner", quote: "My nephew will write the text and take the photos", label: "Nephew writes the text" },
   ]);
 
 const reply3 = (base: AnalyzeResponse, s: ReplyState) =>
