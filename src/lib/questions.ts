@@ -1,6 +1,7 @@
 import { FULFILMENT_NOT_STATED, type ChecklistDecision, type ChecklistRow } from "./checklist";
 import type { Sentence } from "./sentences";
 import { confirmQuestion } from "./speakers";
+import { contentQuestion, isHalfContent } from "./content-parts";
 import { isApproximateDateReason, isDelegatedReason, isLeftToYouReason, isTentativeReason, isUnknownReason } from "./clause";
 import { decisionName } from "./copy";
 import { movingFestival } from "./holidays";
@@ -207,6 +208,8 @@ export function followUpQuestion(decision: ChecklistDecision, label: string | un
   // "January 28th should work": a date, softly agreed. Ask to lock it in.
   if (decision === "launch_date" && s.parsedDate && s.reasons.some(isTentativeReason)) return `Shall I lock in ${dayMonth(s.parsedDate)} as the launch date?`;
   if (s.reasons.some(isTentativeReason)) return `${said} Is that a firm yes for this project?`;
+  const half = decision === "content_owner" ? contentQuestion(s.reasons) : null;
+  if (half) return half;
   const fallback = s.reasons.map((r) => /^fallback: "(.+)"$/.exec(r)?.[1]).find(Boolean);
   if (label && s.reasons.some((r) => r.startsWith("condition: "))) {
     const what = inSentence(label);
@@ -470,6 +473,12 @@ function questionFor(
           ? `What does "${vague[0]}" mean to you? Are there ${LIKE_WHAT[projectType]} you like?`
           : `You said ${quotedList(vague)}. What do these mean to you? Are there ${LIKE_WHAT[projectType]} you like?`,
     };
+  }
+
+  if (decision === "content_owner") {
+    // "Photos main bhej dunga": the photos are settled, so only the text is asked about.
+    const half = own.find(isHalfContent);
+    if (half) return { ...base, kind: "content_owner", priority: "Medium", text: contentQuestion(half.reasons)! };
   }
 
   /** "Other" holds many topics: a question about one of its lines cites that line only. */

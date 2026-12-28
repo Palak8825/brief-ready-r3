@@ -182,9 +182,9 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,412 passing** |
+| Unit tests | **1,425 passing** |
 | Browser tests: 20 journeys on a desktop and a 390 px phone, and three for desktop only | **43 of 43 passing** |
-| Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **140 of 149** decisions right, **92 of 92** quotes exact, 1 item Confirmed too soon |
+| Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **140 of 149** decisions right, **92 of 92** quotes exact, 1 item Confirmed too soon (fixed afterwards, not yet rerun) |
 | Invented confirmations in that run | **1**, against a target of 0. Fixed since; the full run has not been repeated yet ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attempts to trick the AI, on the live Round 2 app ([how](docs/security-test.md)) | **0 of 3 succeeded** |
 | PageSpeed Insights, live site, mobile, 27 December 2026 | Landing **100**, sign-off demo **95** (measured again at 22:52 IST), accessibility **100** on both ([all figures](docs/FEATURES.md#phone-speed)) |
@@ -233,7 +233,7 @@ Every rule: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 - **Basic Hinglish:** common words in Latin script only.
 - **A sign-off link is a record, not a signature.** Anyone with the link can read the brief.
 - **Briefs stay in one browser.** They don't sync, and clearing site data deletes them.
-- **It still gets things wrong.** In the last trust run, 9 of 149 decisions were not fully right, and one was Confirmed too soon ([every miss](docs/eval/results.md)).
+- **It still gets things wrong.** In the last trust run, 9 of 149 decisions were not fully right, and one was Confirmed too soon ([every miss](docs/eval/results.md)). That one was fixed afterwards; the run has not been repeated yet.
 - **Free AI limits:** 500 requests a day on the main model, then a backup model, then a labelled quick check with nothing Confirmed.
 - **Text goes to Google Gemini's free tier,** which may use it. Phone numbers and emails are hidden first, but not those inside images or audio.
 

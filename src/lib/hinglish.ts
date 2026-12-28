@@ -22,6 +22,8 @@ const EXACT: Record<string, string> = {
   [VISUAL_STYLE_QUESTION]: "Kaunsa look aapko sabse sahi lagta hai? 1) Clean and minimal 2) Warm and friendly 3) Bold and colourful 4) Not sure: aapko 2–3 options bhej diye jayenge, aap chun lijiye. Koi website pasand ho toh woh bhi bata dijiye.",
   [STYLE_OPTIONS_FOLLOW_UP]: "Aapko 2–3 style options bhej diye jayenge, aap chun lijiye.",
   "Which areas should delivery cover?": "Delivery kin areas mein karni hai?",
+  "Who will write the text?": "Text kaun likhega?",
+  "Who will provide the photos?": "Photos kaun dega?",
   "Who will provide the photos, text and prices?": "Photos, text aur prices kaun dega?",
   "Do you already have a domain and hosting, or should I set them up?": "Domain aur hosting aapke paas pehle se hai, ya main set up kar doon?",
   "What would make you consider the site finished?": "Aapke hisaab se website kab complete maani jayegi?",
