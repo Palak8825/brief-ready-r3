@@ -21,6 +21,12 @@ export function amountRange(text: string): AmountRange | null {
   return amounts.length ? { low: Math.min(...amounts), high: Math.max(...amounts) } : null;
 }
 
+/** The same amount, or the same range, in both: "30k" and "₹30,000". */
+export function sameAmount(a: string, b: string): boolean {
+  const [x, y] = [amountRange(a), amountRange(b)];
+  return !!x && !!y && x.low === y.low && x.high === y.high;
+}
+
 /** Two budgets that can't both be true: no amount fits both ("20k" and "30k"; not "40-50k" and "50k at most"). */
 export function budgetsDiffer(a: string, b: string): boolean {
   const [x, y] = [amountRange(a), amountRange(b)];

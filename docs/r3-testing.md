@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,445 tests pass** (80 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,457 tests pass** (81 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -12,6 +12,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | 2 · Project Checklists | `src/lib/r3-2-project-checklists.test.ts` | 23 |
 | 3 · Client Sign-off Link | `src/lib/r3-3-confirmation-link.test.ts` | 48 |
 | Change requests after the agreement | `src/lib/changes.test.ts` | 20 |
+| Amounts and dates never missed after the agreement | `src/lib/stated-terms.test.ts` | 12 |
 | Ask your brief | `src/lib/r3-ask-chat.test.ts` | 35 |
 | Decision Timeline, easier questions, Hinglish | `src/lib/r3-follow-ups.test.ts` | 10 |
 | Dates, budgets, repeats, off-topic, backup | `src/lib/r3-reliability.test.ts` | 39 |
