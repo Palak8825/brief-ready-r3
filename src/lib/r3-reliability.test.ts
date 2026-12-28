@@ -150,7 +150,7 @@ describe("addresses that don't exist", () => {
     const { store } = createBrief(EMPTY_STORE, { request: EXAMPLE_REQUEST, analysis: precomputedAnalysis(EXAMPLE_REQUEST)! }, NOW);
     const opened = openingState(store, new URLSearchParams("brief=nope"));
     expect(opened).toMatchObject({ missing: true, brief: null });
-    expect(openingState(store, new URLSearchParams("")).brief?.request).toBe(EXAMPLE_REQUEST);
+    expect(openingState(store, new URLSearchParams("brief=" + store.briefs[0].id)).brief?.request).toBe(EXAMPLE_REQUEST);
   });
 
   it("an unknown page says the briefs are safe, and leads back", () => {

@@ -1,4 +1,5 @@
 import { laterPart } from "@/components/later-part";
+import { readAddress } from "@/lib/brief-address";
 
 // An open brief shows Review; the landing page, the other tabs and the Ask panel come on their own, so a phone has less to load first.
 export const inputPart = laterPart(() => import("@/components/InputScreen").then((m) => m.InputScreen));
@@ -12,5 +13,10 @@ export const TAB_PARTS = {
 // The landing page's own top is on screen (LandingTop.tsx hides it when a brief is opening): ask for the rest of
 // that page now, before the app's rules have even started. FreshBriefApp imports this file first for that reason.
 // The sign-off demo opens on Client reply: its code is asked for just as early.
-if (typeof location !== "undefined" && new URLSearchParams(location.search).get("demo") === "confirmation") TAB_PARTS.reply.load().catch(() => {});
+// So is the stage a brief's address names.
+if (typeof location !== "undefined") {
+  const params = new URLSearchParams(location.search);
+  const view = params.get("demo") === "confirmation" ? "reply" : (readAddress(params)?.view ?? "review");
+  if (view !== "review") TAB_PARTS[view].load().catch(() => {});
+}
 if (typeof document !== "undefined" && document.getElementById("landing-shell")?.style.display === "") inputPart.load().catch(() => {});

@@ -9,7 +9,7 @@ test("paste → review → questions → sign-off link → the client replies �
   await expect(page.locator("[data-readiness]")).toContainText("Not ready to quote");
   expect(calls).toEqual(["/api/analyze"]);
   await expect(page.locator('[data-tone="confirmed"]').first()).toBeVisible();
-  await expect(page.locator("[data-next-step]")).toContainText("questions ready");
+  await expect(page.locator("#client-questions")).toContainText(/\d of \d+ ticked/);
   expect(await fits(page)).toBe(true);
 
   // The link, made by the freelancer.
@@ -65,7 +65,8 @@ test("Conversation Builder: the mixed example, and the later message wins", asyn
   await expect(page.locator("[data-check-conversation]")).toContainText("SS3·L2");
   await expect(page.locator("[data-check-conversation]")).toContainText("V1");
   await page.locator("[data-analyze-conversation]").click();
-  await expect(page.locator("[data-readiness]")).toBeVisible();
+  // It opens at its top, wherever the conversation was scrolled to.
+  await expect(page.locator("[data-readiness]")).toBeInViewport();
   // The voice note's request is struck through; COD is what the brief says.
   await expect(page.locator("[data-tone]", { hasText: "replaced by SS3·L2" }).first()).toBeVisible();
   await tab(page, /^Brief/).click();
@@ -136,6 +137,60 @@ test("a refresh keeps the tab and the brief; Back leaves nothing broken", async 
   await expect(page.locator("[data-brief]")).toHaveCount(1);
   await page.goBack();
   await expect(page.locator("[data-print-brief]")).toBeVisible();
+});
+
+test("the address keeps your place: refresh, Back and Forward, and “Continue” on the landing page", async ({ page }) => {
+  const at = (name: RegExp) => expect(tab(page, name)).toHaveAttribute("aria-current", "step");
+  await page.goto("/?demo=cafe&notour");
+  await expect(page.locator("[data-readiness]")).toBeVisible();
+  await expect(page).toHaveURL(/\/\?brief=[^&]+$/);
+  await tab(page, /^Client reply/).click();
+  await expect(page).toHaveURL(/\/\?brief=[^&]+&view=reply$/);
+  await page.reload();
+  await at(/^Client reply/);
+  await expect(page.locator("#reply")).toBeVisible();
+  await expect(page).toHaveTitle(/Logo for café/);
+
+  // Each stage is a step for Back and Forward.
+  await tab(page, /^Brief/).click();
+  await expect(page.locator("[data-print-brief]")).toBeVisible();
+  await page.goBack();
+  await at(/^Client reply/);
+  await page.goForward();
+  await expect(page.locator("[data-print-brief]")).toBeVisible();
+
+  // "/" is always the landing page, with one line that leads back to the same place.
+  await page.goto("/");
+  await expect(page.locator("#hero-heading")).toBeVisible();
+  const line = page.locator("[data-continue]");
+  await expect(line).toContainText(/Continue: Logo for café/);
+  await expect(line).toContainText("My briefs (1)");
+  expect(await fits(page)).toBe(true);
+  await line.getByRole("link", { name: /Continue/ }).click();
+  await expect(page.locator("[data-print-brief]")).toBeVisible();
+  await expect(page).toHaveURL(/&view=brief$/);
+
+  // Back is the landing page again; New brief is a step of its own. Dismissed, the line is gone.
+  await page.goBack();
+  await expect(page.locator("#hero-heading")).toBeVisible();
+  await page.goForward();
+  await expect(page.locator("[data-print-brief]")).toBeVisible();
+  await page.goBack();
+  await line.getByRole("button", { name: "Dismiss" }).click();
+  await expect(line).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("#request")).toBeEnabled();
+  await expect(line).toHaveCount(0);
+
+  // "Try your own" on an example starts afresh; what is typed there survives a refresh, and Back is the example.
+  await page.goto("/?example&notour");
+  await page.getByRole("link", { name: /Try your own/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.locator("#request").fill(REQUEST);
+  await page.reload();
+  await expect(page.locator("#request")).toHaveValue(REQUEST);
+  await page.goBack();
+  await expect(page.locator("[data-readiness]")).toBeVisible();
 });
 
 test("the stages: the current one is marked, the next one opens, and a refresh stays there", async ({ page }) => {
@@ -321,14 +376,74 @@ test("both sides at once: the client's reply reaches the brief beside it", async
   await expect(client.getByRole("button", { name: /Mark/ }).first()).toBeVisible();
 });
 
+test("compact Review: the rail folds, an item opens beside the message, and Escape closes it", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 1024, "phones keep the page in one column, with Selected in it");
+  await page.goto("/?example&notour");
+  const rail = page.locator("[data-stage-rail]");
+  const width = async () => Math.round((await rail.boundingBox())!.width);
+  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await expect(page.locator("[data-readiness]")).toBeVisible();
+
+  // At 1280 px the rail starts as a 56 px strip; every row keeps its name. « or "[" opens and folds it, and a refresh keeps the choice.
+  expect(await width()).toBe(56);
+  await expect(rail.getByRole("button", { name: /^Client reply/ })).toHaveAttribute("title", /Client reply/);
+  await rail.getByRole("button", { name: "Expand the menu" }).click();
+  await expect.poll(width).toBe(180);
+  await page.reload();
+  await expect.poll(width).toBe(180);
+  await page.keyboard.press("[");
+  await expect.poll(width).toBe(56);
+  await page.keyboard.press("[");
+  await expect.poll(width).toBe(180);
+
+  // One bar for the summary, one quiet line for what this is. The next step is the header's button only.
+  expect((await page.locator("[data-readiness]").boundingBox())!.height).toBeLessThanOrEqual(56);
+  await expect(page.locator("[data-brief-note]")).toContainText(/Example · saved AI result · Website · Bakery/);
+  await expect(page.locator("[data-next-step]")).toHaveCount(0);
+
+  // Nothing is selected until something is picked; the panel never covers the message.
+  const panel = page.locator("[data-side-panel]");
+  const message = page.locator("[data-source-panel]");
+  await expect(panel).toHaveCount(0);
+  await message.locator('[data-tone="unclear"]').first().click();
+  await expect(panel).toContainText("Why unclear");
+  await expect.poll(async () => (await message.boundingBox())!.x + (await message.boundingBox())!.width <= (await panel.boundingBox())!.x).toBe(true);
+  expect(await sideways()).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  // The blockers are one click away, and each opens its own entry. Escape closes the list first.
+  await page.locator("[data-blockers]").click();
+  await expect(page.locator("[data-blocker-list]")).toContainText("Budget");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-blocker-list]")).toHaveCount(0);
+  await page.locator("[data-blockers]").click();
+  await page.locator("[data-blocker-list]").getByRole("button", { name: /Budget/ }).click();
+  await expect(panel).toContainText("Why missing");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toHaveCount(0);
+
+  // The language and the ways to send are with the questions.
+  const send = page.locator("#client-questions");
+  await expect(send.getByRole("button", { name: "Hinglish" })).toBeVisible();
+  await expect(send.getByRole("button", { name: "Copy client message" })).toBeVisible();
+
+  // Closed for this brief: it stays closed.
+  await page.getByRole("button", { name: "Hide this line for this brief" }).click();
+  await page.reload();
+  await expect(page.locator("[data-readiness]")).toBeVisible();
+  await expect(page.locator("[data-brief-note]")).toHaveCount(0);
+});
+
 test("the Brief's side panel: what is open, a jump to each decision, and one set of export buttons", async ({ page }) => {
   await page.goto("/?example&notour");
   await tab(page, /^Brief/).click();
   await expect(page.locator("[data-print-brief]")).toBeVisible();
   await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(1);
   const side = page.locator("[data-brief-side]");
-  if (page.viewportSize()!.width < 1280) return expect(side).toHaveCount(0);
-  await expect(side.getByRole("button", { name: "Download PDF" })).toBeVisible();
+  await expect(side).toHaveCount(0);
+  if (page.viewportSize()!.width < 1024) return expect(page.locator("[data-side-toggle]")).toHaveCount(0);
+  await page.locator("[data-side-toggle]").click();
   await side.locator('[data-jump="budget"]').click();
   await expect(page.locator('[data-print-brief] [data-decision="budget"]')).toBeInViewport();
   await side.getByRole("button", { name: "Ask the client" }).click();

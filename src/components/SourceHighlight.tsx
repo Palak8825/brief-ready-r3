@@ -18,6 +18,7 @@ export interface Highlight {
 interface HighlightApi {
   active: Highlight | null;
   toggle: (next: Highlight) => void;
+  clear: () => void;
 }
 
 const HighlightContext = createContext<HighlightApi | null>(null);
@@ -69,7 +70,7 @@ export function SourceProvider({ children, sticky = false, initial = null }: { c
   // Sticky: picking the same item again keeps it selected.
   const toggle = (next: Highlight) => setActive((cur) => (cur?.key === next.key && !sticky ? null : next));
 
-  return <HighlightContext.Provider value={{ active, toggle }}>{children}</HighlightContext.Provider>;
+  return <HighlightContext.Provider value={{ active, toggle, clear: () => setActive(null) }}>{children}</HighlightContext.Provider>;
 }
 
 /** "S2" (or "No source"): outlines the client's words in their message or reply. */

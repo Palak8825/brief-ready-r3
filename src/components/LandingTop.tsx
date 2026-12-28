@@ -45,12 +45,12 @@ export function LandingHeadline() {
 }
 
 /** The page is about to open a brief or a demo, not the landing page. The rules are openingState's (lib/briefs.ts). */
-const HIDE_IF_NOT_LANDING = `try{var q=new URLSearchParams(location.search),s=JSON.parse(localStorage.getItem("briefready:briefs:v4")||"null");if(q.has("brief")||q.has("example")||q.has("demo")||!q.has("new")&&s&&s.currentId){document.getElementById("landing-shell").style.display="none";document.getElementById("brief-shell").style.display="flex"}}catch(e){}`;
+const HIDE_IF_NOT_LANDING = `try{var q=new URLSearchParams(location.search);if(q.has("brief")||q.has("example")||q.has("demo")){document.getElementById("landing-shell").style.display="none";document.getElementById("brief-shell").style.display="flex"}}catch(e){}`;
 
 /**
  * What "/" shows while the app loads: the landing page's own top, in the HTML,
  * so a first visitor on a slow phone reads the headline at once. The script
- * runs before the first paint and hides it from someone returning to a brief.
+ * runs before the first paint and hides it when the address names a brief.
  */
 export function LandingShell() {
   return (

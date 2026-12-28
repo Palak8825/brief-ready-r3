@@ -6,6 +6,7 @@ import { ChatChoice } from "@/components/ChatChoice";
 import { LandingHeader, LandingHeadline } from "@/components/LandingTop";
 import { Faq, PrivacySection, Walkthrough } from "@/components/LandingStory";
 import { Busy, CheckConversation, DEMO_FILES, partName, SourceIcon, useMixedConversation } from "@/components/MixedConversation";
+import { X } from "@/components/icons";
 import { LoadingSteps } from "@/components/LoadingSteps";
 import { NO_DETAILS, NOT_A_REQUEST, soundsLikeWork } from "@/lib/is-request";
 import { StoryTour } from "@/components/StoryTour";
@@ -52,6 +53,8 @@ export function InputScreen({
   notice,
   capWarning = null,
   savedBriefs = 0,
+  last = null,
+  onDismissLast,
 }: {
   text: string;
   onTextChange: (text: string) => void;
@@ -72,6 +75,9 @@ export function InputScreen({
   capWarning?: { title: string; updatedAt: string } | null;
   /** Saved briefs in this browser: "Your briefs (n) →" under the request box when there are any. */
   savedBriefs?: number;
+  /** The brief this browser had open last: "Continue: … →" over the request box. */
+  last?: { title: string; href: string } | null;
+  onDismissLast?: () => void;
 }) {
   const [story, setStory] = useState(false);
   // In the browser, everything below the first screen is drawn right after it, in small steps: a slow phone can already be typed on.
@@ -167,7 +173,23 @@ export function InputScreen({
       <section aria-labelledby="hero-heading" className="mx-auto flex w-full max-w-[1000px] flex-col items-center px-5 pt-10 text-center sm:pt-14">
         <LandingHeadline />
 
-        <div className="mt-8 flex w-full max-w-[720px] flex-col gap-3">
+        <div className={`${last ? "mt-5" : "mt-8"} flex w-full max-w-[720px] flex-col gap-3`}>
+          {last && (
+            <div data-continue className="flex items-center gap-x-3 pl-1 text-left text-sm">
+              <Link href={last.href} prefetch={false} className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-1 font-medium text-ink underline-offset-4 hover:underline pointer-fine:min-h-8">
+                <span className="truncate">
+                  <span className="font-normal text-muted">Continue:</span> {last.title}
+                </span>
+                <span aria-hidden>→</span>
+              </Link>
+              <Link href="/briefs" className="inline-flex min-h-11 items-center whitespace-nowrap text-muted underline-offset-4 hover:text-ink hover:underline pointer-fine:min-h-8">
+                My briefs ({savedBriefs})
+              </Link>
+              <button type="button" aria-label="Dismiss" title="Dismiss" className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-selected hover:text-ink pointer-fine:size-7" onClick={onDismissLast}>
+                <X aria-hidden className="size-4" />
+              </button>
+            </div>
+          )}
           <div id="mixed" className="relative scroll-mt-6 rounded-xl border border-line bg-white p-3.5 text-left shadow-lg focus-within:border-line-strong">
             {dropping && (
               <div data-drop className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink bg-white/95 text-center">
@@ -359,7 +381,7 @@ export function InputScreen({
               Watch the 60-second story
             </button>
           </p>
-          {savedBriefs > 0 && (
+          {savedBriefs > 0 && !last && (
             <Link href="/briefs" className="inline-flex min-h-11 items-center self-center text-sm font-medium text-ink underline-offset-4 hover:underline pointer-fine:min-h-7">
               My briefs ({savedBriefs}) <span aria-hidden className="ml-1">→</span>
             </Link>

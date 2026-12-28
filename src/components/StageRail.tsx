@@ -4,7 +4,9 @@ import { Check, Clock, Lightbulb, MessageCircleQuestionMark } from "@/components
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { View } from "@/components/AppHeader";
 import type { AskState } from "@/components/AskBrief";
-import { card, railGroup, railRow, railTool, railTint as tint } from "@/components/ui-classes";
+import { keysTaken, plainKey } from "@/components/keys";
+import { toggleRail, useRailWidth } from "@/components/rail-width";
+import { card, railCount, railGroup, railRow, railText, railTool, railTint as tint } from "@/components/ui-classes";
 import { WorkspaceNav } from "@/components/WorkspaceNav";
 
 const WIDE = "(min-width: 1024px)";
@@ -55,7 +57,7 @@ const SUGGESTIONS_TITLE = "Suggestions you haven’t used or dismissed";
 
 function Badge({ count, title, strong }: { count: number; title?: string; strong?: boolean }) {
   return (
-    <span data-badge title={title} className={`rounded-full px-1.5 text-[11px] leading-[18px] font-semibold ${strong ? "bg-ink text-white" : "bg-line-strong text-ink"}`}>
+    <span data-badge title={title} className={`rounded-full px-1.5 text-[11px] leading-[18px] font-semibold ${railCount} ${strong ? "bg-ink text-white" : "bg-line-strong text-ink"}`}>
       {count}
     </span>
   );
@@ -85,18 +87,42 @@ interface RailProps extends StagesProps {
 /** Desktop: this brief's four stages down the left, each with its state, then what else belongs to it, then the workspace. Nothing is locked. */
 export function StageRail({ view, status, onView, onSend, onNewBrief, briefCount = 0, onAsk, ask, onHistory, onName }: RailProps) {
   const icon = "mx-1 size-3.5 shrink-0";
+  const mini = useRailWidth() === "strip";
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "[" || !plainKey(e) || keysTaken(document.activeElement)) return;
+      e.preventDefault();
+      toggleRail();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   return (
-    <aside data-stage-rail className="sticky top-[76px] flex max-h-[calc(100dvh-84px)] w-[220px] shrink-0 flex-col gap-2 self-start overflow-y-auto pb-1 [scrollbar-width:thin] print:hidden">
-      <nav aria-label="Stages" className={`${card} p-2`}>
-        <p className={railGroup}>This brief</p>
+    // data-mini: a strip of icons (railText, railCount in ui-classes.ts do the rest).
+    <aside data-stage-rail data-mini={mini || undefined} className="sticky top-[76px] flex max-h-[calc(100dvh-84px)] w-[180px] shrink-0 flex-col gap-2 self-start overflow-y-auto pb-1 [scrollbar-width:thin] data-mini:w-14 data-mini:[scrollbar-width:none] print:hidden">
+      <nav aria-label="Stages" className={`${card} p-1.5 in-data-mini:p-1`}>
+        <div className="flex items-center justify-between in-data-mini:justify-center">
+          <p className={railGroup}>This brief</p>
+          <button
+            type="button"
+            data-rail-toggle
+            aria-expanded={!mini}
+            aria-label={mini ? "Expand the menu" : "Collapse the menu"}
+            title={mini ? "Expand the menu ( [ )" : "Collapse the menu ( [ )"}
+            className="inline-flex size-11 items-center justify-center rounded-lg text-lg leading-none text-muted hover:bg-field hover:text-ink pointer-fine:size-7"
+            onClick={toggleRail}
+          >
+            <span aria-hidden>{mini ? "»" : "«"}</span>
+          </button>
+        </div>
         <ol className="flex flex-col gap-0.5">
           {stagesOf(status).map((s, i) => {
             const here = s.id === view;
             return (
               <li key={s.id}>
-                <button type="button" aria-current={here ? "step" : undefined} data-stage={s.id} data-done={s.done || undefined} data-tour={anchorOf(s.id)} className={`${railRow} ${tint(here, s.done)}`} onClick={() => (s.id === "send" ? onSend() : onView(s.id))}>
+                <button type="button" aria-current={here ? "step" : undefined} data-stage={s.id} data-done={s.done || undefined} data-tour={anchorOf(s.id)} title={s.count !== undefined ? `${s.label} · ${s.countTitle}: ${s.count}` : s.label} className={`${railRow} ${tint(here, s.done)}`} onClick={() => (s.id === "send" ? onSend() : onView(s.id))}>
                   <Mark stage={s} here={here} n={i + 1} />
-                  <span className="flex-1">
+                  <span className={railText}>
                     {s.label}
                     {s.done && <span className="sr-only"> · done</span>}
                   </span>
@@ -108,20 +134,20 @@ export function StageRail({ view, status, onView, onSend, onNewBrief, briefCount
         </ol>
         {/* Tools, not stages: smaller, and no numbers. BriefReady's own ideas (apart from the client's words), questions about this brief, and how it got here. */}
         <div data-tools className="mt-1.5 flex flex-col border-t border-line-soft pt-1.5">
-          <p className="px-2.5 pb-0.5 text-[11px] font-medium text-muted">Tools</p>
-          <button type="button" aria-current={view === "suggestions" ? "step" : undefined} className={`${railTool} ${tint(view === "suggestions")}`} onClick={() => onView("suggestions")}>
+          <p className="px-2 pb-0.5 text-[11px] font-medium text-muted in-data-mini:sr-only">Tools</p>
+          <button type="button" title="Suggestions" aria-current={view === "suggestions" ? "step" : undefined} className={`${railTool} ${tint(view === "suggestions")}`} onClick={() => onView("suggestions")}>
             <Lightbulb aria-hidden className={icon} />
-            <span className="flex-1">Suggestions</span>
+            <span className={railText}>Suggestions</span>
             {status.suggestions > 0 && <Badge count={status.suggestions} title={SUGGESTIONS_TITLE} />}
           </button>
-          <button type="button" data-ask-open aria-expanded={ask === "open"} className={`${railTool} ${tint(false)}`} onClick={onAsk}>
+          <button type="button" title="Ask your brief" data-ask-open aria-expanded={ask === "open"} className={`${railTool} ${tint(false)}`} onClick={onAsk}>
             <MessageCircleQuestionMark aria-hidden className={icon} />
-            {ask === "failed" ? "Couldn’t load. Try again" : "Ask your brief"}
+            <span className={railText}>{ask === "failed" ? "Couldn’t load. Try again" : "Ask your brief"}</span>
           </button>
           {onHistory && (
-            <button type="button" className={`${railTool} ${tint(false)}`} onClick={onHistory}>
+            <button type="button" title="Decision history" className={`${railTool} ${tint(false)}`} onClick={onHistory}>
               <Clock aria-hidden className={icon} />
-              Decision history
+              <span className={railText}>Decision history</span>
             </button>
           )}
         </div>

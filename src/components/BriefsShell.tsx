@@ -26,8 +26,8 @@ export function BriefsFrame({ count = 0, open, onSettingsClosed, children }: { c
           </div>
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-[1440px] items-start gap-5 px-4 pt-3 sm:px-6">
-        <aside data-briefs-rail className="sticky top-[76px] hidden w-[220px] shrink-0 self-start pt-2 lg:block">
+      <div className="mx-auto flex w-full max-w-[1440px] items-start gap-4 px-4 pt-3 sm:px-6">
+        <aside data-briefs-rail className="sticky top-[76px] hidden w-[180px] shrink-0 self-start pt-2 lg:block">
           <WorkspaceNav here briefCount={count} onSettingsClosed={onSettingsClosed} />
           {open && (
             <div className="mt-4 flex flex-col px-2">

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ClipboardCheck, FileText, Plus, ShieldCheck, SlidersHorizontal } from "@/components/icons";
 import { laterPart } from "@/components/later-part";
-import { railGroup, railLink, railTint } from "@/components/ui-classes";
+import { railCount, railGroup, railLink, railText, railTint } from "@/components/ui-classes";
 
 const settingsPart = laterPart(() => import("@/components/SettingsPanel").then((m) => m.SettingsPanel));
 const icon = "mx-1 size-4 shrink-0";
@@ -31,37 +31,38 @@ export function WorkspaceNav({
   const row = `${railLink} ${railTint(false)}`;
   const Panel = settingsPart.Part;
   return (
-    <nav aria-label="Workspace" className="flex flex-col gap-0.5 px-2">
+    <nav aria-label="Workspace" className="flex flex-col gap-0.5 px-1.5 in-data-mini:px-1">
       <p className={railGroup}>Workspace</p>
-      <Link href="/briefs" aria-current={here ? "page" : undefined} className={`${railLink} ${railTint(here)}`}>
+      <Link href="/briefs" title="All briefs" aria-current={here ? "page" : undefined} className={`${railLink} ${railTint(here)}`}>
         <FileText aria-hidden className={icon} />
-        <span className="flex-1">All briefs</span>
-        {briefCount > 0 && <span className="text-sm">{briefCount}</span>}
+        <span className={railText}>All briefs</span>
+        {briefCount > 0 && <span className={`text-sm in-data-mini:rounded-full in-data-mini:bg-line-strong in-data-mini:px-1.5 in-data-mini:text-[11px] in-data-mini:leading-[18px] in-data-mini:font-semibold in-data-mini:text-ink ${railCount}`}>{briefCount}</span>}
       </Link>
       {/* Nothing is lost: the open brief stays under All briefs, so no confirmation. */}
       {onNewBrief ? (
-        <button type="button" className={row} onClick={onNewBrief}>
+        <button type="button" title="New brief" className={row} onClick={onNewBrief}>
           <Plus aria-hidden className={icon} />
-          New brief
+          <span className={railText}>New brief</span>
         </button>
       ) : (
-        <Link href="/?new" className={row}>
+        <Link href="/?new" title="New brief" className={row}>
           <Plus aria-hidden className={icon} />
-          New brief
+          <span className={railText}>New brief</span>
         </Link>
       )}
-      <Link href="/trust" prefetch={false} className={row}>
+      <Link href="/trust" title="Trust report" prefetch={false} className={row}>
         <ShieldCheck aria-hidden className={icon} />
-        Trust report
+        <span className={railText}>Trust report</span>
       </Link>
-      <Link href="/judges" prefetch={false} className={row}>
+      <Link href="/judges" title="For judges" prefetch={false} className={row}>
         <ClipboardCheck aria-hidden className={icon} />
-        For judges
+        <span className={railText}>For judges</span>
       </Link>
       <button
         ref={button}
         type="button"
         aria-haspopup="dialog"
+        title="Settings & backup"
         className={row}
         onClick={() => {
           const show = () => setSettings("open");
@@ -70,7 +71,7 @@ export function WorkspaceNav({
         }}
       >
         <SlidersHorizontal aria-hidden className={icon} />
-        {settings === "failed" ? "Couldn’t load. Try again" : "Settings & backup"}
+        <span className={railText}>{settings === "failed" ? "Couldn’t load. Try again" : "Settings & backup"}</span>
       </button>
       {settings === "open" && (
         <Panel

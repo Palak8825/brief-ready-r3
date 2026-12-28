@@ -172,7 +172,7 @@ export function ReplyScreen({ result, reply }: { result: AnalyzeResponse; reply:
             )
           }
           originalRequest={
-            <section data-original-request aria-labelledby="original-request-heading" className={`${card} flex flex-col gap-2 px-5 py-4`}>
+            <section data-original-request aria-labelledby="original-request-heading" className={`${card} flex flex-col gap-2 px-5 py-4 lg:p-4`}>
               <h2 id="original-request-heading" className={`${monoLabel} text-muted`}>
                 Original request
               </h2>

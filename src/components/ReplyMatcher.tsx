@@ -619,7 +619,7 @@ export function ReplyMatcher({
   const sampleFirst = waitingForReply && !last;
 
   const pasteBox = (
-    <section aria-labelledby={last ? "paste-heading" : "reply-heading"} className={`${card} flex flex-col gap-3 px-5 py-4`}>
+    <section aria-labelledby={last ? "paste-heading" : "reply-heading"} className={`${card} flex flex-col gap-3 px-5 py-4 lg:p-4`}>
       <div className="flex flex-col gap-1">
         <h2 id={last ? "paste-heading" : "reply-heading"} className={last ? `${monoLabel} text-muted` : "flex items-center gap-2 text-lg font-semibold text-ink"}>
           {!last && <Inbox aria-hidden className="size-5 shrink-0 text-muted" />}
@@ -654,7 +654,7 @@ export function ReplyMatcher({
           ref={box}
           // Read from a file: room to check the words.
           rows={media.added.length ? 7 : 3}
-          className="w-full resize-y rounded-[10px] border border-line-strong bg-field p-3 text-[16px] leading-relaxed text-ink placeholder:text-missing disabled:opacity-60"
+          className="w-full resize-y rounded-[10px] border border-line-strong bg-field p-3 text-[16px] leading-relaxed text-ink lg:text-[15px] placeholder:text-missing disabled:opacity-60"
           value={text}
           maxLength={MAX_REPLY_CHARS}
           disabled={loading}
@@ -706,11 +706,11 @@ export function ReplyMatcher({
 
   // Desktop: the client's words on the left, the updates on the right. Phones: reply lines, updates, then the rest.
   return (
-    <div className="grid grid-cols-1 items-start gap-4 roomy:grid-cols-[320px_minmax(0,760px)] roomy:grid-rows-[auto_1fr] roomy:gap-x-5">
+    <div className="grid grid-cols-1 items-start gap-4 lg:gap-3 roomy:grid-cols-[320px_minmax(0,1fr)] roomy:grid-rows-[auto_1fr]">
       {replyLines && <div className="min-w-0 roomy:col-start-1 roomy:row-start-1">{replyLines}</div>}
       <div id="client-reply" className="min-w-0 scroll-mt-4 lg:scroll-mt-20 roomy:col-start-2 roomy:row-span-2 roomy:row-start-1">
         {last ? (
-          <section aria-labelledby="reply-heading" data-tour="reply-updates" className="flex flex-col gap-3.5">
+          <section aria-labelledby="reply-heading" data-tour="reply-updates" className="flex flex-col gap-3.5 lg:gap-3">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex flex-wrap items-baseline gap-x-3">
                 <h2 id="reply-heading" className="text-lg font-semibold text-ink">
@@ -771,7 +771,7 @@ export function ReplyMatcher({
             )}
             {lastRound.length === 0 && <p className="text-[15px] text-body">No answers to open questions were found in this reply.</p>}
             {updates.length > 0 && (
-              <ul className="flex flex-col gap-3.5">
+              <ul className="flex flex-col gap-3.5 lg:gap-3">
                 {updates.map((p) => (
                   <ProposalCard key={p.id} p={p} effective={effective} replies={replies} onAction={onAction} />
                 ))}
@@ -873,7 +873,7 @@ export function ReplyMatcher({
           {pending > 0 ? `${pending} proposed ${pending === 1 ? "update" : "updates"} waiting` : ""}
         </span>
       </div>
-      <div className="flex min-w-0 flex-col gap-4 roomy:col-start-1">
+      <div className="flex min-w-0 flex-col gap-4 lg:gap-3 roomy:col-start-1">
         {originalRequest}
         {last && pasteBox}
       </div>

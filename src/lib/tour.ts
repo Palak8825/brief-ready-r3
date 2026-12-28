@@ -132,7 +132,7 @@ export function tourSteps({ isExample, confirmedSentenceId }: { isExample: boole
       anchor: "legend",
       title: "What the highlights mean",
       description:
-        "Green = Confirmed, said clearly. Amber = Unclear, vague or hedged. Red = Out of scope, ruled out. Grey = Missing, needed but never mentioned: one line in the list.",
+        "Green = Confirmed, said clearly. Amber = Unclear, vague or hedged. Blue = Later, agreed for a later phase. Red = Out of scope, ruled out. Grey = Missing, needed but never mentioned: one line in the list.",
     },
     {
       anchor: "confirmed-row",

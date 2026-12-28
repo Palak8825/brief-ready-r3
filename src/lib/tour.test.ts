@@ -127,7 +127,7 @@ describe("tour steps", () => {
     expect(steps.map((s) => s.description)).toEqual([
       "Decisions clear enough to build from, out of all this project needs. The pills beside it count each status.",
       "The client’s words are highlighted by status. Click any item to see its exact words outlined; click highlighted words to open their item.",
-      "Green = Confirmed, said clearly. Amber = Unclear, vague or hedged. Red = Out of scope, ruled out. Grey = Missing, needed but never mentioned: one line in the list.",
+      "Green = Confirmed, said clearly. Amber = Unclear, vague or hedged. Blue = Later, agreed for a later phase. Red = Out of scope, ruled out. Grey = Missing, needed but never mentioned: one line in the list.",
       "Each row quotes the client’s exact words and names its sentence, here S2. Click the row to outline those words in the message and see its details.",
       "A question for each gap, under Send to client. Tick the ones you want, then press Copy client message.",
       "When the client answers, open this tab and paste the reply. BriefReady proposes updates; nothing changes until you accept.",
