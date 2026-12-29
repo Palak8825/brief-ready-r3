@@ -228,6 +228,7 @@ function Toolbar({ extra, wide, confirmation, agreed, markdown, title, onMatchRe
       ref={shareButton}
       type="button"
       data-share-start
+      data-tour="brief-share"
       className={agreed ? btnSecondary : btnPrimary}
       title="Your client marks each item correct or to be changed. No account needed."
       // Never shared from this browser before: ask for the name first.
@@ -251,8 +252,7 @@ function Toolbar({ extra, wide, confirmation, agreed, markdown, title, onMatchRe
   );
   const buttons = (
     <>
-      {/* The Brief tour's last step: every way of getting it out, together. */}
-      <div data-tour="brief-send" className={`flex flex-wrap items-center gap-2 self-start ${wide ? "" : "sm:self-end"}`}>
+      <div data-brief-send className={`flex flex-wrap items-center gap-2 self-start ${wide ? "" : "sm:self-end"}`}>
         {agreed ? <MainAction>{pdf}</MainAction> : shareLink && <MainAction>{shareLink}</MainAction>}
         {agreed && shareLink}
         <span title={BRIEF_COPY_HINT}>

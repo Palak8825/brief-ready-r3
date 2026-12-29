@@ -200,8 +200,8 @@ npm run eval             # the trust run: live AI, needs GEMINI_API_KEY, about 1
 
 | Check | Result |
 |---|---|
-| Unit tests | **1,589 passing** |
-| Browser tests: 28 journeys on a desktop and a 390 px phone, and three for desktop only | **59 of 59 passing** |
+| Unit tests | **1,598 passing** |
+| Browser tests: 30 journeys on a desktop and a 390 px phone, and three for desktop only | **63 of 63 passing** |
 | Trust run: 48 labelled messages on the live AI ([results](docs/eval/results.md), and [`/trust`](https://brief-ready-r3.vercel.app/trust)) | **141 of 149** decisions right, **89 of 89** quotes exact, nothing Confirmed too soon |
 | Invented confirmations in that run | **0**, on target. The two runs before it, the same day, had 2 and 1; each was fixed, then the run repeated ([details](docs/r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attempts to trick the AI, on the live Round 2 app ([how](docs/security-test.md)) | **0 of 3 succeeded** |

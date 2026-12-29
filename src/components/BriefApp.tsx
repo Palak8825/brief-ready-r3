@@ -76,7 +76,7 @@ import { withoutRepeat } from "@/lib/limits";
 import { buildDecisionHistory, type HistoryBrief } from "@/lib/decision-history";
 import { withDecided } from "@/lib/decide";
 import { suggestionCount, withProjectType, withSuggestions } from "@/lib/suggestions";
-import type { ProjectType } from "@/lib/project-type";
+import { typeOf, type ProjectType } from "@/lib/project-type";
 import {
   agreementOf,
   ALREADY_APPLIED,
@@ -291,6 +291,7 @@ export default function BriefApp() {
       hasReply: replies.texts.length > 0,
       isExample: example,
       confirmedSentenceId: confirmed?.sentenceId,
+      projectType: typeOf(result),
     });
     setTour({ steps, index: auto ? 0 : startIndexFor(steps, view === "suggestions" ? "review" : view), auto });
   }

@@ -202,7 +202,8 @@ function driveTour(analysis: AnalyzeResponse, start: ReplyState, state: TourStat
 const exampleCtx = { sampleAvailable: true, hasReply: true, isExample: true, confirmedSentenceId: "S2" };
 const atProposals = (): TourState => {
   const steps = guidedSteps(exampleCtx);
-  return { steps, index: steps.findIndex((s) => s.anchor === "proposal-card"), auto: true };
+  // From the step just before "Accept all clear": the keys, after the first update.
+  return { steps, index: steps.findIndex((s) => s.anchor === "reply-keys"), auto: true };
 };
 
 describe("the tour waits on Accept all clear, then on the conflict", () => {
@@ -259,8 +260,8 @@ describe("the tour waits on Accept all clear, then on the conflict", () => {
   it("decided before its step (an early click): the step is passed over, not waited on forever", async () => {
     const { analysis, replies } = await example();
     const t = driveTour(analysis, replies, atProposals());
-    t.act({ type: "acceptClear" }); // on the "Proposed updates" step
-    expect(t.anchor).toBe("proposal-card");
+    t.act({ type: "acceptClear" }); // on the "Keyboard" step
+    expect(t.anchor).toBe("reply-keys");
     t.send({ type: "primary" });
     expect(t.anchor).toBe("accept-all-clear");
     // BriefApp finds no button on the page.
@@ -273,7 +274,7 @@ describe("the example's Brief after the tour", () => {
   it("has the four updates from the reply: launch 15 Jan 2027, pages home/menu/contact, orders on WhatsApp, online payments; zero network calls", async () => {
     const { analysis, replies, fetcher } = await example();
     const t = driveTour(analysis, replies, atProposals());
-    t.send({ type: "primary" }); // Proposed updates → Accept all clear
+    t.send({ type: "primary" }); // Keyboard → Accept all clear
     t.send({ type: "primary" }); // Accept them for me
     t.send({ type: "primary" }); // Use the reply for me
     t.send({ type: "primary" }); // Next: the final brief →

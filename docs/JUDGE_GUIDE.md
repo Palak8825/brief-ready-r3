@@ -6,7 +6,7 @@ No account, no key, nothing to install. The demos below open saved results, mark
 
 | Time | Open | Do | What to notice |
 |---|---|---|---|
-| 0:00 | Landing page | **Watch the 60-second story** | The whole path, with no live AI |
+| 0:00 | Landing page | **Watch the 60-second story** | It plays by itself, with no live AI. Pause it, or press Next to go at your own speed |
 | 1:00 | **For judges** → 1 | **Open Meera's conversation**, then **Analyze** | A Hinglish voice note and three screenshots become one conversation. Payment is cash on delivery, because the later message replaced the earlier one |
 | 1:40 | **Back to chapter 1**, then **Next chapter** → **Open Meera's brief** | Look at the checklist, the questions and the Suggestions | It knows this is a bakery website. Suggestions are marked as not from the client, and nothing already settled is asked again |
 | 2:00 | **Next chapter** (3): Meera's phone beside your brief | Change Launch date, mark the rest correct, type a name, send. Then accept it and open Brief | No account. The reply arrives by itself and changes nothing until you accept it. The brief then reads "Agreed", with the name and the date |

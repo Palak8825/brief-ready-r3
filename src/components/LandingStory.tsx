@@ -16,7 +16,7 @@ export function bakeryStory(): ExampleStory | null {
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 /** Whether the walkthrough may play by itself: never on the server, without JS or with reduced motion. */
-function useMotion(): boolean {
+export function useMotion(): boolean {
   return useSyncExternalStore(
     (changed) => {
       const media = window.matchMedia(REDUCED);

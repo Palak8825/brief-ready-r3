@@ -105,7 +105,9 @@ describe("Decision history on the Brief tab", () => {
     const { props, state } = decidedExample();
     const html = render({ ...props, history: buildDecisionHistory(TIMES, state) });
     const anchors = guidedSteps({ sampleAvailable: true, hasReply: true, isExample: true }).filter((s) => s.tab === "brief").map((s) => s.anchor);
-    expect(anchors).toEqual(["brief-summary", "brief-decisions", "brief-deliverables", "brief-questions", "brief-send"]);
+    // The last step is the Share button, in the header while the app runs: the browser test finds it there.
+    expect(anchors.pop()).toBe("brief-share");
+    expect(anchors).toEqual(["brief-summary", "brief-decisions", "brief-deliverables", "brief-questions"]);
     for (const anchor of anchors) expect(html.match(new RegExp(`data-tour="${anchor}"`, "g")), anchor).toHaveLength(1);
     expect(sectionOf(html)).not.toContain("data-tour");
   });

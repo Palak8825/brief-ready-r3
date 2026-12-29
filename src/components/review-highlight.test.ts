@@ -106,15 +106,18 @@ describe("Review layout", () => {
   });
 });
 
+/** In the header and the rail, not on the Review screen itself: the browser test finds them. */
+const AROUND = ["checklist", "tools"];
+
 describe("guided tour anchors on the Review tab", () => {
   it("every Review step of both tours finds its element", () => {
     const html = review();
     const has = (anchor: string) => html.includes(`data-tour="${anchor}"`);
     const confirmed = example.items.find((i) => i.status === "Confirmed" && i.offsets)!;
-    const auto = tourSteps({ isExample: true, confirmedSentenceId: confirmed.sentenceId }).filter((s) => !s.anchor.startsWith("tab-"));
+    const auto = tourSteps({ isExample: true, confirmedSentenceId: confirmed.sentenceId }).filter((s) => !s.anchor.startsWith("tab-") && !AROUND.includes(s.anchor));
     for (const s of auto) expect(has(s.anchor), tourSelector(s.anchor)).toBe(true);
     const guided = guidedSteps({ sampleAvailable: true, hasReply: false, isExample: true, confirmedSentenceId: confirmed.sentenceId }).filter(
-      (s) => s.tab === "review" && !s.anchor.startsWith("tab-"),
+      (s) => s.tab === "review" && !s.anchor.startsWith("tab-") && !AROUND.includes(s.anchor),
     );
     expect(guided.length).toBeGreaterThan(0);
     for (const s of guided) expect(has(s.anchor), tourSelector(s.anchor)).toBe(true);

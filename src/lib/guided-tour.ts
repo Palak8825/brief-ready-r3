@@ -1,3 +1,4 @@
+import type { ProjectType } from "./project-type";
 import { tourSteps, type TourStep } from "./tour";
 
 /**
@@ -46,6 +47,8 @@ export interface TourContext {
   hasReply: boolean;
   isExample: boolean;
   confirmedSentenceId?: string;
+  /** The checklist in use: named in its step. */
+  projectType?: ProjectType;
 }
 
 export const NEXT_TO_REPLY = "Next: the client replies. Let’s see how BriefReady handles that →";
@@ -57,7 +60,7 @@ const next = { kind: "next" } as const;
 
 /** Review: the existing steps; the last one moves to the Client reply tab. */
 function reviewPart(ctx: TourContext): GuidedStep[] {
-  const steps = tourSteps({ isExample: ctx.isExample, confirmedSentenceId: ctx.confirmedSentenceId });
+  const steps = tourSteps({ isExample: ctx.isExample, confirmedSentenceId: ctx.confirmedSentenceId, projectType: ctx.projectType });
   return steps.map((s, i) =>
     i === steps.length - 1
       ? {
@@ -118,6 +121,15 @@ function replyPart(ctx: TourContext): GuidedStep[] {
       action: next,
     },
     {
+      // With a mouse and a keyboard only: elsewhere the bar isn't there, and the step is passed over.
+      anchor: "reply-keys",
+      title: "Keyboard",
+      description: "J/K move, A accept, R reject, U undo.",
+      placement: { side: "top", align: "start" },
+      tab: "reply",
+      action: next,
+    },
+    {
       anchor: "accept-all-clear",
       title: "Accept all clear",
       description: "Accept the clear answers in one click.",
@@ -144,7 +156,7 @@ function replyPart(ctx: TourContext): GuidedStep[] {
   ];
 }
 
-/** Brief: the document, top to bottom, then Copy/download; the last step offers their own request, or Close. */
+/** Brief: the document, top to bottom, then Share for confirmation; the last step offers their own request, or Close. */
 function briefPart(): GuidedStep[] {
   return [
     {
@@ -176,9 +188,10 @@ function briefPart(): GuidedStep[] {
       action: next,
     },
     {
-      anchor: "brief-send",
-      title: "Share, Copy, PDF or .md",
-      description: "Send the client a link to confirm, or copy and download the whole brief. Your additions stay marked as yours.",
+      anchor: "brief-share",
+      title: "Client sign-off",
+      description:
+        "Send the client a link. They see each point beside their own words, mark it Correct or Change, and their reply comes back here by itself. Copy, PDF and .md are at the top of the brief.",
       floating: true,
       tab: "brief",
       action: { kind: "finish", label: FINISH_LABEL, href: FINISH_HREF, closeLabel: "Close" },

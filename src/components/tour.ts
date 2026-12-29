@@ -100,12 +100,17 @@ let quiet = false;
  * isn't on the page.
  */
 export function showTourStep(step: TourStep, buttons: StepButtons): boolean {
-  const floating = !step.anchor || document.querySelector(tourSelector(step.anchor)) === null;
+  // On the page but not drawn (the keys bar on a touch screen) is the same as not there.
+  const element = step.anchor ? document.querySelector(tourSelector(step.anchor)) : null;
+  const floating = !element || element.getClientRects().length === 0;
   if (floating && !step.floating) return false;
   hideTourStep();
   const shown = floating ? { ...step, anchor: "" } : step;
+  // Taller than the room beside a popover: driver.js would lay it over the element's foot.
+  const corner = !!step.corner && !floating && !narrow() && element!.getBoundingClientRect().height > window.innerHeight - 320;
   const tour = driver({
     ...baseConfig(),
+    ...(corner && { popoverClass: "br-tour br-tour-corner" }),
     steps: [toDriveStep(shown)],
     showProgress: false,
     showButtons: ["close"],

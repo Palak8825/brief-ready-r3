@@ -56,7 +56,7 @@ export function ReplyKeys({ pending }: { pending: number }) {
   if (pending === 0 && !help) return null;
   const kbd = "rounded border border-line-strong bg-field px-1.5 text-xs font-semibold text-ink";
   return (
-    <div data-reply-keys className="sticky bottom-4 z-20 hidden self-start rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] text-body shadow-lg lg:pointer-fine:block print:hidden">
+    <div data-reply-keys data-tour="reply-keys" className="sticky bottom-4 z-20 hidden self-start rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] text-body shadow-lg lg:pointer-fine:block print:hidden">
       {help ? (
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 py-1">
           {KEYS.map(([k, what]) => (

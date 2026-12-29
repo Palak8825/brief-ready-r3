@@ -133,7 +133,7 @@ export function StageRail({ view, status, onView, onSend, onNewBrief, briefCount
           })}
         </ol>
         {/* Tools, not stages: smaller, and no numbers. BriefReady's own ideas (apart from the client's words), questions about this brief, and how it got here. */}
-        <div data-tools className="mt-1.5 flex flex-col border-t border-line-soft pt-1.5">
+        <div data-tools data-tour="tools" className="mt-1.5 flex flex-col border-t border-line-soft pt-1.5">
           <p className="px-2 pb-0.5 text-[11px] font-medium text-muted in-data-mini:sr-only">Tools</p>
           <button type="button" title="Suggestions" aria-current={view === "suggestions" ? "step" : undefined} className={`${railTool} ${tint(view === "suggestions")}`} onClick={() => onView("suggestions")}>
             <Lightbulb aria-hidden className={icon} />
