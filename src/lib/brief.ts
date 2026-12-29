@@ -3,7 +3,7 @@ import { settleContent } from "./content-parts";
 import { normaliseMessage } from "./conversation";
 import { ruledOutLabel } from "./copy";
 import { buildChecklist, type ChecklistRow, type Ratio } from "./checklist";
-import { asksYou, betweenYou } from "./clause";
+import { asksYou, betweenYou, DELEGATION } from "./clause";
 import { buildQuestions, type Question } from "./questions";
 import { projectDecision } from "./project-decisions";
 import { suggestedValue } from "./suggestions";
@@ -76,7 +76,10 @@ export function verifyVagueTerms(terms: readonly VagueTerm[], sentences: readonl
     const sentence = sentences.find((s) => s.id === t.sentenceId);
     if (!sentence || isFreelancerLine(sentence)) return false;
     const term = normalise(t.term).text.trim().toLowerCase();
-    return term.length > 0 && normalise(sentence.text).text.toLowerCase().includes(term);
+    // "u decide": the choice left to you, which the wording checks record. Not a word to ask the client about.
+    const text = normalise(sentence.text).text.toLowerCase();
+    const handed = [...text.matchAll(new RegExp(DELEGATION.source, "gi"))].some((m) => m[0].includes(term) || !/\p{L}/u.test(term.replace(m[0], "")));
+    return term.length > 0 && !handed && text.includes(term);
   });
 }
 

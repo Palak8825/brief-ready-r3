@@ -552,6 +552,9 @@ function questionFor(
   if (decision === "order_handling") {
     return { ...base, kind: "order_handling", priority: "High", text: orderHandlingQuestion(rows, items) };
   }
+  // "Around 30k", never called the budget: their amount is checked, not asked for as if they hadn't said one.
+  const amount = decision === "budget" && positive.find((i) => i.status === "Unclear" && /\d/.test(i.quote) && i.reasons.includes("model marked tentative, no supporting wording"));
+  if (amount) return { ...base, kind: "budget", priority: "High", text: `You said “${amount.quote}”. Is that your budget for this project?`, itemIds: [amount.id] };
   // The model flagged it but no wording says why: ask whether it is wanted, never echo the quote back.
   const flagged = positive.find((i) => i.reasons.some((r) => /^model marked [a-z_]+, no supporting wording$/.test(r)));
   if (flagged && OPTIONAL_DECISIONS.has(decision)) {

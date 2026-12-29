@@ -3,7 +3,7 @@ import { loadDraft, looksLikeAnalysis, looksLikeEdits, looksLikeReplies, without
 import { isExampleRequest } from "./example";
 import { withDecided } from "./decide";
 import { EMPTY_REPLIES, withReplies, type ReplyState } from "./reply";
-import { UNTITLED } from "./brief-title";
+import { firstTitle } from "./brief-title";
 import type { AnalyzeResponse } from "./types";
 import type { ConfirmationState } from "./confirmation";
 
@@ -74,8 +74,7 @@ export function newBriefId(): string {
 /** The title a new brief gets: the example's fixed title, else the project's name from the analysis. */
 export function defaultTitle(request: string, analysis: AnalyzeResponse): string {
   if (isExampleRequest(request)) return EXAMPLE_TITLE;
-  const name = projectName(buildBriefDoc(analysis, EMPTY_EDITS));
-  return name === "Untitled project" ? UNTITLED : name;
+  return firstTitle(analysis, buildBriefDoc(analysis, EMPTY_EDITS));
 }
 
 function parseBrief(v: unknown): SavedBrief | null {

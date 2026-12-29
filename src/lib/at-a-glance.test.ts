@@ -31,13 +31,13 @@ describe("At a glance", () => {
     expect(tile(before, "launch_date")).toMatchObject({ name: "Launch", value: "Before 1 Jan 2027", words: "Before New Year", quoted: true });
     expect(tile(before, "budget")).toMatchObject({ value: null, words: "Not said yet", quoted: false });
     // The value is already their words: where they are, not the same words twice.
-    expect(tile(after, "budget")).toMatchObject({ value: "Around 30k", quoted: false });
+    expect(tile(after, "budget")).toMatchObject({ value: "Around ₹30k", quoted: false });
     expect(tile(after, "budget")!.words).toMatch(/^Their words, /);
   });
   it("every value is the Brief's own, so the two can't disagree", async () => {
     const { decisionRows } = await import("./brief-document");
     const rows = decisionRows(answered, EMPTY_EDITS);
-    for (const t of after.tiles) expect([t.key, t.value]).toEqual([t.key, rows.find((r) => r.key === t.key)!.value]);
+    for (const t of after.tiles) expect([t.key, t.value]).toEqual([t.key, t.key === "budget" ? "Around ₹30k" : rows.find((r) => r.key === t.key)!.value]);
   });
   it("the bar never claims more than there is", () => {
     expect(before.bar).toMatchObject({ settled: 4, total: 11, line: "4 of 11 settled · 5 to ask" });

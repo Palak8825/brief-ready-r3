@@ -300,7 +300,7 @@ export function shiftSpans(spans: readonly Span[], by: number): Span[] {
 }
 
 /** How customers pay: cash, card, UPI, online, … */
-const PAYMENT_METHOD =
+export const PAYMENT_METHOD =
   /\b(?:cash|cards?|credit|debit|upi|online|net\s*banking|bank\s+transfer|paypal|stripe|razorpay|gpay|google\s+pay|apple\s+pay|paytm|phonepe|wallets?|cheques?|checks?|cod|invoice)\b/i;
 export const PAYMENT_METHOD_MISSING = "payment method not stated";
 
@@ -539,6 +539,11 @@ export function correctionMarker(sentence: string): string | null {
   return CORRECTION_MARKER.exec(sentence)?.[0] ?? null;
 }
 
+/** "Actually, let's start with COD": the cue in the item's own words counts even when "actually" comes before it. */
+function replacingCue(clause: string | null): string | null {
+  return [...(clause ?? "").matchAll(new RegExp(CORRECTION_MARKER.source, "gi"))].map((m) => m[0]).find((w) => REPLACING_MARKER.test(w.replace(/\s+/g, " "))) ?? null;
+}
+
 /** "Actually, delivery too", "we also want cards": adds an option, never replaces one. */
 const ADDITIVE = /\b(?:too|also|as\s+well|in\s+addition|additionally|both)\b/i;
 
@@ -609,7 +614,7 @@ function applyCorrections(items: BriefItem[], sentences: readonly Sentence[]): v
     for (const earlier of items) {
       if (!live(earlier) || earlier.decision !== later.decision) continue;
       if ((position.get(earlier.sentenceId) ?? 0) >= (position.get(later.sentenceId) ?? 0)) continue;
-      if (!disagree(earlier, later, marker)) continue;
+      if (!disagree(earlier, later, replacingCue(later.clause) ?? marker)) continue;
       // "4 pages", then "Let's start with Home and Shop": a count and the first names in it, both true.
       if (countAndNames(earlier, later) || countAndNames(later, earlier)) continue;
       if (later.decision === "other" && !sameTopic(earlier, later) && !replacesLastLine(earlier, later, marker)) continue;

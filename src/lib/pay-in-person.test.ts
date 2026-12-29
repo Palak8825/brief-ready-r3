@@ -67,6 +67,6 @@ describe("paying in person says how customers pay, as cash on delivery does", ()
     const d = buildBriefDocument({ title: "T", date: DAY, analysis: a, doc: buildBriefDoc(a, EMPTY_EDITS), edits: EMPTY_EDITS, replies: { texts: [], sentences: [] } });
     expect(d.summary.text).toContain("Budget: 25k.");
     expect(d.summary.text).not.toMatch(/budget: budget/i);
-    expect(atAGlance(a, EMPTY_EDITS, 0).tiles.find((t) => t.key === "budget")?.value).toBe("25k");
+    expect(atAGlance(a, EMPTY_EDITS, 0).tiles.find((t) => t.key === "budget")?.value).toBe("₹25k");
   });
 });

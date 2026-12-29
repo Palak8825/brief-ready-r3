@@ -158,6 +158,8 @@ export const DELEGATION =
       String.raw`\b(?:aap|ap|tum|tu)\s+(?:(?:hi|khud|log)\s+)*(?:dekh\s*(?:lo|lijiye|lena|lijiyega|le)|(?:decide|choose|select|suggest|tay)(?:\s+(?:kar\s*(?:o|do|lo|na|lena|dena|lijiye|dijiye)|karo|kariye|kijiye))?)\b`,
       String.raw`\bdekh\s+(?:lo|lijiye)\s+(?:aap|ap|tum)\b`,
       String.raw`\b(?:jo|jaisa|jaise)\s+(?:bhi\s+)?(?:aap|ap|tum|tumhe|aapko|apko|tumko)\s+(?:(?:ko|bhi)\s+)*(?:(?:theek|thik|sahi|accha|achha|acha|best)\s+(?:lage|laga|samjho|samjhe)|chaho|chahe|kaho|samjho)\b`,
+      // "Jo theek lage", with nobody named: said to you.
+      String.raw`\bjo\s+(?:bhi\s+)?(?:theek|thik|sahi|accha|achha|acha|best)\s+(?:lage|laga)\b`,
       String.raw`\b(?:aapki|apki|tumhari|aap\s+ki)\s+marzi\b`,
       String.raw`\b(?:aap|ap|tum)\s+(?:pe|par)\s+(?:chh?od|hai)\w*\b`,
     ].join("|"),

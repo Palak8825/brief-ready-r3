@@ -1,9 +1,11 @@
+import { amountsIn } from "./amounts";
 import type { BriefEdits } from "./brief-doc";
 import { decisionRows, rowValueShown, type DecisionKey, type DecisionRow } from "./brief-document";
 import { sourceLabel } from "./conversation";
 import { hiddenContactCount, hiddenContacts } from "./contact-mask";
 import { typeDecisionName, typeOf, type ProjectType } from "./project-type";
 import type { Decision } from "./schema";
+import { upperFirst } from "./shown-value";
 import { parkedKind } from "./status";
 import type { AnalyzeResponse } from "./types";
 
@@ -63,13 +65,20 @@ function sourcesOf(analysis: Pick<AnalyzeResponse, "sentences">): SourceChip[] {
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+const CURRENCY = /[₹$€£]|\b(?:rs|inr|rupees?|rupaye?|usd|dollars?|eur|euros?|gbp|pounds?|aed|dirhams?)\b/i;
+/** "around 30k" → "Around ₹30k", "8000" → "₹8,000": an amount the client gave without a currency is in rupees. A value you typed stays as typed. */
+function rupees(value: string): string {
+  const at = CURRENCY.test(value) ? undefined : amountsIn(value).find((a) => /\d/.test(value[a.start]));
+  return at ? upperFirst(`${value.slice(0, at.start)}₹${value.slice(at.start)}`).replace(/\b\d{4,7}\b/g, (n) => Number(n).toLocaleString("en-IN")) : value;
+}
+
 function tileOf(row: DecisionRow, analysis: AnalyzeResponse, sentences: Parameters<typeof sourceLabel>[0]): FactTile {
   const items = (analysis.checklist.find((r) => r.decision === row.key)?.itemIds ?? []).flatMap((id) => analysis.items.find((i) => i.id === id) ?? []);
   const later = row.status === "Unclear" && items.length > 0 && items.every((i) => parkedKind(i));
   const state: TileState = row.status === "Missing" ? "missing" : row.status === "Unclear" ? (later ? "later" : "unclear") : "settled";
   const said = row.quote ?? row.clientSaid[0] ?? (state === "settled" ? null : (items.at(-1)?.quote ?? null));
   const value = rowValueShown(row) ?? (state === "missing" ? null : said);
-  const base = { key: row.key, name: typeDecisionName(row.key as Decision, typeOf(analysis)) ?? SHORT[row.key] ?? row.name, state, value };
+  const base = { key: row.key, name: typeDecisionName(row.key as Decision, typeOf(analysis)) ?? SHORT[row.key] ?? row.name, state, value: value && row.key === "budget" && !/by you$/.test(row.status) ? rupees(value) : value };
   if (state === "missing") return { ...base, words: "Not said yet", quoted: false };
   if (said && !(value && same(said, value))) return { ...base, words: said, quoted: true };
   const from = row.sources[0] ?? items.at(-1)?.sentenceId;
