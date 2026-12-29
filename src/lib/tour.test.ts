@@ -79,7 +79,7 @@ describe("guided tour: starts by itself once per browser", () => {
   it("replay from the header doesn't depend on the stored outcome: all steps are there after a skip", () => {
     const s = memory();
     recordTourOutcome(s, "skipped");
-    expect(presentSteps(tourSteps({ isExample: false }), () => true)).toHaveLength(6);
+    expect(presentSteps(tourSteps({ isExample: false }), () => true)).toHaveLength(8);
   });
 });
 
@@ -120,16 +120,18 @@ describe("skipping the tour at any step ends every automatic overlay, across rel
 });
 
 describe("tour steps", () => {
-  it("six steps top down: scores, source, legend (beside the message), first Confirmed row, questions, then 'Next: the Client reply tab'", () => {
+  it("eight steps top down: scores, checklist, source, legend (beside the message), first Confirmed row, questions, tools, then 'Next: the Client reply tab'", () => {
     const steps = tourSteps({ isExample: false, confirmedSentenceId: "S2" });
-    expect(steps.map((s) => s.anchor)).toEqual(["scores", "source", "legend", "confirmed-row", "questions", "tab-reply"]);
-    expect(steps[5].title).toBe("Next: the Client reply tab");
+    expect(steps.map((s) => s.anchor)).toEqual(["scores", "checklist", "source", "legend", "confirmed-row", "questions", "tools", "tab-reply"]);
+    expect(steps[7].title).toBe("Next: the Client reply tab");
     expect(steps.map((s) => s.description)).toEqual([
       "Decisions clear enough to build from, out of all this project needs. The pills beside it count each status.",
+      "BriefReady picked the website checklist. Change it to Mobile app or Logo and the questions change; the client’s words don’t.",
       "The client’s words are highlighted by status. Click any item to see its exact words outlined; click highlighted words to open their item.",
       "Green = Confirmed, said clearly. Amber = Unclear, vague or hedged. Blue = Later, agreed for a later phase. Red = Out of scope, ruled out. Grey = Missing, needed but never mentioned: one line in the list.",
       "Each row quotes the client’s exact words and names its sentence, here S2. Click the row to outline those words in the message and see its details.",
       "A question for each gap, under Send to client. Tick the ones you want, then press Copy client message.",
+      "Suggestions: ideas for this kind of business, never shown as the client’s words. Ask your brief: ask what the client said about anything. Decision history: every change, with its source.",
       "When the client answers, open this tab and paste the reply. BriefReady proposes updates; nothing changes until you accept.",
     ]);
     expect(tourSelector("legend")).toBe('[data-tour="legend"]');
@@ -137,8 +139,8 @@ describe("tour steps", () => {
 
   it("names the real sentence of the first Confirmed item, and invites the sample reply on the example", () => {
     const steps = tourSteps({ isExample: true, confirmedSentenceId: "S4" });
-    expect(steps[3].description).toContain("names its sentence, here S4.");
-    expect(steps[5].description).toMatch(/nothing changes until you accept\. Try the sample reply there\.$/);
+    expect(steps[4].description).toContain("names its sentence, here S4.");
+    expect(steps[7].description).toMatch(/nothing changes until you accept\. Try the sample reply there\.$/);
   });
 
   it("a step whose anchor is missing is skipped silently (e.g. no Confirmed items)", () => {

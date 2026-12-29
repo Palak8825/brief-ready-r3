@@ -188,6 +188,10 @@ body {
   font-family: var(--font-sans);
   box-shadow: 0 8px 24px rgba(13, 13, 13, 0.18);
 }
+/* In the element's own top right corner, under the header: its buttons stay in sight. */
+.driver-popover.br-tour-corner {
+  inset: 128px max(40px, calc((100vw - 1440px) / 2 + 40px)) auto auto !important;
+}
 .driver-popover.br-tour .driver-popover-title {
   font-family: var(--font-display);
   font-size: 17px;

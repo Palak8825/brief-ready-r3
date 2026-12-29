@@ -1,3 +1,5 @@
+import type { ProjectType } from "./project-type";
+
 /**
  * The first-visit tour and one-time hints: what they say, where they point,
  * and what is remembered in localStorage. Pure; the driver.js adapter is in
@@ -104,24 +106,38 @@ export interface TourStep {
   /** Shown centred, without a highlight, when its element isn't on the page (e.g. before any reply). */
   floating?: boolean;
   /** Where the popover sits beside its element (desktop); phones always use below, centred. */
+  /** When its element fills a wide screen, the popover sits in its empty top right corner, never over the buttons at its foot. */
+  corner?: boolean;
   placement?: { side: "top" | "bottom" | "left" | "right"; align: "start" | "center" | "end" };
 }
+
+const CHECKLIST: Record<ProjectType, { name: string; others: string }> = {
+  website: { name: "website", others: "Mobile app or Logo" },
+  mobile_app: { name: "mobile app", others: "Website or Logo" },
+  logo: { name: "logo", others: "Website or Mobile app" },
+};
 
 export const tourSelector = (anchor: string) => `[data-tour="${anchor}"]`;
 
 /**
- * The six Review steps for its layout: the count, the highlighted client
- * message, the count pills beside it, the first Confirmed row (naming its
- * real sentence), Send to client, then the Client reply tab (inviting the
- * sample reply on the example).
+ * The eight Review steps for its layout: the count, the checklist, the
+ * highlighted client message, the count pills beside it, the first Confirmed
+ * row (naming its real sentence), Send to client, the Tools in the rail (wide
+ * screens), then the Client reply tab (inviting the sample reply on the example).
  */
-export function tourSteps({ isExample, confirmedSentenceId }: { isExample: boolean; confirmedSentenceId?: string }): TourStep[] {
+export function tourSteps({ isExample, confirmedSentenceId, projectType = "website" }: { isExample: boolean; confirmedSentenceId?: string; projectType?: ProjectType }): TourStep[] {
   const chip = confirmedSentenceId ?? "S2";
   return [
     {
       anchor: "scores",
       title: "How much is settled",
       description: "Decisions clear enough to build from, out of all this project needs. The pills beside it count each status.",
+    },
+    {
+      anchor: "checklist",
+      title: "Project checklist",
+      // "Picked the website checklist" for a website; the same words with its own name for an app or a logo.
+      description: `BriefReady picked the ${CHECKLIST[projectType].name} checklist. Change it to ${CHECKLIST[projectType].others} and the questions change; the client’s words don’t.`,
     },
     {
       anchor: "source",
@@ -143,6 +159,14 @@ export function tourSteps({ isExample, confirmedSentenceId }: { isExample: boole
       anchor: "questions",
       title: "Client questions",
       description: "A question for each gap, under Send to client. Tick the ones you want, then press Copy client message.",
+      corner: true,
+    },
+    {
+      anchor: "tools",
+      title: "Tools",
+      description:
+        "Suggestions: ideas for this kind of business, never shown as the client’s words. Ask your brief: ask what the client said about anything. Decision history: every change, with its source.",
+      placement: { side: "right", align: "start" },
     },
     {
       anchor: "tab-reply",

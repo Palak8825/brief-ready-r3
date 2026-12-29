@@ -4,7 +4,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 
 ## Automated tests
 
-`npm test`: **1,589 tests pass** (89 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
+`npm test`: **1,598 tests pass** (90 files). Lint, `next typegen` with `tsc --noEmit`, and `next build` are clean. All of them use scripted AI answers; none calls the network. The Round 3 files:
 
 | Part | Test file | Tests |
 |---|---|---|
@@ -37,7 +37,7 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | The brief in the address, and "Continue" | `src/lib/brief-address.test.ts` | 3 |
 | My briefs: filters, last activity, the shared frame | `src/lib/brief-home.test.ts` | 8 |
 
-`npm run test:e2e` (Playwright): **59 of 59 pass**. 28 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
+`npm run test:e2e` (Playwright): **63 of 63 pass**. 30 journeys, each on a 1280 px screen and on a 390 px phone (Pixel 7), and three for the wide screen only (the rail, compact Review and the keys), with the AI's answers scripted:
 
 | Journey | What it checks |
 |---|---|
@@ -60,6 +60,8 @@ Unless a section says otherwise, everything here was run on 27 December 2026 on 
 | Ask your brief | On a wide screen it stays open beside every tab and covers nothing; a source shows the client's line. On a phone the sheet closes to show the line. With the AI down, "Is the client in a hurry?" shows "ASAP", never "hasn't mentioned" |
 | The landing page's story | Each step shows only its own frame, with the example's real counts. It plays all four in order, Pause stops where it is, and reduced motion rests on the agreement |
 | Dropping a file | Dropped anywhere on the landing page, a chat export is added and the page stays |
+| The guided tour | Every step, start to finish: the thing it explains is on screen, the popup is fully in view, and it never covers "Copy client message". A phone goes past the two steps it has no use for (Tools and keys). No AI call |
+| The 60-second story | The landing page's six steps play by themselves, ten seconds each (sped up here). Pause holds; Next, a key or a click inside stops it for good; reduced motion goes by click only. Each box is as tall as what it holds, and the last step opens the example. No AI call |
 | Sign-off demo, first visit | Client reply is open with the sample reply in view, the tour starts only when asked, and a refresh stays there |
 | Demo links | The bakery and logo demos open on Review, the mixed one on its conversation |
 | The stages | The current one is marked, the next one opens, a refresh stays there, and the main button is there once: in the header on a desktop, along the bottom on a phone |

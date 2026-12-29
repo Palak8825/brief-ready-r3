@@ -999,3 +999,112 @@ test("Ctrl+Enter in the message box is the Analyze button: off while the button 
   await expect(page.locator("[data-readiness]")).toContainText("Not ready to quote");
   expect(calls).toEqual(["/api/analyze"]);
 });
+
+test("the guided tour, start to finish: every step is on screen, and none hides the button it talks about", async ({ page, calls }) => {
+  const wide = page.viewportSize()!.width >= 1024;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?demo=bakery&notour");
+  await expect(page.locator("[data-readiness]")).toBeVisible();
+  await page.getByRole("button", { name: "How it works" }).filter({ visible: true }).first().click();
+  const popover = page.locator(".driver-popover");
+  const on = (anchor: string) => expect(page.locator(`[data-tour="${anchor}"].driver-active-element`)).toBeVisible();
+  const steps: [title: string, anchor: string][] = [
+    ["How much is settled", "scores"],
+    ["Project checklist", "checklist"],
+    ["The client’s message", "source"],
+    ["What the highlights mean", "legend"],
+    ["Exact words", "confirmed-row"],
+    ["Client questions", "questions"],
+    ...(wide ? ([["Tools", "tools"]] as [string, string][]) : []),
+    ["Next: the client replies", "tab-reply"],
+    ["Try a sample reply", "sample-reply"],
+    ["Match client reply", "match-reply"],
+    ["Proposed updates", "proposal-card"],
+    // The keys need a mouse and a keyboard: a phone goes past them.
+    ...(wide ? ([["Keyboard", "reply-keys"]] as [string, string][]) : []),
+    ["Accept all clear", "accept-all-clear"],
+    ["A changed mind", "conflict-card"],
+    ["Next: the final brief", "tab-brief"],
+    ["Summary", "brief-summary"],
+    ["Decisions", "brief-decisions"],
+    ["Deliverables", "brief-deliverables"],
+    ["Open questions", "brief-questions"],
+    ["Client sign-off", "brief-share"],
+  ];
+  for (const [title, anchor] of steps) {
+    await expect(popover.locator(".driver-popover-title")).toHaveText(title);
+    await on(anchor);
+    await expect(popover).toBeInViewport({ ratio: 1 });
+    if (anchor === "questions") {
+      const copy = (await page.getByRole("button", { name: "Copy client message" }).filter({ visible: true }).first().boundingBox())!;
+      const box = (await popover.boundingBox())!;
+      expect(copy.x + copy.width <= box.x || box.x + box.width <= copy.x || copy.y + copy.height <= box.y || box.y + box.height <= copy.y).toBe(true);
+    }
+    if (anchor !== "brief-share") await popover.locator(".br-tour-primary").click();
+  }
+  await expect(page.locator('[data-tour="brief-share"]')).toHaveText("Share for confirmation");
+  await popover.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(popover).toHaveCount(0);
+  expect(calls).toEqual([]);
+});
+
+test("the 60-second story plays by itself, stops for good when you take over, and ends on the example", async ({ page, calls }) => {
+  const story = page.locator("[data-story-tour]");
+  const at = (n: number) => expect(story.locator("[data-story-step]")).toHaveAttribute("data-story-step", String(n));
+  const open = () => page.getByRole("button", { name: "Watch the 60-second story" }).click();
+  const toggle = story.locator("[data-story-toggle]");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await open();
+  await expect(story.locator("[data-story-bar]")).toHaveCSS("animation-duration", "10s");
+  await story.getByRole("button", { name: "Leave" }).click();
+
+  // Each step takes 10 seconds; here 0.8, so the test sees it play to the end.
+  await page.addStyleTag({ content: "[data-story-bar] { animation-duration: 0.8s !important }" });
+  await open();
+  for (const n of [1, 2, 3]) await at(n);
+  await toggle.click();
+  await expect(toggle).toHaveText("Play");
+  const held = await story.locator("[data-story-step]").getAttribute("data-story-step");
+  await page.waitForTimeout(1500);
+  await at(Number(held));
+  await toggle.click();
+  await at(6);
+  await expect(toggle).toHaveCount(0);
+  await expect(story.locator("[data-story-bar]")).toHaveCount(0);
+  await at(6);
+  await story.getByRole("button", { name: "Close" }).click();
+
+  // Next, a key or a click inside: it waits for you from then on.
+  for (const takeOver of [() => story.getByRole("button", { name: "Next" }).click(), () => page.keyboard.press("ArrowRight"), () => story.locator("h2").click()]) {
+    await open();
+    await takeOver();
+    await expect(toggle).toHaveText("Play");
+    const step = await story.locator("[data-story-step]").getAttribute("data-story-step");
+    await page.waitForTimeout(1200);
+    await at(Number(step));
+    await page.keyboard.press("Escape");
+    await expect(story).toHaveCount(0);
+  }
+
+  // Reduced motion: by click only. Each grey box is as tall as what it holds.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open();
+  await expect(toggle).toHaveCount(0);
+  for (let n = 1; n <= 6; n++) {
+    await at(n);
+    const spare = await story.locator("[data-story-scene]").evaluate((e) => {
+      const inside = document.createRange();
+      inside.selectNodeContents(e);
+      return e.getBoundingClientRect().height - inside.getBoundingClientRect().height;
+    });
+    expect(spare).toBeLessThan(48);
+    if (n === 3) await expect(story).toContainText("BriefReady picked the website checklist.");
+    if (n < 6) await story.getByRole("button", { name: "Next" }).click();
+  }
+  await expect(story).toContainText("a change request with its own fee and days");
+  expect(await fits(page)).toBe(true);
+  await story.getByRole("button", { name: "Open this example" }).click();
+  await expect(page.locator("[data-readiness]")).toBeVisible();
+  expect(calls).toEqual([]);
+});

@@ -21,7 +21,7 @@ export function DetectedLine({ result }: { result: AnalyzeResponse }) {
 export function ChecklistBar({ result, onChange }: { result: AnalyzeResponse; onChange?: (type: ProjectType) => void }) {
   const type = typeOf(result);
   return (
-    <div data-checklist-bar className="flex items-center gap-x-1 px-2 text-sm whitespace-nowrap text-muted">
+    <div data-checklist-bar data-tour="checklist" className="flex items-center gap-x-1 px-2 text-sm whitespace-nowrap text-muted">
       <span>Checklist: {PROJECT_TYPE_NAMES[type]}</span>
       {onChange && (
         <>

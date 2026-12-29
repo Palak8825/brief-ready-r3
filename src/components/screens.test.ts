@@ -323,7 +323,7 @@ describe("guided tour", () => {
     // inputs go by CSS, and a tick box prints as ☐/☑.
     expect(html).toMatch(/print:border-0 print:p-0"><article data-print-brief="true" data-tour="brief"/);
     expect(html).not.toContain("<aside");
-    expect(html).toMatch(/<div class="[^"]*print:hidden[^"]*"><div data-tour="brief-send"/);
+    expect(html).toMatch(/<div class="[^"]*print:hidden[^"]*"><div data-brief-send="true"/);
     expect(html).toContain('<span aria-hidden="true" class="hidden print:inline">☐</span>');
     const header = textOf(renderToStaticMarkup(createElement(AppHeader, { project: "Bakery", onNewRequest: () => {} })));
     expect(header).toContain("New request");
@@ -336,7 +336,9 @@ describe("guided tour", () => {
     const result = analysis();
     const html = renderToStaticMarkup(createElement(BriefScreen, briefProps(result, buildBriefDoc(result, EMPTY_EDITS))));
     const anchors = guidedSteps({ sampleAvailable: true, hasReply: false, isExample: true }).filter((s) => s.tab === "brief").map((s) => s.anchor);
-    expect(anchors).toEqual(["brief-summary", "brief-decisions", "brief-deliverables", "brief-questions", "brief-send"]);
+    // The last step is the Share button, in the header while the app runs: the browser test finds it there.
+    expect(anchors.pop()).toBe("brief-share");
+    expect(anchors).toEqual(["brief-summary", "brief-decisions", "brief-deliverables", "brief-questions"]);
     for (const anchor of anchors) {
       expect(html.match(new RegExp(`data-tour="${anchor}"`, "g")), anchor).toHaveLength(1);
     }
@@ -345,7 +347,6 @@ describe("guided tour", () => {
     expect(section("brief-decisions")).toMatch(/^[^<]*Decisions/);
     expect(section("brief-deliverables")).toMatch(/^[^<]*Deliverables/);
     expect(section("brief-questions")).toMatch(/^[^<]*Open questions .*Copy client message Send by email Your notes/);
-    expect(section("brief-send")).toMatch(/^[^<]*Copy PDF \.md/);
   });
 });
 

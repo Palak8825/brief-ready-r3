@@ -109,7 +109,7 @@ After you accept, Review shows the whole story in the client's own words: replac
 
 Read-only, at the end of the Brief tab: what each reply changed, which side you kept in a conflict, what you took back, and what is still open, each with the client's words (R1, R2…).
 
-A guided tour starts the first time you open a brief and walks you through the tabs.
+A guided tour starts the first time you open a brief and walks you through the tabs, from the project checklist to the client sign-off link.
 
 ## How a brief is generated
 
@@ -166,7 +166,7 @@ The tests and the trust run were made on this repository. The attack test was ru
 | Check | What it measures | Result |
 |---|---|---|
 | Automated tests | Status rules, quote checks, checklists, questions, reply matching, conversations, brief document, sign-off link, screens, model fallback | **1,400+ tests passing** |
-| Browser tests | 28 journeys in a real browser, each on desktop and on a 390 px phone, and three for desktop only, with scripted AI answers | **59 of 59 passing** |
+| Browser tests | 30 journeys in a real browser, each on desktop and on a 390 px phone, and three for desktop only, with scripted AI answers | **63 of 63 passing** |
 | Trust run | 48 labelled client messages through the real pipeline with the live AI ([results](eval/results.md), and `/trust` in the app) | **141 of 149 decisions right, 89 of 89 quotes exact**, nothing Confirmed too soon |
 | Invented confirmations | Items marked Confirmed that the client never settled, across those 48 messages | **0**, on target. The two runs before it, the same day, had 2 and 1 ([details](r3-testing.md#trust-run-48-messages-on-the-live-ai)) |
 | Attack test | Messages that try to trick BriefReady into confirming things ([security-test.md](security-test.md)) | **3 attacks, 0 successful** |
@@ -206,7 +206,7 @@ The day before, 27 December: landing **100** (100, 96, 100) and sign-off demo **
 | Dates | chrono-node ("15 January", "end of January", "in about 10 days") |
 | Guided tour | driver.js |
 | Storage | Briefs: browser localStorage, no login. Client replies to a sign-off link: Upstash Redis over REST, deleted after 7 days |
-| Tests & CI | Vitest (1,400+ tests), Playwright (28 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
+| Tests & CI | Vitest (1,400+ tests), Playwright (30 journeys, 2 screen sizes), GitHub Actions: lint, typecheck, tests, build, browser tests |
 | Hosting | Vercel |
 
 ## Features in more detail

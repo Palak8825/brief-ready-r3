@@ -45,14 +45,17 @@ describe("one guided tour across the tabs", () => {
     const steps = guidedSteps(example);
     expect(steps.map((s) => `${s.tab}:${s.anchor}`)).toEqual([
       "review:scores",
+      "review:checklist",
       "review:source",
       "review:legend",
       "review:confirmed-row",
       "review:questions",
+      "review:tools",
       "review:tab-reply",
       "reply:sample-reply",
       "reply:match-reply",
       "reply:proposal-card",
+      "reply:reply-keys",
       "reply:accept-all-clear",
       "reply:conflict-card",
       "reply:tab-brief",
@@ -60,30 +63,38 @@ describe("one guided tour across the tabs", () => {
       "brief:brief-decisions",
       "brief:brief-deliverables",
       "brief:brief-questions",
-      "brief:brief-send",
+      "brief:brief-share",
     ]);
-    expect(steps.map((s) => s.description).slice(6, 11)).toEqual([
+    expect(steps.map((s) => s.description).slice(8, 14)).toEqual([
       "Click to fill in a sample client reply.",
       "Match it against the brief.",
       "Each update shows what the brief says now and what the client’s words would change. Accept or reject.",
+      "J/K move, A accept, R reject, U undo.",
       "Accept the clear answers in one click.",
       "The client changed their mind. Choose which version the brief uses: “Use the reply” or “Keep the original”.",
     ]);
   });
 
+  it("the checklist step names the checklist in use, and the two others", () => {
+    const said = (projectType?: TourContext["projectType"]) => guidedSteps({ ...example, projectType }).find((s) => s.anchor === "checklist")!.description;
+    expect(said()).toBe("BriefReady picked the website checklist. Change it to Mobile app or Logo and the questions change; the client’s words don’t.");
+    expect(said("mobile_app")).toContain("picked the mobile app checklist. Change it to Website or Logo");
+    expect(said("logo")).toContain("picked the logo checklist. Change it to Website or Mobile app");
+  });
+
   it("the tab changes happen on the last step of each tab, with the agreed labels", () => {
     const steps = guidedSteps(example);
-    expect(steps[5].action).toEqual({ kind: "tab", to: "reply", label: NEXT_TO_REPLY });
+    expect(steps[7].action).toEqual({ kind: "tab", to: "reply", label: NEXT_TO_REPLY });
     expect(NEXT_TO_REPLY).toBe("Next: the client replies. Let’s see how BriefReady handles that →");
-    expect(steps[11].action).toEqual({ kind: "tab", to: "brief", label: NEXT_TO_BRIEF });
+    expect(steps[14].action).toEqual({ kind: "tab", to: "brief", label: NEXT_TO_BRIEF });
     expect(NEXT_TO_BRIEF).toBe("Next: the final brief →");
     // Its popover sits below the Brief tab, right-aligned, so the top nav stays visible.
-    expect(steps[11]).toMatchObject({ anchor: "tab-brief", title: "Next: the final brief", placement: { side: "bottom", align: "end" } });
-    expect(steps.filter((s) => s.placement)).toHaveLength(1);
-    expect(steps[16].action).toEqual({ kind: "finish", label: FINISH_LABEL, href: "/?new", closeLabel: "Close" });
+    expect(steps[14]).toMatchObject({ anchor: "tab-brief", title: "Next: the final brief", placement: { side: "bottom", align: "end" } });
+    expect(steps.filter((s) => s.placement).map((s) => s.anchor)).toEqual(["tools", "reply-keys", "tab-brief"]);
+    expect(steps[19].action).toEqual({ kind: "finish", label: FINISH_LABEL, href: "/?new", closeLabel: "Close" });
     expect(FINISH_LABEL).toBe("Done. Try your own request →");
     // Only those steps switch: every other step's button is a plain Next (or waits).
-    const reviewToReply = play(start(example), nexts(6));
+    const reviewToReply = play(start(example), nexts(8));
     expect(reviewToReply.effects).toEqual([{ type: "switchTab", to: "reply" }]);
     expect(reviewToReply.anchor).toBe("sample-reply");
     const noSwitch = play(start(example), nexts(5));
@@ -91,7 +102,7 @@ describe("one guided tour across the tabs", () => {
   });
 
   it("on the example it waits for the sample reply, then for the match", () => {
-    const atSample = play(start(example), nexts(6)).state!;
+    const atSample = play(start(example), nexts(8)).state!;
     // "Fill it for me" asks the box to fill it; the step stays until the reply is in.
     const fill = advanceTour(atSample, { type: "primary" });
     expect(fill.effects).toEqual([{ type: "fillSample" }]);
@@ -107,23 +118,23 @@ describe("one guided tour across the tabs", () => {
   });
 
   it("the visitor's own clicks move it on the same way (sample, Match, Accept all clear, a conflict choice)", () => {
-    const after = play(start(example), [...nexts(6), "sampleFilled", "matched", "primary", "acceptedClear", "conflictChosen"]);
+    const after = play(start(example), [...nexts(8), "sampleFilled", "matched", "primary", "primary", "acceptedClear", "conflictChosen"]);
     expect(after.anchor).toBe("tab-brief");
     expect(after.effects).toEqual([{ type: "switchTab", to: "reply" }]);
   });
 
   it("a match straight after filling (before the step moved on) goes past both waiting steps", () => {
-    expect(play(start(example), [...nexts(6), "matched"]).anchor).toBe("proposal-card");
+    expect(play(start(example), [...nexts(8), "matched"]).anchor).toBe("proposal-card");
   });
 
   it("no conflict on the page: its step is passed over", () => {
-    const atConflict = play(start(example), [...nexts(6), "sampleFilled", "matched", "primary", "acceptedClear"]);
+    const atConflict = play(start(example), [...nexts(8), "sampleFilled", "matched", "primary", "primary", "acceptedClear"]);
     expect(atConflict.anchor).toBe("conflict-card");
     expect(play(atConflict.state!, ["missing"]).anchor).toBe("tab-brief");
   });
 
   it("then the Brief tab, and the last step: 'Done. Try your own request →' opens /?new", () => {
-    const atBrief = play(start(example), [...nexts(6), "sampleFilled", "matched", "primary", "acceptedClear", "conflictChosen", "primary"]);
+    const atBrief = play(start(example), [...nexts(8), "sampleFilled", "matched", "primary", "primary", "acceptedClear", "conflictChosen", "primary"]);
     expect(atBrief.anchor).toBe("brief-summary");
     expect(atBrief.effects.at(-1)).toEqual({ type: "switchTab", to: "brief" });
     const brief = guidedSteps(example).filter((s) => s.tab === "brief");
@@ -132,7 +143,7 @@ describe("one guided tour across the tabs", () => {
       ["Decisions", "Each decision with its value, source and status. Only the client’s: anything you add is listed apart, under Your additions."],
       ["Deliverables", "What you’ll build, with the client’s words. Tick when delivered."],
       ["Open questions", "The questions still open. Edit them, then Copy client message."],
-      ["Share, Copy, PDF or .md", "Send the client a link to confirm, or copy and download the whole brief. Your additions stay marked as yours."],
+      ["Client sign-off", "Send the client a link. They see each point beside their own words, mark it Correct or Change, and their reply comes back here by itself. Copy, PDF and .md are at the top of the brief."],
     ]);
     // Next on the first four; the last keeps "Done. Try your own request →" and Close.
     expect(brief.slice(0, 4).every((s) => s.action.kind === "next")).toBe(true);
@@ -151,23 +162,23 @@ describe("a brief that isn't the example, with no reply yet", () => {
   it("skips the sample and match steps and explains the paste box", () => {
     const steps = guidedSteps(ownBrief);
     const reply = steps.filter((s) => s.tab === "reply");
-    expect(reply.map((s) => s.anchor)).toEqual(["reply-box", "proposal-card", "accept-all-clear", "conflict-card", "tab-brief"]);
+    expect(reply.map((s) => s.anchor)).toEqual(["reply-box", "proposal-card", "reply-keys", "accept-all-clear", "conflict-card", "tab-brief"]);
     expect(reply[0].description).toContain("paste their reply here");
     // Nothing to fill or match for them: only the decision steps wait (and are passed over until there are updates).
     expect(steps.filter((s) => s.action.kind === "await").map((s) => s.anchor)).toEqual(["accept-all-clear", "conflict-card"]);
   });
 
   it("no updates yet: from the paste box straight to 'Next: the final brief →'", () => {
-    const atBox = play(start(ownBrief), nexts(6));
+    const atBox = play(start(ownBrief), nexts(8));
     expect(atBox.anchor).toBe("reply-box");
-    expect(play(atBox.state!, ["primary", "missing", "missing", "missing"]).anchor).toBe("tab-brief");
+    expect(play(atBox.state!, ["primary", "missing", "missing", "missing", "missing"]).anchor).toBe("tab-brief");
   });
 
   it("a reply already matched: straight to its updates", () => {
     const reply = guidedSteps({ ...ownBrief, hasReply: true }).filter((s) => s.tab === "reply");
-    expect(reply.map((s) => s.anchor)).toEqual(["proposal-card", "accept-all-clear", "conflict-card", "tab-brief"]);
+    expect(reply.map((s) => s.anchor)).toEqual(["proposal-card", "reply-keys", "accept-all-clear", "conflict-card", "tab-brief"]);
     const exampleDone = guidedSteps({ ...example, hasReply: true }).filter((s) => s.tab === "reply");
-    expect(exampleDone.map((s) => s.anchor)).toEqual(["proposal-card", "accept-all-clear", "conflict-card", "tab-brief"]);
+    expect(exampleDone.map((s) => s.anchor)).toEqual(["proposal-card", "reply-keys", "accept-all-clear", "conflict-card", "tab-brief"]);
   });
 });
 
@@ -193,7 +204,7 @@ describe("skipping", () => {
   });
 
   it("a missing Next-tab anchor still moves to that tab (the step floats, or is passed as its button)", () => {
-    const at = { ...start(example), index: 5 };
+    const at = { ...start(example), index: 7 };
     expect(advanceTour(at, { type: "missing" }).effects).toEqual([{ type: "switchTab", to: "reply" }]);
   });
 });
@@ -211,7 +222,7 @@ describe("the tour on the example makes zero network calls", () => {
   it("'Match it for me' matches the sample reply from the committed result, and the tour moves on", async () => {
     const fetcher = vi.fn<typeof fetch>();
     const analysis = await analyzeText(EXAMPLE_REQUEST, fetcher);
-    let state: TourState | null = play(start(example), [...nexts(6), "primary"]).state;
+    let state: TourState | null = play(start(example), [...nexts(8), "primary"]).state;
     state = play(state!, ["sampleFilled"]).state;
     const { effects } = advanceTour(state!, { type: "primary" });
     expect(effects).toEqual([{ type: "match" }]);
