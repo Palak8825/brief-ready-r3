@@ -217,6 +217,12 @@ export function InputScreen({
               aria-describedby="request-count request-privacy"
               onChange={(e) => paste.onChange(e.target.value)}
               onPaste={paste.onPaste}
+              onKeyDown={(e) => {
+                // Ctrl/Cmd+Enter: the same as the button below, off when it is off.
+                if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                if (attached ? !loading : canAnalyze) (attached ? mixed.check : onAnalyze)();
+              }}
               placeholder="Paste the client’s WhatsApp message, email or call notes…"
             />
             <p id="request-count" className={`px-2 pb-1 text-right text-xs text-muted ${text.length === 0 ? "sr-only" : ""}`}>

@@ -216,7 +216,7 @@ export function TrustReport() {
             {earlier.length > 0 && (
               <li>
                 Earlier runs on these messages.
-                {earlier.map((r) => ` ${r.ranAt ? `On ${formatDay(r.ranAt)}` : "Earlier run"} (code ${r.codeVersion}): right status ${r.results["Labelled decisions given the right status"]}, ${r.results["Confirmed items the client never settled (invented)"]} invented.`)}
+                {earlier.map((r) => ` ${r.ranAt ? `On ${formatDay(r.ranAt)}` : "Earlier run"} (code ${r.codeVersion}): right status ${r.results["Labelled decisions given the right status"]}, ${r.results["Confirmed items the client never settled (invented)"]} invented, corrections ${r.results["Corrections applied (“actually”, “for now X, Y later”)"]}, median time ${r.results["Median analysis time"]}.`)}
               </li>
             )}
             <li>{scores.length} messages is a small set, and the AI can answer differently on another day.</li>

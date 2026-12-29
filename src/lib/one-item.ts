@@ -87,6 +87,13 @@ const SEPARATE = new Set<Decision>(["project", "other", "online_ordering", "fulf
 /** Open for its own wording ("modern", "warm"): not put off, not a choice between options. */
 const vague = (i: BriefItem) => i.status === "Unclear" && !!i.offsets && !parkedKind(i) && !i.conflictsWith?.length && !i.shortAnswer && !i.answers && !i.options && !i.derivedFrom && !i.fromReply;
 
+/** In a list, each value without what every one repeats: "android app for gym" → "Android app", "use on Instagram" → "Instagram". */
+function inList(value: string, decision: Decision): string {
+  if (decision === "platforms") return value.replace(/\s+for\s+.+$/i, "").replace(/\bandroid\b/gi, "Android").replace(/\bios\b/gi, "iOS").replace(/\biphone\b/gi, "iPhone");
+  if (decision === "logo_usage") return value.replace(/^(?:(?:to\s+be\s+)?used?|using|usage)\s+(?:it\s+)?(?:on|in|for|at|as)\s+(?=\S)/i, "");
+  return value;
+}
+
 /** "Modern style" → "modern", "Instagram usage" → "Instagram": the value, spelled as the client did. */
 function valueIn(i: BriefItem, name: string): string {
   const bare = i.label.replace(new RegExp(`^${name}\\s*:\\s*`, "i"), "").replace(/\s+(?:usage|style|payments?|screens?|colou?rs?|formats?)$/i, "").replace(/^["“](.*)["”]$/, "$1").trim();
@@ -121,7 +128,7 @@ export function joinDecisions(items: readonly BriefItem[], text: (sentenceId: st
       const one: BriefItem = {
         ...first,
         ...around(group.filter((i) => i.sentenceId === first.sentenceId), first.sentenceId, text),
-        label: `${name}: ${listOf([...new Set([first, ...rest].map((i) => valueIn(i, name)))])}`,
+        label: `${name}: ${listOf([...new Set([first, ...rest].map((i) => inList(valueIn(i, name), decision)))])}`,
         reasons: [...new Set(group.flatMap((i) => i.reasons))],
         quote: quotes[0].quote,
         offsets: quotes[0].offsets,

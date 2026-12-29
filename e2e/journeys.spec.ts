@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, type FrameLocator, type Page } from "@playwright/test";
 import { fits, REQUEST, scriptAi, tab, test } from "./fixtures";
+import { buildBrief } from "../src/lib/brief";
+import { splitSentences } from "../src/lib/sentences";
 
 test("paste → review → questions → sign-off link → the client replies → accept → export", async ({ page, browser, calls, baseURL }) => {
   await page.goto("/?notour");
@@ -948,4 +950,52 @@ test("the landing story: each step shows only its own frame, Pause stops where i
   expect(await shown()).toEqual(["confirmation"]);
   await expect(page.locator("[data-stamp]")).toBeVisible();
   await expect(page.locator("[data-walkthrough-toggle]")).toHaveCount(0);
+});
+
+test("one message, two answers in a line and a change of mind: the budget is read, and COD replaces online payments", async ({ page }) => {
+  const text = "Hi bhaiya, bakery ke liye website chahiye. Customers online cake order kar sakein. Online payments bhi chahiye. Actually, let's start with COD, online payments later. Blog nahi chahiye. Budget around 30k, 15 January tak live karna hai.";
+  const sentences = splitSentences(text);
+  // What the AI answered on the live site for this message: a date for the last line, and no budget.
+  const candidates = ([
+    ["Online cake ordering", "online_ordering", "required", "S2", "Customers online cake order kar sakein"],
+    ["Online payments", "payment", "required", "S3", "Online payments bhi chahiye"],
+    ["COD", "payment", "required", "S4", "let's start with COD"],
+    ["Online payments postponed", "payment", "tentative", "S4", "online payments later"],
+    ["Blog", "blog", "excluded", "S5", "Blog nahi chahiye"],
+    ["Live by 15 January", "launch_date", "required", "S6", "15 January tak live karna hai"],
+  ] as const).map(([label, decision, modality, sentenceId, quote]) => ({ label, decision, modality, sentenceId, quote }));
+  const brief = buildBrief(text, sentences, { candidates, vagueTerms: [] }, new Date());
+  await page.route("**/api/analyze", (route) => route.fulfill({ json: { ...brief, sentences, meta: { model: "m", ms: 1, reviewMs: null, reviewStatus: "disabled" } } }));
+  await page.goto("/?notour");
+  await page.locator("#request").fill(text);
+  await page.getByRole("button", { name: /^Analyze/ }).click();
+  await expect(page.locator('[data-tile="budget"]')).toContainText("Around ₹30k");
+  await expect(page.locator('[data-tile="budget"]')).toHaveAttribute("data-tile-state", "settled");
+  await expect(page.locator('[data-tile="payment"]')).toHaveAttribute("data-tile-state", "settled");
+  await expect(page.locator('[data-tile="payment"]')).toContainText("COD");
+  await expect(page.locator('[data-tile="payment"]')).not.toContainText(/online payments/i);
+  await expect(page.locator('[data-sentence="S3"]').first()).toContainText("replaced by S4");
+  await expect(page.locator("#client-questions")).not.toContainText(/budget/i);
+  expect(await fits(page)).toBe(true);
+  await tab(page, /^Brief/).click();
+  const scope = page.locator('[data-print-brief] [data-doc-section="scope"]');
+  await expect(scope).toContainText(/Later \/ future phase[\s\S]*online payments later/i);
+  await expect(scope).not.toContainText("Online payments bhi chahiye");
+});
+
+test("Ctrl+Enter in the message box is the Analyze button: off while the button is off, once when it is on", async ({ page, calls }) => {
+  await page.goto("/?notour");
+  const box = page.locator("#request");
+  await box.fill("Hi");
+  await expect(page.getByRole("button", { name: /^Analyze/ })).toBeDisabled();
+  await box.press("Control+Enter");
+  await expect(box).toHaveValue("Hi");
+  expect(calls).toEqual([]);
+  await box.fill(REQUEST);
+  await box.press("Enter");
+  expect(calls).toEqual([]);
+  await box.fill(REQUEST);
+  await box.press("Control+Enter");
+  await expect(page.locator("[data-readiness]")).toContainText("Not ready to quote");
+  expect(calls).toEqual(["/api/analyze"]);
 });
