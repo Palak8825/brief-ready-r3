@@ -14,6 +14,24 @@ Built solo by Palak Agarwal (team Fine Print) for **CodeUnited India 2026**.
 
 What was promised, delivered and left out: [the three improvements](#round-3-the-three-improvements).
 
+## For judges: every feature, one click
+
+Each link opens a saved example: no sign-up, and it works even when the AI is busy.
+
+| Feature | Open | What to look for |
+|---|---|---|
+| The whole story in 60 seconds | [Open](https://brief-ready-r3.vercel.app/) | Press **Watch the 60-second story**: it plays by itself |
+| Voice note + 3 screenshots → one conversation **[R3]** | [Open](https://brief-ready-r3.vercel.app/?demo=mixed) | A source on every line; the later message replaces the earlier one |
+| Website checklist **[R3]** | [Open](https://brief-ready-r3.vercel.app/?demo=bakery) | Confirmed, Unclear and Missing, each with the client's exact words |
+| Logo checklist **[R3]** | [Open](https://brief-ready-r3.vercel.app/?demo=cafe) | A different list, so different questions |
+| Mobile app checklist **[R3]** | [Open](https://brief-ready-r3.vercel.app/?demo=app) | The same, for an app |
+| Client sign-off, both sides **[R3]** | [Open](https://brief-ready-r3.vercel.app/judges#chapter-3) | Mark points on Meera's phone; her reply arrives in the brief by itself |
+| Change requests after the agreement **[R3]** | [Open](https://brief-ready-r3.vercel.app/judges#chapter-4) | New requests beside the agreed words, with your fee, approved on her phone |
+| Trust report **[R3]** | [Open](https://brief-ready-r3.vercel.app/trust) | 48 labelled messages on the live AI, with every miss shown |
+| Guided tour of a brief | [Open](https://brief-ready-r3.vercel.app/?demo=bakery) | Press **?** at the top |
+
+In order, as one story: [the judges' page](https://brief-ready-r3.vercel.app/judges).
+
 ![BriefReady landing page: paste the client's message, or add a voice note, screenshots or a WhatsApp chat](docs/screenshots/01-landing.jpg)
 
 ## The problem
