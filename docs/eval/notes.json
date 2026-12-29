@@ -1,7 +1,6 @@
 {
- "codeVersion": "4bfa22ff",
+ "codeVersion": "3d321d60",
  "notes": {
-  "en-restaurant": "The AI left out the table reservations this time, so they aren’t in the brief. The run before had them.",
   "en-done": "The five pages are kept as part of what “finished” means, but not also noted under pages. Pages are still asked about.",
   "hi-logo": "“Minimal” is a direction, but BriefReady treats it as a vague word and asks what it means.",
   "ch-yes": "The client only answered “Yes”. BriefReady asks again when it isn’t sure what a short answer settles.",
